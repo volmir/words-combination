@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Установить проверенный пакет SHORT15-02 в data/ с откатом.
+"""Установить проверенный пакет short15 в data/ с откатом.
 
 Инструмент не генерирует кампанию и не скачивает данные: он принимает только
 staged-пакет, сверяет SHA256SUMS, отчёт GEN-04 (`installable=true`) и метрики
@@ -19,16 +19,19 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 sys.path.insert(0, str(TOOLS))
+sys.path.insert(0, str(ROOT))
 
-import build_dictionary as dictionary  # noqa: E402
 import build_game_data as game  # noqa: E402
 from game_data_providers import atomic_json  # noqa: E402
+from campaign_profiles import ALL_STARS_PROFILE, has_all_stars  # noqa: E402
+from build_word_familiarity import thresholds_from  # noqa: E402
 
 PROFILE = "short15-release-v1"
 REQUIRED_LEVELS = 15
 ARTIFACTS = (
     "words.txt",
     "word_sources.jsonl.gz",
+    "word_familiarity.txt",
     "levels.json",
     "golden_search.json",
     "owned_riddles.json",
@@ -74,7 +77,7 @@ def read_checksums(path: Path) -> dict[str, str]:
     return values
 
 
-def verify_campaign(campaign: dict) -> None:
+def verify_campaign(campaign: dict, *, profile: str = PROFILE) -> None:
     levels = campaign.get("levels")
     stages = campaign.get("stages")
     if campaign.get("version") != 2 or campaign.get("countMinLength") != 4:
@@ -87,6 +90,7 @@ def verify_campaign(campaign: dict) -> None:
     if actual_stages != list(STAGE_NAMES):
         raise ValueError("Ожидались шесть этапов [3,2,3,2,3,2]")
     stars = 0
+    task_ids = set()
     for level in levels:
         number = level["number"]
         expected_stage = next(stage for stage, first, last in STAGE_NAMES if first <= number <= last)
@@ -96,8 +100,10 @@ def verify_campaign(campaign: dict) -> None:
         if not isinstance(tasks, list) or not 1 <= len(tasks) <= 5:
             raise ValueError(f"Уровень {number}: неверное число заданий")
         required = level.get("requiredStars")
-        if not isinstance(required, int) or not 1 <= required <= len(tasks):
+        if type(required) is not int or not 1 <= required <= len(tasks):
             raise ValueError(f"Уровень {number}: неверный порог R")
+        if profile == ALL_STARS_PROFILE and not has_all_stars(level):
+            raise ValueError(f"Уровень {number}: требуется R=M")
         seen = set()
         for task in tasks:
             task_type = task.get("type")
@@ -106,6 +112,10 @@ def verify_campaign(campaign: dict) -> None:
             if task_type in seen:
                 raise ValueError(f"Уровень {number}: тип задания повторяется")
             seen.add(task_type)
+            task_id = task.get("id")
+            if not isinstance(task_id, str) or not task_id or task_id != task_id.strip() or task_id in task_ids:
+                raise ValueError(f"Уровень {number}: недопустимый или повторный ID задания")
+            task_ids.add(task_id)
         stars += len(tasks)
     max_stars = campaign.get("maxStars")
     if max_stars not in (None, stars):
@@ -114,7 +124,25 @@ def verify_campaign(campaign: dict) -> None:
         raise ValueError("Кампания должна содержать хотя бы одну звезду")
 
 
-def verify_package(package: Path) -> dict:
+def verify_familiarity(directory: Path, manifest: dict, word_count: int) -> None:
+    name = "word_familiarity.txt"
+    body = (directory / name).read_bytes()
+    block = manifest.get("word_familiarity") or {}
+    config = TOOLS / "selection_config.json"
+    frequency = (manifest.get("selection") or {}).get("frequency_source") or {}
+    if (len(body) != 2 * word_count or any(value not in b"0123" for value in body[::2]) or
+            body[1::2] != b"\n" * word_count or block.get("file") != name or
+            block.get("sha256") != hashlib.sha256(body).hexdigest() or
+            block.get("words_sha256") != manifest["sha256_words_txt"] or
+            type(block.get("word_count")) is not int or block["word_count"] != word_count or
+            block.get("config_file_sha256") != sha256(config) or
+            block.get("thresholds") != thresholds_from(read_json(config)) or
+            block.get("frequency_source") != frequency or
+            block.get("license") != "CC-BY-SA-3.0" or frequency.get("license") != block["license"]):
+        raise ValueError("Узнаваемость отсутствует или не соответствует словарю и manifest")
+
+
+def verify_package(package: Path, *, contract_path: Path | None = None) -> dict:
     """Проверить staged-пакет до любой записи. Возвращает сведения для manifest."""
     package = Path(package).resolve()
     if not package.is_dir():
@@ -132,7 +160,8 @@ def verify_package(package: Path) -> dict:
 
     manifest = read_json(package / "manifest.json")
     campaign = read_json(package / "campaign.json")
-    verify_campaign(campaign)
+    profile = (manifest.get("campaign_source") or {}).get("profile")
+    verify_campaign(campaign, profile=profile)
     campaign_sha = sha256(package / "campaign.json")
     words = [line for line in (package / "words.txt").read_text(encoding="utf-8").splitlines() if line]
     if manifest.get("schema") != "dictionary-provenance-v1":
@@ -151,12 +180,13 @@ def verify_package(package: Path) -> dict:
     definitions = manifest.get("owned_riddles") or {}
     if (definitions.get("sha256") != sha256(package / "owned_riddles.json") or
             definitions.get("dictionary_words_sha256") != manifest.get("sha256_words_txt")):
-        raise ValueError("lexical_data.json не связана с итоговым словарём")
+        raise ValueError("owned_riddles.json не связан с итоговым словарём")
     if (manifest.get("source") or {}).get("license") != "CC-BY-SA-4.0":
         raise ValueError("Нет подтверждённой лицензии словаря")
 
-    from tools.build_owned_hints import verify
-    verify(package)
+    from tools.build_owned_hints import STRICT_CONTRACT, verify
+    verify_familiarity(package, manifest, len(words))
+    verify(package, contract_path=contract_path)
     validation = read_json(package / "validation_report.json")
     if (validation.get("schema") != "campaign-validation-v1" or validation.get("installable") is not True or
             validation.get("unreachable") or validation.get("balance_deviations") or
@@ -177,12 +207,26 @@ def verify_package(package: Path) -> dict:
     hashes = quality.get("hashes") or {}
     if hashes.get("campaign.json") not in (None, campaign_sha):
         raise ValueError("quality_report.hashes не совпадает с campaign.json")
+    if profile == ALL_STARS_PROFILE:
+        inputs = dict(words=sums["words.txt"], candidate=campaign_sha, manifest=sums["manifest.json"],
+                      riddles=sums["owned_riddles.json"], owned_hints_contract=sha256(contract_path or STRICT_CONTRACT))
+        if (validation.get("mode") != "installed-runtime" or validation.get("jvm_checked") is not True or
+                validation.get("inputs") != inputs or
+                any(validation.get(name) != [] for name in ("unreachable", "balance_deviations", "parity_deviations")) or
+                [level.get("number") for level in validation["levels"]] != list(range(1, REQUIRED_LEVELS + 1)) or
+                validation.get("jvm", {}).get("finale_reached") is not True or
+                validation.get("jvm", {}).get("all_answer_stars") != actual_stars):
+            raise ValueError("GEN-04 не подтверждает строгий пакет с утверждёнными загадками и JVM-проверкой")
+        if (campaign_block.get("sha256") != campaign_sha or campaign_block.get("levels") != REQUIRED_LEVELS or
+                campaign_block.get("master_stars") != actual_stars or hashes.get("campaign.json") != campaign_sha):
+            raise ValueError("Отчёт качества должен подтверждать точный строгий кандидат")
 
     existing = (manifest.get("campaign_source") or {}).get("sha256")
     if existing is not None and existing != campaign_sha:
         raise ValueError("manifest.campaign_source указывает на другую кампанию")
     return dict(
         package=package,
+        profile=profile,
         manifest=manifest,
         campaign_sha256=campaign_sha,
         validation_sha256=sha256(package / "validation_report.json"),
@@ -197,7 +241,7 @@ def installed_manifest(info: dict) -> dict:
     manifest["campaign_source"] = {
         "generator": "tools/build_campaign.py + tools/rebalance_campaign.py",
         "contract": "docs/CAMPAIGN.md",
-        "profile": PROFILE,
+        "profile": info["profile"],
         "previous_levels_role": "historical comparison only; not v2 task source",
         "sha256": info["campaign_sha256"],
         "levels": REQUIRED_LEVELS,
@@ -208,11 +252,12 @@ def installed_manifest(info: dict) -> dict:
     return manifest
 
 
-def verify_installed(directory: Path, manifest: dict | None = None) -> dict:
+def verify_installed(directory: Path, manifest: dict | None = None, *, contract_path: Path | None = None) -> dict:
     directory = Path(directory)
     manifest = manifest or read_json(directory / "manifest.json")
     campaign_source = manifest.get("campaign_source") or {}
-    if campaign_source.get("profile") != PROFILE:
+    profile = campaign_source.get("profile")
+    if profile not in (PROFILE, ALL_STARS_PROFILE):
         raise ValueError("Установленный manifest не описывает short15")
     if campaign_source.get("sha256") != sha256(directory / "campaign.json"):
         raise ValueError("SHA-256 установленной кампании не совпадает с manifest")
@@ -227,10 +272,11 @@ def verify_installed(directory: Path, manifest: dict | None = None) -> dict:
     definitions = manifest.get("owned_riddles") or {}
     if (definitions.get("sha256") != sha256(directory / "owned_riddles.json") or
             definitions.get("dictionary_words_sha256") != manifest.get("sha256_words_txt")):
-        raise ValueError("Установленная lexical_data.json не совпадает с manifest")
+        raise ValueError("Установленный owned_riddles.json не совпадает с manifest")
     from tools.build_owned_hints import verify
-    verify(directory)
-    verify_campaign(read_json(directory / "campaign.json"))
+    verify_familiarity(directory, manifest, len((directory / "words.txt").read_bytes().splitlines()))
+    verify(directory, contract_path=contract_path, profile=profile)
+    verify_campaign(read_json(directory / "campaign.json"), profile=profile)
     return manifest
 
 
@@ -279,24 +325,23 @@ def backup_current(output: Path, backup: Path) -> dict | None:
     return dict(status="created", path=str(backup), files=files)
 
 
-def install(package: Path, output: Path, backup: Path, *, dry_run: bool = False) -> dict:
-    info = verify_package(package)
+def install(package: Path, output: Path, backup: Path, *, dry_run: bool = False,
+            contract_path: Path | None = None) -> dict:
+    info = verify_package(package, contract_path=contract_path)
     output, backup = Path(output).resolve(), Path(backup).resolve()
     if output == info["package"]:
         raise ValueError("--package и --out должны различаться")
-    if (output / 'manifest.json').is_file():
-        current = read_json(output / 'manifest.json')
-        if current.get('owned_riddles'):
-            from build_owned_hints import verify
-            verify(info['package'])  # Reject old packages before backup or writes.
     already = False
     if (output / "manifest.json").is_file():
+        current_profile = (read_json(output / "manifest.json").get("campaign_source") or {}).get("profile")
+        if current_profile == ALL_STARS_PROFILE and info["profile"] != ALL_STARS_PROFILE:
+            raise ValueError("Строгий пакет нельзя заменить историческим")
         attempt = installed_manifest(info)
         already = all((output / name).is_file() and sha256(output / name) == sha256(info["package"] / name)
                       for name in ARTIFACTS if name != "manifest.json")
         if already:
             try:
-                verify_installed(output, attempt)
+                verify_installed(output, attempt, contract_path=contract_path)
             except ValueError:
                 already = False
     backup_result = None
@@ -311,9 +356,9 @@ def install(package: Path, output: Path, backup: Path, *, dry_run: bool = False)
             if name != "manifest.json":
                 shutil.copyfile(info["package"] / name, staging / name)
         atomic_json(staging / "manifest.json", installed_manifest(info))
-        verify_installed(staging)
-        game.publish(staging, output, ARTIFACTS)
-    verify_installed(output)
+        verify_installed(staging, contract_path=contract_path)
+        game.publish(staging, output, ARTIFACTS, owned_hints_contract=contract_path)
+    verify_installed(output, contract_path=contract_path)
     return dict(status="installed", package=str(info["package"]), output=str(output),
                 campaign_sha256=info["campaign_sha256"], words=info["words"], backup=backup_result)
 
@@ -324,9 +369,11 @@ def main(argv=None) -> int:
     parser.add_argument("--out", type=Path, default=ROOT / "data")
     parser.add_argument("--backup", type=Path, default=ROOT / ".local/short15-rollback-v1-data")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--owned-hints-contract", type=Path, help="Доверенный контракт строгого staging-пакета")
     args = parser.parse_args(argv)
     try:
-        result = install(args.package, args.out, args.backup, dry_run=args.dry_run)
+        result = install(args.package, args.out, args.backup, dry_run=args.dry_run,
+                         contract_path=args.owned_hints_contract)
     except (OSError, ValueError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 2

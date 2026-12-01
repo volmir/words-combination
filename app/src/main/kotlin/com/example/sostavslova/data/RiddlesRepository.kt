@@ -2,6 +2,8 @@ package com.example.sostavslova.data
 
 import com.example.sostavslova.BuildConfig
 import com.example.sostavslova.core.Alphabet
+import com.example.sostavslova.core.Campaign
+import com.example.sostavslova.core.CampaignTask
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -20,6 +22,7 @@ fun interface RiddlesRepository {
 /** Reads the verified UTF-8 asset directly. No installation or app-private cache. */
 class JsonRiddlesRepository(
     private val readAsset: () -> ByteArray,
+    private val readCampaign: suspend () -> Campaign?,
     private val expectedSha256: String = BuildConfig.RIDDLES_SHA256,
 ) : RiddlesRepository {
     private val mutex = Mutex()
@@ -27,12 +30,17 @@ class JsonRiddlesRepository(
 
     override suspend fun textFor(word: String): String = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val texts = cached ?: parse(readAsset()).also { cached = it }
+            val texts = cached ?: run {
+                val expectedTargets = requireNotNull(readCampaign()).levels
+                    .flatMap { it.tasks.filterIsInstance<CampaignTask.T4>() }
+                    .flatMap { it.targets }.toSet()
+                parse(readAsset(), expectedTargets).also { cached = it }
+            }
             requireNotNull(texts[Alphabet.normalize(word)]) { "Missing approved riddle" }
         }
     }
 
-    private fun parse(bytes: ByteArray): Map<String, String> {
+    private fun parse(bytes: ByteArray, expectedTargets: Set<String>): Map<String, String> {
         val sha = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
         require(expectedSha256.isNotEmpty() && sha == expectedSha256) { "Riddle asset SHA mismatch" }
         val raw = bytes.decodeToString(throwOnInvalidSequence = true)
@@ -42,8 +50,7 @@ class JsonRiddlesRepository(
         require(value.getValue("version").toString() == "1")
         require(value.getValue("license").jsonPrimitive.content == "CC0-1.0")
         val texts = value.getValue("riddles").jsonObject
-        require(texts.keys == setOf("работа", "утро", "отель", "десерт", "проблема", "билет",
-            "ковер", "весна", "стадион", "банк", "артист"))
+        require(texts.keys == expectedTargets) { "Riddle targets differ from the campaign" }
         require(texts.all { (key, text) -> key == Alphabet.normalize(key) && text.jsonPrimitive.isString &&
             text.jsonPrimitive.content.isNotBlank() })
         // Exact canonical serialization also rejects duplicate JSON fields.

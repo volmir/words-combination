@@ -18,6 +18,7 @@ import campaign_profiles
 from campaign_rules import t3_accepts, valid_exclusions
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 ALPHABET = 'абвгдежзийклмнопрстуфхцчшщъыьэюя'
 BANNED = {'прелюбодейка', 'брудершафт', 'праймериз'}
 PREFERRED = {'хлопкопункт', 'реввоенсовет', 'селитроварня'}
@@ -619,9 +620,28 @@ def validate_installed(args):
     riddles_path = args.manifest.parent / 'owned_riddles.json'
     if file_hash(riddles_path) != manifest['owned_riddles']['sha256']:
         raise ValueError('Owned riddles checksum mismatch')
-    riddles = json.loads(riddles_path.read_text(encoding='utf-8'))['riddles']
-    report = dict(schema='campaign-validation-v1', mode='installed-runtime', installable=True,
-                  jvm_checked=False, unreachable=[], balance_deviations=[], parity_deviations=[], levels=[])
+    from tools.build_owned_hints import STRICT_CONTRACT, t4_tasks, verify
+    from tools.owned_hints_rights import read_json
+    riddles = read_json(riddles_path)['riddles']
+    expected_keys = {word for task in t4_tasks(campaign) for word in task['targets']}
+    contract = getattr(args, 'owned_hints_contract', None)
+    if (args.profile == campaign_profiles.ALL_STARS_PROFILE and contract is None
+            and not getattr(args, 'runtime_preview', False) and STRICT_CONTRACT.is_file()):
+        contract = STRICT_CONTRACT
+    if contract is not None:
+        directory = args.manifest.parent
+        for path, name in ((args.campaign, 'campaign.json'), (args.words, 'words.txt'),
+                           (args.manifest, 'manifest.json')):
+            if path.resolve() != (directory / name).resolve():
+                raise ValueError('Approved runtime validation requires a single staged package directory')
+        verify(directory, contract_path=contract, profile=args.profile)
+    preview = args.profile == campaign_profiles.ALL_STARS_PROFILE and contract is None
+    report = dict(schema='campaign-validation-v1', mode='runtime-preview' if preview else 'installed-runtime',
+                  installable=True, jvm_checked=False, unreachable=[], balance_deviations=[], parity_deviations=[], levels=[])
+    if extra_keys := sorted(set(riddles) - expected_keys):
+        issue(report, 'unreachable', 'extra_riddles', 'Unexpected runtime T4 texts: ' + ', '.join(extra_keys))
+    if any(not isinstance(text, str) or not text.strip() for text in riddles.values()):
+        raise ValueError('Runtime T4 texts must be nonempty strings')
     hints = {w: dict(forms=[w], related=[], definitions=[text]) for w, text in riddles.items()}
     dictionary = set(words)
     for level in campaign['levels']:
@@ -680,6 +700,8 @@ def validate_installed(args):
                         issue(report, 'parity_deviations', 'task_answers', 'JVM/Python task differs', python_level['number'], python_task['id'])
     report['inputs'] = dict(words=file_hash(args.words), candidate=file_hash(args.campaign),
                             manifest=file_hash(args.manifest), riddles=file_hash(riddles_path))
+    if contract is not None:
+        report['inputs']['owned_hints_contract'] = file_hash(contract)
     return campaign, report
 
 
@@ -721,6 +743,11 @@ def main():
                         help='Версионированный профиль кампании (например, short15-release-v1); '
                              'без него проверяется 30/100-контракт')
     parser.add_argument('--profiles', type=Path)
+    rights = parser.add_mutually_exclusive_group()
+    rights.add_argument('--owned-hints-contract', type=Path,
+                        help='Bind approved all-stars evidence to the installed-data validation report')
+    rights.add_argument('--runtime-preview', action='store_true',
+                        help='Audit all-stars reachability before approval, without producing installable evidence')
     parser.add_argument('--words', type=Path, default=ROOT / 'data/words.txt')
     parser.add_argument('--previous-levels', type=Path, default=ROOT / 'data/levels.json')
     parser.add_argument('--database', type=Path, default=ROOT / 'data/lexical_data.json')
@@ -729,6 +756,10 @@ def main():
     parser.add_argument('--jvm-classpath', help='Optional freshly compiled core+audit runtime classpath; JVM check remains mandatory')
     parser.add_argument('--java', default='java', help='Java executable for --jvm-classpath')
     args = parser.parse_args()
+    if args.owned_hints_contract is not None and not args.installed_data:
+        parser.error('--owned-hints-contract requires --installed-data')
+    if args.runtime_preview and (not args.installed_data or args.profile != campaign_profiles.ALL_STARS_PROFILE):
+        parser.error('--runtime-preview requires --installed-data and the all-stars profile')
     if args.candidate_structure:
         if args.profile not in (None, campaign_profiles.ALL_STARS_PROFILE):
             parser.error('--candidate-structure requires the all-stars profile')
@@ -750,7 +781,7 @@ def main():
                       unreachable=[dict(code='input_error', level=None, task=None, reason=str(error))],
                       balance_deviations=[], parity_deviations=[])
     report['status'] = 'valid' if report['installable'] and report['jvm_checked'] else 'invalid'
-    report['installable'] = report['status'] == 'valid'
+    report['installable'] = report['status'] == 'valid' and report.get('mode') != 'runtime-preview'
     (args.output / 'validation_report.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     for name in ('unreachable', 'balance_deviations', 'parity_deviations'):
         (args.output / (name + '.json')).write_text(json.dumps(report[name], ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
@@ -759,7 +790,7 @@ def main():
         target.write_text(json.dumps(candidate, ensure_ascii=False, sort_keys=True, indent=2) + '\n', encoding='utf-8')
     print(json.dumps({k: report[k] for k in ('status', 'installable', 'jvm_checked', 'unreachable',
                                            'balance_deviations', 'parity_deviations')}, ensure_ascii=False))
-    return 0 if report['installable'] else 2
+    return 0 if report['status'] == 'valid' else 2
 
 
 if __name__ == '__main__':

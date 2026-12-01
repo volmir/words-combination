@@ -38,10 +38,15 @@ class OwnedHintsInstallTest(unittest.TestCase):
                 p=Path(temp)/'index.json';p.write_text(json.dumps(value,ensure_ascii=False))
                 with self.assertRaises(ValueError):owned.inputs(ROOT/'data',index_path=p)
 
-    def test_reduced_campaign_cannot_reduce_required_coverage(self):
-        c=json.loads(owned.CANDIDATE.read_text());campaign=json.loads((ROOT/'data/campaign.json').read_text())
-        level=next(l for l in campaign['levels'] if any(t['type']=='T4' for t in l['tasks']))
-        t=next(t for t in level['tasks'] if t['type']=='T4');level['tasks'].remove(t)
-        for e in c['entries']:e['roles']=[r for r in e['roles'] if r['task_id']!=t['id']]
-        c['entries']=[e for e in c['entries'] if e['roles']]
-        with self.assertRaises(ValueError):owned.coverage(c,campaign)
+    def test_reduced_campaign_cannot_reduce_historical_contract_coverage(self):
+        campaign = json.loads((ROOT / 'data/campaign.json').read_bytes())
+        level = next(row for row in campaign['levels'] if any(t['type'] == 'T4' for t in row['tasks']))
+        level['tasks'] = [task for task in level['tasks'] if task['type'] != 'T4']
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            (directory / 'campaign.json').write_bytes(owned.encoded(campaign))
+            manifest = json.loads((ROOT / 'data/manifest.json').read_bytes())
+            manifest['campaign_source']['sha256'] = sha(directory / 'campaign.json')
+            (directory / 'manifest.json').write_bytes(owned.encoded(manifest))
+            with self.assertRaisesRegex(ValueError, 'differ from approved contract'):
+                owned.verify(directory)

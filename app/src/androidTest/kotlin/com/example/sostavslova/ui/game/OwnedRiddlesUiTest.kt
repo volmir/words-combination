@@ -58,8 +58,9 @@ class OwnedRiddlesUiTest {
             val campaign = requireNotNull(LevelsRepository(readCampaign = {
                 context.assets.open("campaign.json").bufferedReader().use { it.readText() }
             }).getCampaign())
+            val lastRiddleLevel = campaign.levels.last { level -> level.tasks.any { it is CampaignTask.T4 } }.number
             val entries = JSONObject()
-            campaign.levels.filter { it.number < 14 }.forEach { level ->
+            campaign.levels.filter { it.number < lastRiddleLevel }.forEach { level ->
                 entries.put(level.word,JSONObject().put("completedTaskIds",JSONArray(level.tasks.map { it.id })))
             }
             val file = File(directory,"seed.json")
@@ -67,7 +68,7 @@ class OwnedRiddlesUiTest {
             val seedStore = PreferenceDataStoreFactory.create(scope=seedScope) { file }
             try {
                 seedStore.edit { it[stringPreferencesKey("campaignProgressV2")] = JSONObject()
-                    .put("version",2).put("campaignId",CampaignIdentity.of(campaign)).put("highestUnlockedLevel",14)
+                    .put("version",2).put("campaignId",CampaignIdentity.of(campaign)).put("highestUnlockedLevel", lastRiddleLevel)
                     .put("levels",entries).toString() }
             } finally { seedScope.cancel();seedScope.coroutineContext.job.join() }
             container=AppContainer(isolated,progressFile={ file })
@@ -93,13 +94,13 @@ class OwnedRiddlesUiTest {
         }
     }
 
-    @Test fun allElevenApprovedRiddlesDisplayVerbatimOnSixRealCampaignScreens() = runTest {
+    @Test fun allApprovedRiddlesDisplayVerbatimOnCampaignScreens() = runTest {
         awaitTag("levels_grid")
         compose.dismissWelcomeIfShown()
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         val texts=JSONObject(context.assets.open("owned_riddles.json").bufferedReader().use { it.readText() }).getJSONObject("riddles")
         val campaign=requireNotNull(container.levelsRepository.getCampaign())
-        var checked=0
+        val checked = mutableSetOf<String>()
         for (level in campaign.levels.filter { l -> l.tasks.any { it is CampaignTask.T4 } }) {
             compose.onNodeWithTag("levels_grid").performScrollToNode(hasTestTag("level_card_${level.number}"))
             compose.onNodeWithTag("level_card_${level.number}").performClick()
@@ -111,7 +112,7 @@ class OwnedRiddlesUiTest {
             for (task in level.tasks.filterIsInstance<CampaignTask.T4>()) for (word in task.targets) {
                 compose.onNodeWithText(texts.getString(word)).performScrollTo().assertIsDisplayed()
                     .assert(hasAnyAncestor(hasTestTag("level_task_t4")))
-                checked++
+                checked += word
             }
             compose.onAllNodes(hasText("Слово из", substring=true)).assertCountEquals(0)
             if (level.number==12) {
@@ -121,6 +122,6 @@ class OwnedRiddlesUiTest {
             compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
             awaitTag("levels_grid")
         }
-        assertEquals(11,checked)
+        assertEquals(texts.keys().asSequence().toSet(), checked)
     }
 }

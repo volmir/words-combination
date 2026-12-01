@@ -13,7 +13,6 @@ import unicodedata
 
 from tools.campaign_rules import t3_accepts
 from tools.hint_text import prepare
-from tools.install_short15_package import verify_installed
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -36,7 +35,10 @@ def targets(campaign):
             if not field:
                 continue
             words = [task[field]] if kind == 'T3' else task[field]
-            if len(set(map(norm, words))) != len(words):
+            if (not isinstance(words, list) or not words or
+                    any(type(word) is not str or word != norm(word) for word in words)):
+                raise ValueError('Invalid semantic targets in ' + task['id'])
+            if len(set(words)) != len(words):
                 raise ValueError('Duplicate target in ' + task['id'])
             for word in words:
                 if norm(word) in level.get('excludedHintTargets', ()):
@@ -63,6 +65,7 @@ def validate(candidate, campaign, campaign_sha, words, metadata):
     require(candidate['proposed_license'] == 'CC0-1.0', 'Proposed license')
     require(candidate['provenance'] == 'newly-authored-for-game', 'Candidate provenance')
     require(candidate['license_review'] == 'pending-owner-approval', 'Candidate license review')
+    from tools.owned_hints_rights import exact
     expected = targets(campaign)
     entries = candidate['entries']
     keys = [e['word'] for e in entries]
@@ -77,7 +80,7 @@ def validate(candidate, campaign, campaign_sha, words, metadata):
         require(word == norm(word) == entry['normalized'], 'Non-normalized word')
         require(word in words and len(word) >= 3, 'Word not in index: ' + word)
         require(entry['part_of_speech'] == 'noun', 'Expected noun')
-        require(entry['roles'] == expected[word], 'Roles differ: ' + word)
+        require(exact(entry['roles'], expected[word]), 'Roles differ: ' + word)
         require(entry['review_note'].strip(), 'Missing review note')
         for key, value in [('provenance', 'newly-authored-for-game'),
                            ('license_review', 'pending-owner-approval'),
@@ -146,8 +149,8 @@ def compare_imported(entries, old_rows):
 def check(root=ROOT, write_docs=False):
     from tools.build_owned_hints import verify, inputs
     root = Path(root)
-    result = verify(root / 'data', root / 'docs/owned_hints.json', root / 'tools/owned_hint_index.json')
-    candidate, index, _, _ = inputs(root / 'data', root / 'docs/owned_hints.json', root / 'tools/owned_hint_index.json')
+    result = verify(root / 'data')
+    candidate, index, _, _ = inputs(root / 'data')
     return dict(unique_targets=len(candidate['entries']), assignments=sum(len(e['roles']) for e in candidate['entries']),
                 t4=result['t4'], campaign_sha256=sha(root / 'data/campaign.json'), **index['screening'])
 

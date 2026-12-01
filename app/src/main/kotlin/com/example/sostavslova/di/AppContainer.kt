@@ -45,6 +45,7 @@ class AppContainer(
     )
     val riddlesRepository: RiddlesRepository = riddles ?: JsonRiddlesRepository(
         readAsset = { appContext.assets.open("owned_riddles.json").use { it.readBytes() } },
+        readCampaign = levelsRepository::getCampaign,
     )
 
     private val storeDirectory = File(appContext.filesDir, "datastore")

@@ -519,7 +519,8 @@ def recover_publication(output, stage):
     sync_directory(output.parent)
 
 
-def publish(candidate, output, artifacts=ARTIFACTS, *, expected_manifest_sha256=None):
+def publish(candidate, output, artifacts=ARTIFACTS, *, expected_manifest_sha256=None,
+            owned_hints_contract=None):
     """Durable all-or-rollback installation; readers must verify manifest hashes.
 
     The journal/backups live beside output, never in disposable build/. A later
@@ -545,7 +546,10 @@ def publish(candidate, output, artifacts=ARTIFACTS, *, expected_manifest_sha256=
                 current_policy = None
             if current_policy in {'owned-minimal-hints-v1', 'owned-riddles'}:
                 from tools.build_owned_hints import verify
-                verify(candidate)
+                current_profile = (current_document.get('campaign_source') or {}).get('profile')
+                from campaign_profiles import ALL_STARS_PROFILE
+                verify(candidate, contract_path=owned_hints_contract,
+                       profile=ALL_STARS_PROFILE if current_profile == ALL_STARS_PROFILE else None)
         if expected_manifest_sha256 is not None:
             current = output / "manifest.json"
             empty_target = not any((output / n).exists() for n in artifacts)
@@ -636,13 +640,13 @@ def verify_audit(path, output, reviewer, overrides=TOOLS / "overrides", config=T
 
 
 def require_release_audit(output, overrides=TOOLS / "overrides", config=TOOLS / "selection_config.json",
-                          allow_unaudited=False):
+                          allow_unaudited=False, *, profile=None, contract_path=None):
     if allow_unaudited:
         raise ValueError('Release waiver is not supported')
     from tools.build_owned_hints import verify
     # Only exact approved runtime JSON is publishable. No legacy or waiver branch.
     try:
-        verify(output)
+        verify(output, profile=profile, contract_path=contract_path)
     except (ValueError, OSError, KeyError) as error:
         raise ValueError('Release blocked: ' + str(error)) from error
     return dict(release_audit='ok', publishable=True)
@@ -767,7 +771,9 @@ def run(args):
             args.definitions_source != "clean" or args.check_release or args.verify_audit):
         raise ValueError("--editorial-layer поддерживается только в режиме clean для сборки в staging")
     if args.check_release:
-        return require_release_audit(args.out, args.overrides, args.config)
+        return require_release_audit(args.out, args.overrides, args.config,
+                                     profile=getattr(args, 'campaign_profile', None),
+                                     contract_path=getattr(args, 'owned_hints_contract', None))
     if args.verify_audit:
         return verify_audit(args.verify_audit, args.out, args.reviewer, args.overrides, args.config)
     if getattr(args, "definitions_source", "own") == "clean":
@@ -1062,6 +1068,8 @@ def main():
     parser.add_argument("--verify-audit", type=Path)
     parser.add_argument("--reviewer", default="")
     parser.add_argument("--check-release", action="store_true")
+    parser.add_argument("--campaign-profile", help="Require this campaign profile in the release check")
+    parser.add_argument("--owned-hints-contract", type=Path, help="Trusted all-stars evidence for a staged release check")
     args = parser.parse_args()
     try:
         if args.generation_date:

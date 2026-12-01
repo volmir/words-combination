@@ -41,40 +41,43 @@ def calendar_date(value):
     return date.fromisoformat(value)
 
 
-def owner_decision(candidate_path, campaign_path):
+def owner_decision(candidate_path, campaign_path, *, approval_path=None,
+                   candidate_name='docs/owned_hints.json', bindings=None):
     """None for absent/exact unsigned template; otherwise validate the whole act.
 
-    There is deliberately no flag or CLI option substituting for this file.
-    Only tests may supply a different candidate directory, inside a temp fixture.
+    Version 2 binds the dictionary and lexical index from the source contract.
     """
-    path = candidate_path.parent / 'OWN_HINTS_OWNER_APPROVAL.json'
+    path = approval_path or candidate_path.parent / 'OWN_HINTS_OWNER_APPROVAL.json'
     if not path.exists():
         return None
     value = read_json(path)
-    expected = dict(schema='owned-hints-owner-approval', version=1,
-                    candidate_path='docs/owned_hints.json', candidate_sha256=sha(candidate_path),
-                    campaign_sha256=sha(campaign_path), expected_unique_hints=39,
-                    expected_role_bindings=40, license='CC0-1.0', approved_on=None, decision='pending',
-                    **dict.fromkeys(CONFIRMATIONS, False))
+    roles = targets(read_json(campaign_path))
+    confirmations = CONFIRMATIONS if bindings is None else ('owner_reviewed_all_texts', *CONFIRMATIONS[1:])
+    expected = dict(schema='owned-hints-owner-approval', version=1 if bindings is None else 2,
+                    candidate_path=candidate_name, candidate_sha256=sha(candidate_path),
+                    campaign_sha256=sha(campaign_path), expected_unique_hints=len(roles),
+                    expected_role_bindings=sum(map(len, roles.values())), license='CC0-1.0',
+                    approved_on=None, decision='pending', **dict.fromkeys(confirmations, False),
+                    **(bindings or {}))
     if exact(value, expected):
         return None
     if not isinstance(value, dict):
         raise ValueError('Invalid owner approval')
     calendar_date(value.get('approved_on'))
     expected.update(decision='approved', approved_on=value['approved_on'],
-                    **dict.fromkeys(CONFIRMATIONS, True))
+                    **dict.fromkeys(confirmations, True))
     if not exact(value, expected):
         raise ValueError('Owner approval does not match exact candidate/campaign/schema/confirmations')
     candidate = read_json(candidate_path)
     entries = candidate['entries']
-    if (len(entries) != 39 or sum(len(e['roles']) for e in entries) != 40 or
-            {e['word']: e['roles'] for e in entries} != targets(read_json(campaign_path))):
-        raise ValueError('Owner approval requires all 39 hints / 40 bindings')
+    if len(entries) != len(roles) or not exact({e['word']: e['roles'] for e in entries}, roles):
+        raise ValueError('Owner approval requires all texts and role bindings')
     return dict(approval_sha256=sha(path), approved_on=value['approved_on'],
                 candidate_sha256=sha(candidate_path), campaign_sha256=sha(campaign_path))
 
 
-def publication_fields(candidate_path, campaign_path, decision):
+def publication_fields(candidate_path, campaign_path, decision, *, audit_path=None,
+                       bindings=None, database_sha=None):
     """Derive flags from both independent evidence files, never manifest flags."""
     result = dict(audit=dict(passed=False),
                   rights_review=dict(passed=False, status='pending-owner-approval', replacement_required=False),
@@ -82,7 +85,7 @@ def publication_fields(candidate_path, campaign_path, decision):
                   publication_status='draft-not-for-public-release')
     if decision is not None:
         result['rights_review'].update(status='pending-manual-audit', **decision)
-    path = candidate_path.parent / 'OWN_HINTS_MANUAL_AUDIT.json'
+    path = audit_path or candidate_path.parent / 'OWN_HINTS_MANUAL_AUDIT.json'
     if not path.exists():
         return result
     if decision is None:
@@ -97,15 +100,16 @@ def publication_fields(candidate_path, campaign_path, decision):
     rows = [dict(word=e['word'], hint_sha256=hashlib.sha256(e['hint'].encode('utf-8')).hexdigest(),
                  quality='pass', originality='pass', correctness='pass', no_answer_leak='pass')
             for e in entries]
-    expected = dict(schema='owned-hints-human-audit', version=1, reviewer=value['reviewer'],
+    expected = dict(schema='owned-hints-human-audit', version=1 if bindings is None else 2,
+                    reviewer=value['reviewer'],
                     reviewed_on=value['reviewed_on'], candidate_sha256=sha(candidate_path),
-                    campaign_sha256=sha(campaign_path), database_sha256=value.get('database_sha256'),
-                    owner_approval_sha256=decision['approval_sha256'], checked=39, bad=0, entries=rows)
+                    campaign_sha256=sha(campaign_path), database_sha256=database_sha if bindings is not None else value.get('database_sha256'),
+                    owner_approval_sha256=decision['approval_sha256'], checked=len(rows), bad=0, entries=rows, **(bindings or {}))
     if not isinstance(value.get('database_sha256'), str) or not re.fullmatch('[0-9a-f]{64}', value['database_sha256']):
         raise ValueError('Invalid historical package evidence')
     if not exact(value, expected):
-        raise ValueError('Human audit must cover exact package, 39/39 texts and zero problems')
-    result['audit'] = dict(passed=True, checked=39, bad=0, reviewer=value['reviewer'],
+        raise ValueError('Human audit must cover exact package, all texts and zero problems')
+    result['audit'] = dict(passed=True, checked=len(rows), bad=0, reviewer=value['reviewer'],
                            reviewed_on=value['reviewed_on'],
                            candidate_sha256=sha(candidate_path), campaign_sha256=sha(campaign_path),
                            owner_approval_sha256=decision['approval_sha256'], report_sha256=sha(path))

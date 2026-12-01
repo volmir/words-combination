@@ -106,7 +106,7 @@ val verifyDefinitionsAudit = tasks.register<Exec>("verifyDefinitionsAudit") {
     group = "verification"
     workingDir(rootProject.projectDir)
     commandLine("python3", "tools/build_game_data.py", "--check-release",
-        "--out", dictionaryData.asFile.absolutePath)
+        "--out", dictionaryData.asFile.absolutePath, "--campaign-profile", activeCampaignProfile)
 }
 
 tasks.matching { it.name in setOf("preReleaseBuild", "assembleRelease", "bundleRelease") }.configureEach {
@@ -192,7 +192,7 @@ val verifyDictionaryLicenses = tasks.register("verifyDictionaryLicenses") {
         val riddles = dictionaryData.file("owned_riddles.json").asFile
         val block = manifest["owned_riddles"] as? Map<*, *>
         check(riddles.isFile && block?.get("sha256") == sha256(riddles) &&
-            block?.get("dictionary_words_sha256") == manifest["sha256_words_txt"] && block?.get("count") == 11) {
+            block?.get("dictionary_words_sha256") == manifest["sha256_words_txt"]) {
             "Загадки отсутствуют или изменены: пересоберите tools/build_owned_hints.py."
         }
     }
@@ -202,7 +202,8 @@ tasks.register<Exec>("verifyOwnedHints") {
     description = "Проверяет воспроизводимость минимальных собственных подсказок и всех загадок T4."
     group = "verification"
     workingDir(rootProject.projectDir)
-    commandLine("python3", "tools/build_owned_hints.py", "--check")
+    commandLine("python3", "tools/build_owned_hints.py", "--check",
+        "--data", dictionaryData.asFile.absolutePath, "--profile", activeCampaignProfile)
 }
 
 // Local audit input only: absolute cache paths never enter the APK or legal/.

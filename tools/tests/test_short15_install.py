@@ -46,9 +46,7 @@ def write_package(directory: Path, *, installable: bool = True) -> Path:
     quality = dict(campaign=dict(sha256=campaign_sha, levels=15, master_stars=49),
                    hashes={"campaign.json": campaign_sha})
     (directory / "quality_report.json").write_text(json.dumps(quality) + "\n", encoding="utf-8")
-    names = ("words.txt", "word_sources.jsonl.gz", "levels.json", "golden_search.json",
-             "owned_riddles.json", "campaign.json", "manifest.json", "validation_report.json",
-             "quality_report.json")
+    names = (*installer.ARTIFACTS, "validation_report.json", "quality_report.json")
     (directory / "SHA256SUMS").write_text(
         "".join(f"{digest(directory / name)}  {name}\n" for name in names), encoding="utf-8")
     return directory
@@ -114,9 +112,7 @@ class InstallShort15Test(unittest.TestCase):
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         manifest["campaign_source"] = dict(sha256="0" * 64)
         manifest_path.write_text(json.dumps(manifest, sort_keys=True) + "\n", encoding="utf-8")
-        names = ("words.txt", "word_sources.jsonl.gz", "levels.json", "golden_search.json",
-                 "owned_riddles.json", "campaign.json", "manifest.json", "validation_report.json",
-                 "quality_report.json")
+        names = (*installer.ARTIFACTS, "validation_report.json", "quality_report.json")
         (self.package / "SHA256SUMS").write_text(
             "".join(f"{digest(self.package / name)}  {name}\n" for name in names), encoding="utf-8")
         with self.assertRaises(ValueError):

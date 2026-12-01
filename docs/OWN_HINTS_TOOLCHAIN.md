@@ -57,3 +57,56 @@ release gate), `verifyDictionaryLicenses`, `verifyRuntimeNotices` и
 `CampaignIdentity` описан в [SPEC.md](SPEC.md) §5; SHA байтов `campaign.json`
 используется для контроля целостности, а не как текущий идентификатор кампании.
 Полная инвентаризация и результаты — [SQLITE_REMOVAL.md](SQLITE_REMOVAL.md).
+
+## Строгий пакет short15-all-stars-v1
+
+Сборщик сверяет R=M на каждом уровне. Все роли T3/T4/T6 берутся из
+кампании, включая полный список каждой категории T6. Из этих ролей
+вычисляются множество T4-ключей, `count`, `tasks` и `coverage`.
+Установленный исторический профиль продолжает проверяться по прежнему
+контракту и закреплённому SHA кампании. Формат JSON загадок одинаков
+для обоих профилей.
+
+Для строгого пакета подготовьте доверенный контракт со схемой
+`owned-riddles-source-contract-v2`. Он содержит следующие поля.
+
+- `candidate_path`, `index_path`, `approval_path`, `audit_path` указывают
+  на авторский снимок, лексический индекс, решение владельца и ручной аудит.
+  Относительные пути вычисляются от каталога контракта.
+- `candidate_sha256`, `index_sha256`, `approval_sha256`, `audit_sha256` и
+  `campaign_sha256` закрепляют точные байты доказательств и кампании.
+- `t4_keys` содержит отсортированные уникальные ответы T4. Сборщик
+  сверяет этот список с кампанией.
+
+Версии 2 решения и аудита используют поля из проектов
+[решения владельца](dictionary_campaign_review/bal-04-owner-approval-v2.template.json)
+и [ручного аудита](dictionary_campaign_review/bal-04-manual-audit-v2.template.json).
+Поле `candidate_path` в решении владельца задаётся от корня репозитория
+для файла внутри проекта. Для внешнего staging оно совпадает с полем
+контракта. Решение привязано также к точным SHA словаря и индекса.
+Аудит проверяется по каждому тексту и связывается с решением и SHA
+исторической базы из индекса. Черновики BAL-04 ожидают подтверждения
+владельца и ручного аудита.
+
+После подтверждения доказательств положите в staging словарный комплект,
+включая `word_familiarity.txt`, и `campaign.json`. В `manifest.campaign_source`
+укажите строгий профиль, SHA кампании, число уровней и число звёзд.
+Сборщик обновит `owned_riddles.json` и блок `manifest.owned_riddles`.
+
+```sh
+python3 tools/build_owned_hints.py --data "$stage" --owned-hints-contract "$contract"
+python3 tools/validate_campaign.py --installed-data --profile short15-all-stars-v1 \
+  --campaign "$stage/campaign.json" --words "$stage/words.txt" \
+  --manifest "$stage/manifest.json" --output "$stage" --owned-hints-contract "$contract"
+python3 tools/install_short15_package.py --package "$stage" --dry-run \
+  --owned-hints-contract "$contract"
+```
+
+Перед dry-run добавьте подлинный `quality_report.json` и `SHA256SUMS`
+для всех файлов из `ARTIFACTS` установщика и обоих отчётов. Для строгого
+пакета установщик сверяет хэши входов отчёта достижимости, включая контракт,
+и требует проверку JVM с достижением финала на всех звёздах. Технический
+прогон с `--runtime-preview` сообщает о достижимости с `installable=false`.
+Команды сборки и проверки Gradle используют текущий профиль проекта.
+Для строгого профиля их доверенный контракт берётся из
+`tools/owned_riddles_contract_v2.json`.

@@ -1,8 +1,10 @@
 """Synthetic fixtures contain no imported dictionary text."""
 import copy
+from pathlib import Path
 import unittest
 
 from tools.owned_hints import check, compare_imported, targets, validate
+from tools.owned_hints_rights import read_json
 
 
 class OwnedHintsTest(unittest.TestCase):
@@ -97,8 +99,10 @@ class OwnedHintsTest(unittest.TestCase):
         self.assertEqual(1, unique['old_rows_checked'])
 
     def test_active_targets_and_generated_documents(self):
+        campaign = read_json(Path(__file__).resolve().parents[2] / 'data/campaign.json')
+        roles = targets(campaign)
         report = check()
-        self.assertEqual(39, report['unique_targets'])
-        self.assertEqual(40, report['assignments'])
-        self.assertEqual(11, report['t4'])
+        self.assertEqual(len(roles), report['unique_targets'])
+        self.assertEqual(sum(map(len, roles.values())), report['assignments'])
+        self.assertEqual(sum(any(r['type'] == 'T4' for r in bindings) for bindings in roles.values()), report['t4'])
         self.assertEqual([], report['suspicious_matches'])

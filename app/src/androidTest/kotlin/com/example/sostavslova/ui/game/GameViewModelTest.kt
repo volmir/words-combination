@@ -541,9 +541,12 @@ class GameViewModelTest {
         val campaignLevels = LevelsRepository(readCampaign = { asset("campaign.json") })
         val campaignWords = WordRepository({ asset("words.txt") })
         val campaign = requireNotNull(campaignLevels.getCampaign())
-        val meanings = JsonRiddlesRepository({ context.assets.open("owned_riddles.json").use { it.readBytes() } })
+        val meanings = JsonRiddlesRepository(
+            { context.assets.open("owned_riddles.json").use { it.readBytes() } },
+            campaignLevels::getCampaign,
+        )
         val exact = org.json.JSONObject(asset("owned_riddles.json")).getJSONObject("riddles")
-        var riddlesChecked = 0
+        val riddlesChecked = mutableSetOf<String>()
         try {
             for (level in campaign.levels.filter { row -> row.tasks.any { it is com.example.sostavslova.core.CampaignTask.T4 } }) {
                 val earlier = org.json.JSONObject()
@@ -561,9 +564,11 @@ class GameViewModelTest {
                 assertTrue(riddles.isNotEmpty())
                 assertTrue(riddles.all { it.text.isNotBlank() })
                 level.tasks.filterIsInstance<com.example.sostavslova.core.CampaignTask.T4>().forEach { task ->
-                    task.targets.forEachIndexed { index, word -> assertEquals(exact.getString(word), initial.riddles.getValue(task.id)[index].text) }
+                    task.targets.forEachIndexed { index, word ->
+                        assertEquals(exact.getString(word), initial.riddles.getValue(task.id)[index].text)
+                        riddlesChecked += word
+                    }
                 }
-                riddlesChecked += riddles.size
                 withContext(Dispatchers.Main) { game.onHint() }
                 val hinted = game.await { !it.hintLoading && it.campaignHint != null }
                 assertTrue(checkNotNull(hinted.campaignLevel).hints.ladder.steps.all {
@@ -574,7 +579,7 @@ class GameViewModelTest {
                 assertEquals(0, hinted.campaignLevel?.hints?.paidUnits)
                 withContext(Dispatchers.Main) { owners.last().viewModelStore.clear() }
             }
-            assertEquals(11, riddlesChecked)
+            assertEquals(exact.keys().asSequence().toSet(), riddlesChecked)
         } finally {
             withContext(Dispatchers.Main) { owners.forEach { it.viewModelStore.clear() } }
         }

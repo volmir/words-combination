@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic offline runtime subset of the owner's 39 approved CC0 texts."""
+"""Deterministic offline runtime subset of the owner's approved CC0 texts."""
 import argparse
 from collections import Counter
 import json
@@ -14,26 +14,52 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT))
 from tools.check_text_storage import check as check_text_storage
-from tools.owned_hints import validate, sha
+from tools.owned_hints import validate, sha, targets
 from tools.owned_hints_rights import owner_decision, publication_fields, exact, read_json
 from build_game_data import publish
+from campaign_profiles import ALL_STARS_PROFILE
 from game_data_providers import atomic_json
 
 INDEX = ROOT / 'tools/owned_hint_index.json'
 CANDIDATE = ROOT / 'docs/owned_hints.json'
 CONTRACT = ROOT / 'tools/owned_riddles_contract.json'
-EXPECTED_COVERAGE = dict(unique_targets=39, assignments=40, T3=9, T4=11, T6=20)
+HISTORICAL_PROFILE = 'short15-release-v1'
+HISTORICAL_CAMPAIGN_SHA = '995e8c8d454dfe1c50a7c68b8c6d3308716263d41183e4bf6b06fd73990451e4'
+STRICT_CONTRACT = ROOT / 'tools/owned_riddles_contract_v2.json'
 ASSET = 'owned_riddles.json'
 
 
 def coverage(candidate, campaign):
-    roles = Counter(r['type'] for e in candidate['entries'] for r in e['roles'])
-    actual = dict(unique_targets=len(candidate['entries']), assignments=sum(roles.values()), **roles)
-    t4 = [t for level in campaign['levels'] for t in level['tasks'] if t['type'] == 'T4']
-    if (actual != EXPECTED_COVERAGE or len(t4) != 6 or
-            sum(len(t['targets']) for t in t4) != 11):
-        raise ValueError('LCH-02 whitelist requires 39 targets / 40 roles and exactly 11 covered T4')
-    return actual
+    expected = targets(campaign)
+    entries = candidate['entries']
+    if len(entries) != len(expected) or not exact({e['word']: e['roles'] for e in entries}, expected):
+        raise ValueError('Missing, extra, duplicate or incorrect semantic roles')
+    roles = Counter(role['type'] for bindings in expected.values() for role in bindings)
+    return dict(unique_targets=len(expected), assignments=sum(roles.values()),
+                **{kind: roles[kind] for kind in ('T3', 'T4', 'T6')})
+
+
+def t4_tasks(campaign):
+    return [task for level in campaign['levels'] for task in level['tasks'] if task['type'] == 'T4']
+
+
+def source_contract(manifest, contract_path, profile):
+    actual = manifest.get('campaign_source', {}).get('profile')
+    if actual not in (HISTORICAL_PROFILE, ALL_STARS_PROFILE) or (profile is not None and actual != profile):
+        raise ValueError('Unexpected campaign profile for owned riddles')
+    if actual == HISTORICAL_PROFILE:
+        if contract_path is not None:
+            raise ValueError('An explicit source contract requires the all-stars profile')
+        return read_json(CONTRACT), None
+    path = (contract_path or STRICT_CONTRACT).resolve()
+    contract = read_json(path)
+    if (not isinstance(contract, dict) or contract.get('schema') != 'owned-riddles-source-contract-v2'
+            or set(contract) != {
+            'schema', 'candidate_path', 'index_path', 'approval_path', 'audit_path',
+            'candidate_sha256', 'index_sha256', 'approval_sha256', 'audit_sha256',
+            'campaign_sha256', 't4_keys'}):
+        raise ValueError('Invalid all-stars source contract')
+    return contract, path.parent
 
 
 def dictionary_matches_index(index_sha, words, manifest):
@@ -66,24 +92,49 @@ def dictionary_matches_index(index_sha, words, manifest):
     return hashlib.sha256(original.encode('utf-8')).hexdigest() == index_sha
 
 
-def inputs(data, candidate_path=None, index_path=None):
-    candidate_path, index_path = candidate_path or CANDIDATE, index_path or INDEX
+def inputs(data, candidate_path=None, index_path=None, *, contract_path=None):
+    manifest = read_json(data / 'manifest.json')
+    contract, base = source_contract(manifest, contract_path, None)
+    if base is not None:
+        if candidate_path is not None or index_path is not None:
+            raise ValueError('All-stars source paths must come from the contract')
+        candidate_path, index_path = (base / contract[name] for name in ('candidate_path', 'index_path'))
+    return validate_inputs(data, candidate_path or CANDIDATE, index_path or INDEX, manifest, base is not None)
+
+
+def validate_inputs(data, candidate_path, index_path, manifest, strict):
+    campaign = read_json(data / 'campaign.json')
+    campaign_sha = sha(data / 'campaign.json')
+    source = manifest['campaign_source']
+    if strict:
+        from tools.install_short15_package import verify_campaign
+        verify_campaign(campaign, profile=ALL_STARS_PROFILE)
+        levels = campaign['levels']
+        if not exact(source.get('levels'), len(levels)) or not exact(
+                source.get('max_stars'), sum(len(level['tasks']) for level in levels)):
+            raise ValueError('Campaign levels or stars differ from manifest')
+    elif campaign_sha != HISTORICAL_CAMPAIGN_SHA:
+        raise ValueError('Historical profile requires the pinned installed campaign')
     candidate = read_json(candidate_path)
     index = read_json(index_path)
-    manifest = json.loads((data / 'manifest.json').read_text())
-    campaign = json.loads((data / 'campaign.json').read_text())
-    words = set((data / 'words.txt').read_text().splitlines())
+    words_file = data / 'words.txt'
+    word_rows = words_file.read_text(encoding='utf-8').splitlines()
+    words = set(word_rows)
+    words_sha = sha(words_file)
     if set(index) != {'schema', 'words_sha256', 'source_database_sha256', 'source_dump_sha256',
                       'license', 'source', 'candidate_sha256', 'screening', 'word_metadata'}:
         raise ValueError('Unexpected lexical index fields; no hidden prose permitted')
-    if (manifest.get('sha256_words_txt') != sha(data / 'words.txt') or manifest.get('words') != len(words) or
-            manifest.get('campaign_source', {}).get('sha256') != sha(data / 'campaign.json') or
+    if (manifest.get('sha256_words_txt') != words_sha or not exact(manifest.get('words'), len(words)) or
+            word_rows != sorted(words) or (strict and any(not re.fullmatch(r'[а-я]{3,30}', w) for w in words)) or
+            source.get('sha256') != campaign_sha or
             index['schema'] != 'owned-hint-category-index-v1' or index['license'] != 'CC-BY-SA-4.0' or
-            not dictionary_matches_index(index['words_sha256'], words, manifest) or
+            not (index['words_sha256'] == words_sha if strict else
+                 dictionary_matches_index(index['words_sha256'], words, manifest)) or
             index['source_dump_sha256'] != manifest['source']['sha256_input'] or
             index['candidate_sha256'] != sha(candidate_path) or index['screening']['suspicious_matches']):
         raise ValueError('Stale/invalid lexical index or candidate screening')
-    index_words = words | set(manifest.get('selection', {}).get('word_cleanup', {}).get('excluded', []))
+    index_words = words if strict else words | set(
+        manifest.get('selection', {}).get('word_cleanup', {}).get('excluded', []))
     compact = index['word_metadata']
     taxonomy = json.loads((ROOT / 'tools/categories.json').read_text())
     for word, info in compact.items():
@@ -99,11 +150,16 @@ def inputs(data, candidate_path=None, index_path=None):
             raise ValueError('Invalid category/lexical metadata: ' + word)
     metadata = {word: compact.get(word, dict(category='other', category_source='unknown:no_thematic_evidence',
                                             forms=[], related=[])) for word in sorted(words)}
-    validate(candidate, campaign, sha(data / 'campaign.json'), words, metadata)
-    coverage(candidate, campaign)
+    roles = validate(candidate, campaign, campaign_sha, words, metadata)
+    if strict and any(sum(role['type'] in ('T3', 'T4') for role in bindings) > 1 for bindings in roles.values()):
+        raise ValueError('Assigned T3/T4 target repeats')
+    categories = set()
     for level in campaign['levels']:
         for task in level['tasks']:
             if task['type'] == 'T6':
+                if task['category'] in categories:
+                    raise ValueError('T6 category repeats')
+                categories.add(task['category'])
                 pool = {w for w in words if w != level['word'] and not (Counter(w) - Counter(level['word']))
                         and metadata[w]['category'] == task['category']
                         and w not in level.get('excludedHintTargets', ())}
@@ -112,86 +168,105 @@ def inputs(data, candidate_path=None, index_path=None):
     return candidate, index, metadata, manifest
 
 
-
-def approved_inputs(data, candidate_path=None, index_path=None):
-    candidate_path, index_path = candidate_path or CANDIDATE, index_path or INDEX
-    candidate, index, metadata, manifest = inputs(data, candidate_path, index_path)
-    contract = read_json(CONTRACT)
-    if (contract['schema'] != 'owned-riddles-source-contract-v1' or
-            sha(candidate_path) != contract['candidate_sha256'] or sha(index_path) != contract['index_sha256']):
-        raise ValueError('Authored source/index differ from approved contract')
-    decision = owner_decision(candidate_path, data / 'campaign.json')
-    rights = publication_fields(candidate_path, data / 'campaign.json', decision)
+def approved_inputs(data, candidate_path=None, index_path=None, *, contract_path=None, profile=None):
+    manifest = read_json(data / 'manifest.json')
+    contract, base = source_contract(manifest, contract_path, profile)
+    if base is None:
+        if contract['schema'] != 'owned-riddles-source-contract-v1':
+            raise ValueError('Invalid historical source contract')
+        candidate_path, index_path = candidate_path or CANDIDATE, index_path or INDEX
+    else:
+        if candidate_path is not None or index_path is not None:
+            raise ValueError('All-stars source paths must come from the contract')
+        candidate_path, index_path = (base / contract[name] for name in ('candidate_path', 'index_path'))
+    campaign_path = data / 'campaign.json'
+    if (sha(candidate_path) != contract['candidate_sha256'] or sha(index_path) != contract['index_sha256'] or
+            sha(campaign_path) != (contract['campaign_sha256'] if base is not None else HISTORICAL_CAMPAIGN_SHA)):
+        raise ValueError('Authored source, index or campaign differ from approved contract')
+    candidate, index, _, _ = validate_inputs(data, candidate_path, index_path, manifest, base is not None)
+    if base is None:
+        decision = owner_decision(candidate_path, campaign_path)
+        rights = publication_fields(candidate_path, campaign_path, decision)
+    else:
+        resolved = candidate_path.resolve()
+        name = resolved.relative_to(ROOT).as_posix() if resolved.is_relative_to(ROOT) else contract['candidate_path']
+        bindings = dict(dictionary_words_sha256=index['words_sha256'], category_index_sha256=sha(index_path))
+        decision = owner_decision(candidate_path, campaign_path, approval_path=base / contract['approval_path'],
+                                  candidate_name=name, bindings=bindings)
+        rights = publication_fields(candidate_path, campaign_path, decision, audit_path=base / contract['audit_path'],
+                                    bindings=bindings, database_sha=index['source_database_sha256'])
     if (rights['publication_status'] != 'approved' or
             rights['rights_review']['approval_sha256'] != contract['approval_sha256'] or
             rights['audit']['report_sha256'] != contract['audit_sha256']):
         raise ValueError('Owner approval and full human audit are required; no waiver')
-    keys = sorted({w for l in read_json(data / 'campaign.json')['levels']
-                   for t in l['tasks'] if t['type'] == 'T4' for w in t['targets']})
-    if keys != contract['t4_keys'] or len(keys) != 11:
-        raise ValueError('Exactly 11 approved T4 targets are required')
+    campaign = read_json(campaign_path)
+    tasks = t4_tasks(campaign)
+    keys = sorted({word for task in tasks for word in task['targets']})
+    if keys != contract['t4_keys']:
+        raise ValueError('T4 targets differ from the approved contract')
     payload = dict(schema='owned-riddles', version=1, license='CC0-1.0',
                    riddles={e['word']: e['hint'] for e in candidate['entries'] if e['word'] in keys})
-    return payload, manifest, rights
+    hashes = dict(candidate_sha256=contract['candidate_sha256'], category_index_sha256=contract['index_sha256'])
+    block = dict(schema='owned-riddles', version=1, sha256=hashlib.sha256(encoded(payload)).hexdigest(),
+                 count=len(keys), tasks=len(tasks), license='CC0-1.0', provenance='newly-authored-for-game',
+                 campaign_sha256=sha(campaign_path), dictionary_words_sha256=sha(data / 'words.txt'), **hashes, **rights)
+    if base is not None:
+        block['coverage'] = coverage(candidate, campaign)
+    return payload, manifest, block
 
 
 def encoded(payload):
     return (json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(',', ':')) + '\n').encode('utf-8')
 
 
-def riddles_block(data, output, candidate_path, index_path, rights):
-    return dict(schema='owned-riddles', version=1, sha256=sha(output), count=11, tasks=6,
-                license='CC0-1.0', provenance='newly-authored-for-game',
-                campaign_sha256=sha(data / 'campaign.json'), dictionary_words_sha256=sha(data / 'words.txt'),
-                candidate_sha256=sha(candidate_path), category_index_sha256=sha(index_path), **rights)
-
-
-def generate(data, output, candidate_path=None, index_path=None):
-    payload, _, _ = approved_inputs(data, candidate_path, index_path)
+def generate(data, output, candidate_path=None, index_path=None, *, contract_path=None):
+    payload, _, _ = approved_inputs(data, candidate_path, index_path, contract_path=contract_path)
     output.write_bytes(encoded(payload))
     return payload
 
 
-def verify(data, candidate_path=None, index_path=None):
-    candidate_path, index_path = candidate_path or CANDIDATE, index_path or INDEX
-    payload, manifest, rights = approved_inputs(data, candidate_path, index_path)
+def verify(data, candidate_path=None, index_path=None, *, contract_path=None, profile=None):
+    payload, manifest, block = approved_inputs(data, candidate_path, index_path,
+                                               contract_path=contract_path, profile=profile)
     output = data / ASSET
     if not output.is_file():
         raise ValueError('Missing required owned_riddles.json')
-    actual = read_json(output)
-    if not exact(actual, payload) or output.read_bytes() != encoded(payload):
+    if output.read_bytes() != encoded(payload):
         raise ValueError('Riddles differ from exact deterministic approved subset')
-    block = riddles_block(data, output, candidate_path, index_path, rights)
     if 'definitions' in manifest or not exact(manifest.get('owned_riddles'), block):
         raise ValueError('Riddles manifest differs from verified evidence/state')
-    return dict(own=11, wiktionary=0, t4=11, tasks=6, sha256=sha(output), publication_status='approved')
+    return dict(own=block['count'], wiktionary=0, t4=block['count'], tasks=block['tasks'],
+                sha256=block['sha256'], publication_status='approved')
 
 
-def install(data, candidate_path=None, index_path=None):
-    candidate_path, index_path = candidate_path or CANDIDATE, index_path or INDEX
-    payload, manifest, rights = approved_inputs(data, candidate_path, index_path)
+def install(data, candidate_path=None, index_path=None, *, contract_path=None, profile=None):
+    payload, manifest, block = approved_inputs(data, candidate_path, index_path,
+                                               contract_path=contract_path, profile=profile)
     with tempfile.TemporaryDirectory() as temp:
         staging = Path(temp)
-        output = staging / ASSET
-        output.write_bytes(encoded(payload))
+        (staging / ASSET).write_bytes(encoded(payload))
         manifest.pop('definitions', None)
-        manifest['owned_riddles'] = riddles_block(data, output, candidate_path, index_path, rights)
+        manifest['owned_riddles'] = block
         for name in ('words.txt', 'campaign.json'):
             shutil.copyfile(data / name, staging / name)
         atomic_json(staging / 'manifest.json', manifest)
-        verify(staging, candidate_path, index_path)
-        publish(staging, data, (ASSET, 'manifest.json'))
-    return verify(data, candidate_path, index_path)
+        verify(staging, candidate_path, index_path, contract_path=contract_path, profile=profile)
+        publish(staging, data, (ASSET, 'manifest.json'), owned_hints_contract=contract_path)
+    return verify(data, candidate_path, index_path, contract_path=contract_path, profile=profile)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data', type=Path, default=ROOT / 'data')
     parser.add_argument('--check', action='store_true')
+    parser.add_argument('--profile', choices=(HISTORICAL_PROFILE, ALL_STARS_PROFILE))
+    parser.add_argument('--owned-hints-contract', type=Path, help='Trusted all-stars evidence contract for staging')
     args = parser.parse_args()
     try:
         check_text_storage(ROOT)
-        print(json.dumps(verify(args.data) if args.check else install(args.data), ensure_ascii=False))
+        operation = verify if args.check else install
+        print(json.dumps(operation(args.data, contract_path=args.owned_hints_contract, profile=args.profile),
+                         ensure_ascii=False))
     except (ValueError, OSError, KeyError) as error:
         parser.exit(2, str(error) + '\n')
 
