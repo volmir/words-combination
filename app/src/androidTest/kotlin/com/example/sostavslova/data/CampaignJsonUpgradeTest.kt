@@ -68,14 +68,11 @@ class CampaignJsonUpgradeTest {
             assertEquals(before.highestUnlockedLevel, upgraded.highestUnlockedLevel)
             assertNull(upgraded.resetReason)
             val expectedAchievements = campaign.levels.filter { it.word in before.levels }.associate { level ->
-                level.word to when {
-                    level.word == target.word -> emptySet()
-                    level.requiredStars < level.maxStars ->
-                        setOf(LevelAchievement.NO_HINTS, LevelAchievement.STRAIGHT_A)
-                    else -> setOf(LevelAchievement.NO_HINTS)
-                }
+                level.word to if (level.word == target.word) emptySet() else setOf(LevelAchievement.NO_HINTS)
             }
             assertEquals(expectedAchievements, upgraded.levels.mapValues { it.value.achievements })
+            // Устаревший STRAIGHT_A не появляется даже на уровнях с прежним R < M.
+            assertTrue(upgraded.levels.values.none { LevelAchievement.STRAIGHT_A in it.achievements })
             assertEquals(12, CampaignRules.frontier(campaign, upgraded))
             val current = requireNotNull(CampaignRules.openLevel(campaign, upgraded,12,words))
             assertEquals(listOf("билет"), current.game.found)

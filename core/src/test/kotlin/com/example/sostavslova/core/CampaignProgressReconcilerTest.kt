@@ -277,7 +277,8 @@ class CampaignProgressReconcilerTest {
         )
         val result = CampaignProgressReconciler.reconcile(saved, campaignWithOptionalTasks, richIndex)
         val savedLevel = result.state.levels.getValue(source)
-        assertTrue(savedLevel.achievements.containsAll(LevelAchievement.entries))
+        assertTrue(savedLevel.achievements.containsAll(LevelAchievement.active))
+        assertFalse(LevelAchievement.STRAIGHT_A in savedLevel.achievements)
         assertTrue(result.changes.any {
             it.kind == ReconciliationChangeKind.ACHIEVEMENTS_GRANTED && it.levelWord == source &&
                 it.detail?.contains(LevelAchievement.GIANT.name) == true
@@ -301,6 +302,27 @@ class CampaignProgressReconcilerTest {
         val second = CampaignProgressReconciler.reconcile(first.state, campaign, index)
         assertEquals(first.state, second.state)
         assertFalse(second.changes.any { it.kind == ReconciliationChangeKind.ACHIEVEMENTS_GRANTED })
+    }
+
+    @Test fun retiredStraightAInOldSaveIsReadSafelyAndSilent() {
+        val source = "рекуперация"
+        val campaign = campaign(source)
+        val saved = CampaignProgress(levels = mapOf(source to CampaignLevelProgress(
+            found = listOf("каре", "река"),
+            completedTaskIds = setOf("l1-t1"),
+            achievements = setOf(LevelAchievement.EXPERT, LevelAchievement.STRAIGHT_A),
+            hintsUsed = true,
+        )), campaignId = "old")
+        val result = CampaignProgressReconciler.reconcile(saved, campaign, index)
+        assertTrue(result.isCompatible)
+        val level = result.state.levels.getValue(source)
+        // Другие награды не сбрасываются; устаревшая запись не выдаётся и не считается активной.
+        assertTrue(LevelAchievement.EXPERT in level.achievements)
+        assertFalse(LevelAchievement.STRAIGHT_A in AchievementRules.active(level.achievements))
+        assertFalse(result.changes.any {
+            it.kind == ReconciliationChangeKind.ACHIEVEMENTS_GRANTED &&
+                it.detail?.contains(LevelAchievement.STRAIGHT_A.name) == true
+        })
     }
 
     @Test fun earnedAchievementsSurviveThresholdDictionaryAndOtherLevelWordChanges() {

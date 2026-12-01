@@ -100,7 +100,7 @@ class LevelsViewModelTest {
         progress.submitCampaignAnswer(campaign, 1, "карта", words.requireIndex())
         val updated = model.await { LevelAchievement.NO_HINTS in it.levels.first().achievements }
         assertEquals(initial.levels.first().achievementsAvailable, updated.levels.first().achievementsAvailable)
-        assertTrue(LevelAchievement.STRAIGHT_A in updated.levels.first().achievementsAvailable)
+        assertFalse(LevelAchievement.STRAIGHT_A in updated.levels.first().achievementsAvailable)
         assertFalse(LevelAchievement.STRAIGHT_A in updated.levels.first().achievements)
     }
 

@@ -102,7 +102,7 @@
     <string name="rules_colors_title">Цвета уровней</string>
     <string name="rules_achievements_title">Достижения</string>
     <string name="rules_achievements_intro">Достижения — необязательные награды за мастерство на уровне. Они не открывают уровни, не дают звёзд и не меняют запас подсказок, зато показывают, как хорошо вы играете: сколько слов нашли, какие длинные слова придумали и справились ли без подсказок. Собранные достижения видны в «Статистике»: нажмите на достижение, чтобы прочитать условие.</string>
-    <string name="rules_achievements_note">Достижение выдаётся один раз на уровне и остаётся навсегда. Достижения собираются на каждом уровне отдельно: на одном уровне их может быть несколько, а те же достижения можно получать снова на следующих уровнях. На каждом уровне доступны не все достижения: например, «Гигант мысли» — только там, где есть слова из %1$d и более букв, а «Отличник» — только там, где часть заданий можно пропустить.</string>
+    <string name="rules_achievements_note">Достижение выдаётся один раз на уровне и остаётся навсегда. Достижения собираются на каждом уровне отдельно: на одном уровне их может быть несколько, а те же достижения можно получать снова на следующих уровнях. На каждом уровне доступны не все достижения: например, «Гигант мысли» — только там, где есть слова из %1$d и более букв.</string>
     <string name="rules_color_locked">Серый — уровень пока закрыт.</string>
     <string name="rules_color_available">Белый — уровень доступен, но ещё не пройден.</string>
     <string name="rules_color_passed">Зелёный — уровень пройден, можно добрать звёзды.</string>
@@ -288,7 +288,6 @@
     <string name="achievement_long_word">Длинное слово</string>
     <string name="achievement_long_word_master">Мастер длинных слов</string>
     <string name="achievement_giant">Гигант мысли</string>
-    <string name="achievement_straight_a">Отличник</string>
     <string name="achievement_no_hints_condition">Пройти уровень без подсказок</string>
     <string name="achievement_expert_condition">Найти треть слов уровня</string>
     <string name="achievement_collector_condition">Найти половину слов уровня</string>
@@ -296,8 +295,6 @@
     <string name="achievement_long_word_condition">Найти слово от %1$d букв</string>
     <string name="achievement_long_word_master_condition">Найти слова от %2$d букв: %1$d шт.</string>
     <string name="achievement_giant_condition">Найти слово от %1$d букв</string>
-    <string name="achievement_straight_a_condition">Получить все звёзды уровня</string>
-    <string name="achievement_straight_a_note">Есть только на уровнях, где часть заданий можно пропустить.</string>
     <string name="achievement_earned">Получено</string>
     <string name="achievement_not_earned">Не получено</string>
     <string name="achievement_earned_description">Достижение «%1$s»: получено</string>

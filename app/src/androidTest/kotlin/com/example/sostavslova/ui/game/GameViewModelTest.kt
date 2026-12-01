@@ -501,8 +501,7 @@ class GameViewModelTest {
         assertNull(answered.levelComplete)
         val finale = requireNotNull(answered.finaleSummary)
         assertEquals(15, finale.totalLevels)
-        assertStarEvent(model.event(), 2, achievements = listOf(
-            LevelAchievement.NO_HINTS, LevelAchievement.STRAIGHT_A))
+        assertStarEvent(model.event(), 2, achievements = listOf(LevelAchievement.NO_HINTS))
         assertNull(withContext(Dispatchers.Default) { withTimeoutOrNull(200) { model.events.first() } })
 
         // Поворот и повторный onGameOpened не открывают второй диалог и не выдают награды снова.

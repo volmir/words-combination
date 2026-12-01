@@ -181,7 +181,7 @@ class GameSubmissionUiTest {
                 resources.getString(R.string.achievement_received, resources.getString(R.string.achievement_expert)))
                 .joinToString("\n"))
         compose.onNodeWithText(resources.getString(R.string.correct_answer)).assertDoesNotExist()
-        val earned = LevelAchievement.entries.take(5)
+        val earned = LevelAchievement.active.take(5)
         show(requireNotNull(awardMessage(0, false, earned)),
             (earned.take(3).map {
                 resources.getString(R.string.achievement_received,

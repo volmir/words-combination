@@ -99,7 +99,7 @@ object CampaignStatisticsAssembler {
                 total = statistics.totalWords,
                 hintsShown = saved.hints.shownSteps,
                 byLength = statistics.rows,
-                achievements = saved.achievements,
+                achievements = AchievementRules.active(saved.achievements),
                 achievementsAvailable = AchievementRules.available(game, level.requiredStars, level.maxStars),
             )
         }

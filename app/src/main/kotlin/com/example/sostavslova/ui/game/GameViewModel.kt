@@ -10,6 +10,7 @@ import com.example.sostavslova.core.Campaign
 import com.example.sostavslova.core.LevelCompleteSummary
 import com.example.sostavslova.core.rewardAnimation
 import com.example.sostavslova.core.LevelAchievement
+import com.example.sostavslova.core.AchievementRules
 import com.example.sostavslova.core.CampaignSummary
 import com.example.sostavslova.core.CampaignTask
 import com.example.sostavslova.core.CampaignLevelProgress
@@ -68,7 +69,7 @@ internal fun awardMessage(
     openedNextLevel: Boolean,
     achievements: List<LevelAchievement>,
 ): GameMessage? {
-    val ordered = LevelAchievement.entries.filter { it in achievements }
+    val ordered = LevelAchievement.active.filter { it in achievements }
     val lines = buildList {
         if (stars > 0) add(GameMessage(R.string.star_received, type = AlertType.Success,
             pluralText = R.plurals.stars_received, count = stars))
@@ -234,7 +235,8 @@ class GameViewModel(
                                 hints = snapshot.hints).let { HintRules.restore(it) }
                         }
                         mutableState.update { it.copy(finaleAchievements = loadedCampaign.levels.sumOf { level ->
-                            savedCampaign.levels[level.word]?.achievements?.size ?: 0
+                            savedCampaign.levels[level.word]?.achievements
+                                ?.let(AchievementRules::active)?.size ?: 0
                         }) }
                         publishSession(restored.game, restored,
                             if (savedCampaign.finaleReached && !savedCampaign.finaleShown) {

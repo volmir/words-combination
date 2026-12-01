@@ -37,18 +37,18 @@ class AchievementComponentsTest {
         "achievement_icon_${achievement.name.lowercase(Locale.ROOT)}")
 
     @Test fun stripUsesAvailableRulesOrdersIconsAndWrapsWithoutOverlappingTargets() {
-        // Синтетический пул делает доступными все восемь целей, включая длинные слова.
+        // Синтетический пул делает доступными все семь активных целей, включая длинные слова.
         val available = AchievementRules.available(GameState("исходник", listOf(
             "а".repeat(AchievementRules.LONG_WORD_LENGTH),
             "б".repeat(AchievementRules.LONG_WORD_LENGTH),
             "в".repeat(AchievementRules.GIANT_LENGTH))), 1, 2)
-        assertEquals(LevelAchievement.entries.toSet(), available)
+        assertEquals(LevelAchievement.active.toSet(), available)
         compose.setContent { WordsTheme { Surface {
             Box(Modifier.width(112.dp)) {
                 AchievementStrip(setOf(LevelAchievement.EXPERT), available.reversed().toSet())
             }
         } } }
-        val bounds = LevelAchievement.entries.map { achievement ->
+        val bounds = LevelAchievement.active.map { achievement ->
             val node = icon(achievement).assertHasClickAction().assertIsDisplayed()
             node.assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
             node.fetchSemanticsNode().boundsInRoot
@@ -68,7 +68,7 @@ class AchievementComponentsTest {
             "Достижение «Коллекционер»: не получено. Условие: Найти половину слов уровня")
     }
 
-    @Test fun compactStripPacksOneToEightAvailableTargetsWithoutEmptyCells() {
+    @Test fun compactStripPacksOneToSevenAvailableTargetsWithoutEmptyCells() {
         val available = mutableStateOf(emptySet<LevelAchievement>())
         val width = mutableStateOf(288)
         compose.setContent { WordsTheme { Surface {
@@ -78,15 +78,15 @@ class AchievementComponentsTest {
             }
         } } }
         for (innerWidth in listOf(288, 328, 379, 384)) {
-            for (count in 1..8) {
+            for (count in 1..7) {
                 // Обратный порядок и разреженное подмножество выявляют пустые ячейки и нарушение порядка.
-                val selected = LevelAchievement.entries.reversed().take(count).toSet()
+                val selected = LevelAchievement.active.reversed().take(count).toSet()
                 compose.runOnIdle { width.value = innerWidth; available.value = selected }
-                val bounds = LevelAchievement.entries.filter { it in selected }.map { achievement ->
+                val bounds = LevelAchievement.active.filter { it in selected }.map { achievement ->
                     icon(achievement).assertHasClickAction().assertWidthIsEqualTo(48.dp)
                         .assertHeightIsEqualTo(48.dp).getUnclippedBoundsInRoot()
                 }
-                LevelAchievement.entries.filter { it !in selected }.forEach { icon(it).assertDoesNotExist() }
+                LevelAchievement.active.filter { it !in selected }.forEach { icon(it).assertDoesNotExist() }
                 val columns = innerWidth / 48
                 assertEquals((count + columns - 1) / columns, bounds.map { it.top }.distinct().size)
                 bounds.forEachIndexed { index, rect ->
@@ -97,8 +97,7 @@ class AchievementComponentsTest {
                 if (LevelAchievement.EXPERT in selected) {
                     icon(LevelAchievement.EXPERT).assertContentDescriptionEquals("Достижение «Знаток»: получено")
                 }
-                icon(LevelAchievement.STRAIGHT_A).assertContentDescriptionEquals(
-                    "Достижение «Отличник»: не получено. Условие: Получить все звёзды уровня")
+                icon(LevelAchievement.STRAIGHT_A).assertDoesNotExist()
             }
         }
     }
@@ -115,21 +114,19 @@ class AchievementComponentsTest {
         }
         for (achievement in LevelAchievement.entries) icon(achievement).assertDoesNotExist()
     }
-
     @Test fun everyIconOpensNamedDialogWithConditionStateAndCloses() {
         val current = mutableStateOf(LevelAchievement.NO_HINTS)
         val earned = mutableStateOf(false)
         compose.setContent { WordsTheme { AchievementIcon(current.value, earned.value, size = 24.dp, compact = true) } }
         val titles = listOf("Без подсказок", "Знаток", "Коллекционер", "Исследователь", "Длинное слово",
-            "Мастер длинных слов", "Гигант мысли", "Отличник")
+            "Мастер длинных слов", "Гигант мысли")
         val conditions = listOf("Пройти уровень без подсказок", "Найти треть слов уровня",
             "Найти половину слов уровня", "Найти две трети слов уровня",
             context.getString(R.string.achievement_long_word_condition, AchievementRules.LONG_WORD_LENGTH),
             context.getString(R.string.achievement_long_word_master_condition,
                 AchievementRules.LONG_WORD_MASTER_COUNT, AchievementRules.LONG_WORD_LENGTH),
-            context.getString(R.string.achievement_giant_condition, AchievementRules.GIANT_LENGTH),
-            "Получить все звёзды уровня")
-        for ((index, achievement) in LevelAchievement.entries.withIndex()) {
+            context.getString(R.string.achievement_giant_condition, AchievementRules.GIANT_LENGTH))
+        for ((index, achievement) in LevelAchievement.active.withIndex()) {
             for (isEarned in listOf(false, true)) {
                 compose.runOnIdle { current.value = achievement; earned.value = isEarned }
                 val description = if (isEarned) "Достижение «${titles[index]}»: получено"
@@ -140,8 +137,6 @@ class AchievementComponentsTest {
                 compose.onNodeWithText(titles[index]).assertIsDisplayed()
                 compose.onNodeWithText(conditions[index]).assertIsDisplayed()
                 compose.onNodeWithText(if (isEarned) "Получено" else "Не получено").assertIsDisplayed()
-                val note = compose.onNodeWithText("Есть только на уровнях, где часть заданий можно пропустить.")
-                if (achievement == LevelAchievement.STRAIGHT_A) note.assertIsDisplayed() else note.assertDoesNotExist()
                 compose.onNodeWithText("Закрыть").performClick()
                 compose.onNodeWithTag("achievement_dialog").assertDoesNotExist()
             }
@@ -160,7 +155,7 @@ class AchievementComponentsTest {
             }
         } }
         for (theme in listOf(LightWordsPalette, DarkWordsPalette)) {
-            for (achievement in LevelAchievement.entries) {
+            for (achievement in LevelAchievement.active) {
                 val areas = listOf(false, true).map { isEarned ->
                     compose.runOnIdle { palette.value = theme; current.value = achievement; earned.value = isEarned }
                     val pixels = icon(achievement).captureToImageCompat().toPixelMap()

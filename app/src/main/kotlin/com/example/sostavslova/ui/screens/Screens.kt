@@ -118,7 +118,7 @@ fun RulesScreen(loadOptionalTaskLevel: (suspend () -> Int?)? = null) {
                 Text(stringResource(R.string.rules_achievements_title), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.rules_achievements_intro),
                     Modifier.testTag("rules_achievements_intro"), style = MaterialTheme.typography.bodyLarge)
-                LevelAchievement.entries.forEach { achievement ->
+                LevelAchievement.active.forEach { achievement ->
                     val tag = "rules_achievement_${achievement.name.lowercase(Locale.ROOT)}"
                     Row(Modifier.fillMaxWidth().testTag(tag), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         AchievementIcon(achievement, earned = true, size = 28.dp,

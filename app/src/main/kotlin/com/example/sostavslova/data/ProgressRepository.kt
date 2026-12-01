@@ -316,11 +316,12 @@ class ProgressRepository(
                 hintsUsed = after.hintsUsed,
                 alreadyEarned = before.achievements,
             )
-            val fresh = earned - before.achievements
+            val fresh = earned - AchievementRules.active(before.achievements)
             if (fresh.isNotEmpty()) {
                 finalState = next.copy(levels = next.levels + (level.word to after.copy(
-                    achievements = earned, achievementLevelNumber = level.number)))
-                newAchievements = LevelAchievement.entries.filter { it in fresh }.map { level.number to it }
+                    achievements = AchievementRules.stored(before.achievements, earned),
+                    achievementLevelNumber = level.number)))
+                newAchievements = LevelAchievement.active.filter { it in fresh }.map { level.number to it }
             }
         }
         finalState to CampaignAnswerUpdate(submitted,

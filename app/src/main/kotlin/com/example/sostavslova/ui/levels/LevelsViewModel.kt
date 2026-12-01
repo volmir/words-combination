@@ -86,7 +86,8 @@ class LevelsViewModel(
                             LevelRouteRules.isUnlocked(level.number, campaign, saved), level.maxStars,
                             level.requiredStars, level.stage, recommended == level.number,
                             saved.finaleReached && level.number == campaign.levels.last().number,
-                            achievements = saved.levels[level.word]?.achievements.orEmpty(),
+                            achievements = AchievementRules.active(
+                                saved.levels[level.word]?.achievements.orEmpty()),
                             achievementsAvailable = available.getValue(level.number))
                     }
                     val showWelcome = if (items.isNotEmpty()) resolveWelcomeAfterReady() else false

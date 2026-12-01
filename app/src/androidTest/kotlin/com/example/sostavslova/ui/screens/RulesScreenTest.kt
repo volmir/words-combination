@@ -31,6 +31,7 @@ import com.example.sostavslova.data.CampaignJson
 import com.example.sostavslova.ui.theme.WordsTheme
 import com.example.sostavslova.ui.assertTextLayoutFits
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -66,10 +67,10 @@ class RulesScreenTest {
                     AchievementRules.LONG_WORD_MASTER_COUNT, AchievementRules.LONG_WORD_LENGTH)),
             Triple(LevelAchievement.GIANT, R.string.achievement_giant,
                 context.getString(R.string.achievement_giant_condition, AchievementRules.GIANT_LENGTH)),
-            Triple(LevelAchievement.STRAIGHT_A, R.string.achievement_straight_a, context.getString(R.string.achievement_straight_a_condition)),
         )
-        // AchievementStrip uses the same fixed enum order; keep the product order explicit here.
-        assertEquals(expected.map { it.first }, LevelAchievement.entries)
+        // Правила и AchievementStrip используют один и тот же порядок активных видов.
+        assertEquals(expected.map { it.first }, LevelAchievement.active)
+        assertFalse(LevelAchievement.STRAIGHT_A in LevelAchievement.active)
         var previousBottom = compose.onNodeWithTag("rules_item_8").getUnclippedBoundsInRoot().bottom
         val introBounds = compose.onNodeWithTag("rules_achievements_intro").getUnclippedBoundsInRoot()
         assertTrue(introBounds.top >= previousBottom)
@@ -100,7 +101,7 @@ class RulesScreenTest {
                 SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),
             useUnmergedTree = true,
         ).fetchSemanticsNodes()
-        assertEquals("Заголовок, вступление, восемь названий и условий, примечание", 19, layouts.size)
+        assertEquals("Заголовок, вступление, семь названий и условий, примечание", 17, layouts.size)
         layouts.forEach { node ->
             val results = mutableListOf<TextLayoutResult>()
             val action = requireNotNull(node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action)

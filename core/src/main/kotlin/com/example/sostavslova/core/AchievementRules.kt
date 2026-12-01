@@ -1,6 +1,6 @@
 package com.example.sostavslova.core
 
-/** Фиксированный порядок показа достижений уровня. */
+/** Фиксированный порядок показа активных достижений уровня. */
 enum class LevelAchievement {
     NO_HINTS,
     EXPERT,
@@ -9,7 +9,20 @@ enum class LevelAchievement {
     LONG_WORD,
     LONG_WORD_MASTER,
     GIANT,
-    STRAIGHT_A,
+
+    /**
+     * Устаревший идентификатор «Отличника». Оставлен только для безопасного чтения
+     * старых сохранений и стабильного порядка сериализации: не выдаётся, не
+     * отображается и не входит в активные счётчики.
+     */
+    STRAIGHT_A;
+
+    val isActive: Boolean get() = this != STRAIGHT_A
+
+    companion object {
+        /** Активные виды в порядке показа; исторические записи сюда не попадают. */
+        val active: List<LevelAchievement> = entries.filter { it.isActive }
+    }
 }
 
 /**
@@ -30,8 +43,9 @@ object AchievementRules {
     const val GIANT_COUNT = 1
 
     /**
-     * Множество достижений, которые должен иметь уровень после ответа. Ранее полученные
-     * [alreadyEarned] сохраняются независимо от текущих условий; новые выдаются по правилам.
+     * Множество активных достижений, которые уровень имеет после ответа. Ранее полученные
+     * [alreadyEarned] активные награды сохраняются независимо от текущих условий; новые
+     * выдаются по правилам. Устаревшая запись STRAIGHT_A не выдаётся и в результат не входит.
      * [hintsUsed] — устойчивый признак показывавшейся ступени; по умолчанию выводится из
      * старого снимка, где отдельного поля ещё не было.
      */
@@ -56,11 +70,10 @@ object AchievementRules {
         if (longWords >= LONG_WORD_COUNT) earned += LevelAchievement.LONG_WORD
         if (longWords >= LONG_WORD_MASTER_COUNT) earned += LevelAchievement.LONG_WORD_MASTER
         if (found.count { it.length >= GIANT_LENGTH } >= GIANT_COUNT) earned += LevelAchievement.GIANT
-        if (level.requiredStars < level.maxStars && stars >= level.maxStars) earned += LevelAchievement.STRAIGHT_A
-        return LevelAchievement.entries.filterTo(LinkedHashSet()) { it in earned || it in alreadyEarned }
+        return LevelAchievement.active.filterTo(LinkedHashSet()) { it in earned || it in alreadyEarned }
     }
 
-    /** Достижения, достижимые на уровне по текущему словарю и порогу R < M. */
+    /** Достижения, достижимые на уровне по текущему словарю; устаревшие виды недоступны. */
     fun available(game: GameState, requiredStars: Int, maxStars: Int): Set<LevelAchievement> {
         val all = admissibleWords(game)
         val result = mutableSetOf<LevelAchievement>()
@@ -72,9 +85,26 @@ object AchievementRules {
         if (longWords >= LONG_WORD_COUNT) result += LevelAchievement.LONG_WORD
         if (longWords >= LONG_WORD_MASTER_COUNT) result += LevelAchievement.LONG_WORD_MASTER
         if (all.count { it.length >= GIANT_LENGTH } >= GIANT_COUNT) result += LevelAchievement.GIANT
-        if (requiredStars < maxStars) result += LevelAchievement.STRAIGHT_A
-        return LevelAchievement.entries.filterTo(LinkedHashSet()) { it in result }
+        return LevelAchievement.active.filterTo(LinkedHashSet()) { it in result }
     }
+
+    /**
+     * Единое правило активной проекции для сохранённых и вычисленных наград:
+     * устаревшие записи не отображаются и не участвуют в счётчиках.
+     */
+    fun active(achievements: Iterable<LevelAchievement>): Set<LevelAchievement> {
+        val values = achievements.toSet()
+        return LevelAchievement.active.filterTo(LinkedHashSet()) { it in values }
+    }
+
+    /**
+     * Слияние для записи: новые активные награды плюс прежние устаревшие записи.
+     * Исторический STRAIGHT_A сохраняется для совместимости, но повторно не выдаётся.
+     */
+    fun stored(previous: Set<LevelAchievement>, evaluated: Set<LevelAchievement>): Set<LevelAchievement> =
+        LevelAchievement.entries.filterTo(LinkedHashSet()) {
+            it in evaluated || (!it.isActive && it in previous)
+        }
 
     /** found * denominator >= total * numerator, включая total == 0 => false. */
     internal fun meetsShare(found: Int, total: Int, numerator: Int, denominator: Int): Boolean =

@@ -250,7 +250,7 @@ object CampaignProgressReconciler {
         // Старые сохранения не различают потраченный бюджет и сброшенную лестницу,
         // поэтому признак подсказки выводится из любого ненулевого счётчика.
         val hintsUsed = old.hintsUsed || old.hints.shownSteps > 0 || old.hints.paidUnits > 0
-        val achievements = AchievementRules.evaluate(
+        val evaluatedAchievements = AchievementRules.evaluate(
             level = level,
             game = evaluated.game,
             completedTaskIds = evaluated.completedTaskIds,
@@ -258,7 +258,8 @@ object CampaignProgressReconciler {
             alreadyEarned = old.achievements,
             hintsUsed = hintsUsed,
         )
-        val newAchievements = achievements - old.achievements
+        val newAchievements = evaluatedAchievements - AchievementRules.active(old.achievements)
+        val achievements = AchievementRules.stored(old.achievements, evaluatedAchievements)
         if (newAchievements.isNotEmpty()) {
             changes += ReconciliationChange(level.word, ReconciliationChangeKind.ACHIEVEMENTS_GRANTED,
                 newAchievements.joinToString(",") { it.name })

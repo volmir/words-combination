@@ -48,8 +48,6 @@ import com.example.sostavslova.core.LevelAchievement
 import com.example.sostavslova.ui.theme.LocalWordsPalette
 import com.example.sostavslova.ui.theme.WordsPalette
 import java.util.Locale
-import kotlin.math.cos
-import kotlin.math.sin
 
 @Composable
 internal fun achievementName(achievement: LevelAchievement): String = stringResource(achievementNameRes(achievement))
@@ -63,7 +61,7 @@ internal fun achievementNameRes(achievement: LevelAchievement): Int = when (achi
     LevelAchievement.LONG_WORD -> R.string.achievement_long_word
     LevelAchievement.LONG_WORD_MASTER -> R.string.achievement_long_word_master
     LevelAchievement.GIANT -> R.string.achievement_giant
-    LevelAchievement.STRAIGHT_A -> R.string.achievement_straight_a
+    LevelAchievement.STRAIGHT_A -> error("Устаревшее достижение не отображается")
 }
 
 @Composable
@@ -76,7 +74,7 @@ internal fun achievementCondition(achievement: LevelAchievement): String = when 
     LevelAchievement.LONG_WORD_MASTER -> stringResource(R.string.achievement_long_word_master_condition,
         AchievementRules.LONG_WORD_MASTER_COUNT, AchievementRules.LONG_WORD_LENGTH)
     LevelAchievement.GIANT -> stringResource(R.string.achievement_giant_condition, AchievementRules.GIANT_LENGTH)
-    LevelAchievement.STRAIGHT_A -> stringResource(R.string.achievement_straight_a_condition)
+    LevelAchievement.STRAIGHT_A -> error("Устаревшее достижение не отображается")
 }
 
 /** Рисунок занимает 28–40 dp (24–40 dp в компактном интерактивном варианте); в интерактивном режиме цель нажатия — минимум 48 dp. */
@@ -112,7 +110,7 @@ fun AchievementIcon(
     if (expanded) AchievementDialog(achievement, earned) { expanded = false }
 }
 
-/** [availableAchievements] берётся из AchievementRules.available, отсутствующие цели не рисуются. */
+/** [availableAchievements] берётся из AchievementRules.available; устаревшие виды не рисуются. */
 @Composable
 fun AchievementStrip(
     achievements: Set<LevelAchievement>,
@@ -122,12 +120,14 @@ fun AchievementStrip(
     highlightedAchievements: Set<LevelAchievement> = emptySet(),
     compact: Boolean = false,
 ) {
+    val earned = AchievementRules.active(achievements)
+    val available = AchievementRules.active(availableAchievements)
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 8.dp)) {
-        LevelAchievement.entries.filter { it in availableAchievements }.forEach { achievement ->
+        LevelAchievement.active.filter { it in available }.forEach { achievement ->
             val fresh = achievement in highlightedAchievements
             val freshDescription = stringResource(R.string.achievement_new)
-            AchievementIcon(achievement, achievement in achievements,
+            AchievementIcon(achievement, achievement in earned,
                 size = if (compact) 24.dp else 32.dp, compact = compact,
                 modifier = if (fresh) Modifier.border(2.dp, LocalWordsPalette.current.primary, RoundedCornerShape(8.dp))
                     .semantics { stateDescription = freshDescription } else Modifier,
@@ -141,9 +141,6 @@ fun AchievementDialog(achievement: LevelAchievement, earned: Boolean, onDismiss:
     WordsDialog(achievementName(achievement), onDismiss, Modifier.testTag("achievement_dialog")) {
         AchievementGlyph(achievement, earned, 40.dp)
         Text(achievementCondition(achievement), style = MaterialTheme.typography.bodyLarge)
-        if (achievement == LevelAchievement.STRAIGHT_A) {
-            Text(stringResource(R.string.achievement_straight_a_note), style = MaterialTheme.typography.bodyMedium)
-        }
         Text(stringResource(if (earned) R.string.achievement_earned else R.string.achievement_not_earned),
             style = MaterialTheme.typography.bodyLarge)
         TextButton(onDismiss, Modifier.align(Alignment.End).minimumInteractiveComponentSize()) {
@@ -154,7 +151,7 @@ fun AchievementDialog(achievement: LevelAchievement, earned: Boolean, onDismiss:
 
 /** Без прозрачности: значимая форма сохраняет контраст и в неполученном состоянии. */
 internal fun achievementShapeColor(palette: WordsPalette, achievement: LevelAchievement, earned: Boolean): Color =
-    if (!earned) palette.starEmpty else if (achievement == LevelAchievement.STRAIGHT_A) palette.starDone else palette.primary
+    if (!earned) palette.starEmpty else palette.primary
 
 @Composable
 private fun AchievementGlyph(achievement: LevelAchievement, earned: Boolean, iconSize: Dp) {
@@ -202,7 +199,7 @@ private fun AchievementGlyph(achievement: LevelAchievement, earned: Boolean, ico
                 LevelAchievement.LONG_WORD, LevelAchievement.LONG_WORD_MASTER, LevelAchievement.GIANT ->
                     drawRoundRect(color, topLeft = Offset(5f, 12f), size = Size(90f, 76f),
                         cornerRadius = CornerRadius(12f), style = if (earned) Fill else outline)
-                LevelAchievement.STRAIGHT_A -> drawPath(starPath(), color, style = if (earned) Fill else outline)
+                LevelAchievement.STRAIGHT_A -> error("Устаревшее достижение не отображается")
             }
         }
         if (tileText != null) {
@@ -213,15 +210,4 @@ private fun AchievementGlyph(achievement: LevelAchievement, earned: Boolean, ico
             drawText(text, topLeft = Offset((size.width - text.size.width) / 2, (size.height - text.size.height) / 2))
         }
     }
-}
-
-private fun starPath(): Path = Path().apply {
-    repeat(10) { vertex ->
-        val angle = -Math.PI / 2 + vertex * Math.PI / 5
-        val radius = if (vertex % 2 == 0) 43f else 20f
-        val x = 50f + cos(angle).toFloat() * radius
-        val y = 50f + sin(angle).toFloat() * radius
-        if (vertex == 0) moveTo(x, y) else lineTo(x, y)
-    }
-    close()
 }

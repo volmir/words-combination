@@ -46,6 +46,17 @@ class LevelCompleteSummaryTest {
         assertEquals(AchievementRules.available(current.game, 1, 2), result.availableAchievements)
     }
 
+    @Test fun savedRetiredAchievementIsExcludedFromSummaryCounts() {
+        val current = current(required = 1, completed = 1)
+        val result = assertNotNull(LevelCompleteSummary.build(current,
+            CampaignLevelProgress(completedTaskIds = current.completedTaskIds,
+                achievements = setOf(LevelAchievement.EXPERT, LevelAchievement.STRAIGHT_A)),
+            15, true))
+        assertEquals(setOf(LevelAchievement.EXPERT), result.achievements)
+        assertEquals(AchievementRules.available(current.game, 1, 2), result.availableAchievements)
+        assertFalse(LevelAchievement.STRAIGHT_A in result.availableAchievements)
+    }
+
     @Test fun noAchievementsAndNoTransitionOrFinalLevel() {
         val current = current()
         val saved = CampaignLevelProgress(completedTaskIds = current.completedTaskIds)

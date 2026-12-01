@@ -34,12 +34,12 @@ class StatsLayoutTest(private val widthDp: Int, private val fontScale: Float, pr
     @get:Rule val compose = createComposeRule()
 
     @Test fun fullWidthRowsKeepCompactAchievementsAdaptiveToggleAndReadableDetails() {
-        val all = LevelAchievement.entries.toSet()
+        val all = LevelAchievement.active.toSet()
         val row = LevelStatsRow(1, "электростанция", "Разминка", 1, 5, 3, 38, 112, 7,
             listOf(LengthStat(3, 8, 32), LengthStat(4, 30, 80)),
             achievements = setOf(LevelAchievement.EXPERT), achievementsAvailable = all)
         val statistics = CampaignStatistics(1, 5, 0, 1, 38, 112, 7,
-            listOf(StageStatsRows(1, "Разминка", 1, 1, listOf(row))), listOf(row), 1, 8)
+            listOf(StageStatsRows(1, "Разминка", 1, 1, listOf(row))), listOf(row), 1, 7)
         compose.setContent {
             val density = LocalDensity.current.density
             val configuration = Configuration(LocalConfiguration.current).apply {
@@ -77,7 +77,7 @@ class StatsLayoutTest(private val widthDp: Int, private val fontScale: Float, pr
             }
             val achievements = compose.onNodeWithTag("stats_achievements_1", useUnmergedTree = true)
                 .getUnclippedBoundsInRoot()
-            val icons = LevelAchievement.entries.map { achievement ->
+            val icons = LevelAchievement.active.map { achievement ->
                 val tag = "stats_achievement_1_${achievement.name.lowercase(java.util.Locale.ROOT)}"
                 compose.onNodeWithTag(tag).assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
                     .getUnclippedBoundsInRoot()
@@ -85,7 +85,7 @@ class StatsLayoutTest(private val widthDp: Int, private val fontScale: Float, pr
             assertTrue("Достижения ниже показателей", achievements.top >= maxOf(words.bottom, stars.bottom))
             val columns = (widthDp - 32) / 48
             assertEquals("Использована вся внутренняя ширина без лишних рядов",
-                (8 + columns - 1) / columns, icons.map { it.top }.distinct().size)
+                (LevelAchievement.active.size + columns - 1) / columns, icons.map { it.top }.distinct().size)
             assertEquals("Внутренняя ширина карточки", (widthDp - 32).toFloat(), (achievements.right - achievements.left).value, 1f)
             icons.forEachIndexed { index, bounds ->
                 assertEquals(48f, (bounds.right - bounds.left).value, 0.5f)

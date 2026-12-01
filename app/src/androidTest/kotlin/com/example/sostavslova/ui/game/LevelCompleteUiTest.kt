@@ -43,7 +43,7 @@ class LevelCompleteUiTest {
         }
         compose.onNodeWithTag("level_complete_title").assertTextEquals("Уровень 1 пройден!")
         compose.onNodeWithTag("level_complete_stars").assertTextEquals("Звёзд: 1 из 2")
-        compose.onNodeWithTag("level_complete_achievements").assertTextEquals("Достижения: 2 из 5")
+        compose.onNodeWithTag("level_complete_achievements").assertTextEquals("Достижения: 2 из 4")
         compose.onNodeWithTag("level_complete_achievement_no_hints")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Новое достижение"))
         compose.onNodeWithTag("level_complete_stay").performScrollTo().performClick()

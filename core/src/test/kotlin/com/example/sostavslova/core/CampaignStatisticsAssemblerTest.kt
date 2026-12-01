@@ -124,13 +124,27 @@ class CampaignStatisticsAssemblerTest {
         val row = result.levels.first()
         assertEquals(earned, row.achievements)
         assertEquals(setOf(LevelAchievement.NO_HINTS, LevelAchievement.EXPERT, LevelAchievement.COLLECTOR,
-            LevelAchievement.EXPLORER, LevelAchievement.STRAIGHT_A), row.achievementsAvailable)
+            LevelAchievement.EXPLORER), row.achievementsAvailable)
         assertEquals(2, result.achievementsEarned)
-        assertEquals(14, result.achievementsTotal)
+        assertEquals(12, result.achievementsTotal)
         assertEquals(emptySet<LevelAchievement>(), result.levels[1].achievements)
 
         val withoutWords = CampaignStatisticsAssembler.assemble(campaign, CampaignProgress(), WordIndex(emptyList()))
-        assertEquals(2, withoutWords.achievementsTotal) // Два уровня с R < M: «Отличник».
+        assertEquals(0, withoutWords.achievementsTotal)
         assertEquals(0, withoutWords.achievementsEarned)
+    }
+
+    @Test fun savedRetiredAchievementIsNotCountedShownOrAddedToAvailable() {
+        val result = assemble(progress(1 to CampaignLevelProgress(
+            found = listOf("рот"), completedTaskIds = setOf("a", "b"),
+            achievements = setOf(LevelAchievement.EXPERT, LevelAchievement.STRAIGHT_A))))
+        val row = result.levels.first()
+        assertEquals(setOf(LevelAchievement.EXPERT), row.achievements)
+        assertFalse(LevelAchievement.STRAIGHT_A in row.achievementsAvailable)
+        // Числитель — только активная награда; знаменатель — только активные доступные виды.
+        assertEquals(1, result.achievementsEarned)
+        assertEquals(12, result.achievementsTotal)
+        assertTrue(result.levels.all { LevelAchievement.STRAIGHT_A !in it.achievements })
+        assertTrue(result.levels.all { LevelAchievement.STRAIGHT_A !in it.achievementsAvailable })
     }
 }

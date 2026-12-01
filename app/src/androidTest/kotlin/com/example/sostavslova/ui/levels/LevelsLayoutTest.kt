@@ -93,7 +93,7 @@ class LevelsLayoutTest {
     }
 
     @Test fun achievementCountMovesBelowStarsAtLargeFontOnNarrowCard() {
-        val all = LevelAchievement.entries.toSet()
+        val all = LevelAchievement.active.toSet()
         val item = LevelUiState(1, "электростанция", 3, true, 5, 2,
             achievements = all, achievementsAvailable = all)
         compose.setContent { WordsTheme {
@@ -105,20 +105,20 @@ class LevelsLayoutTest {
             }
         } }
         val line = compose.onNodeWithTag("level_achievements_1", useUnmergedTree = true)
-            .assertIsDisplayed().assertTextEquals("Достижения: 8/8").fetchSemanticsNode().boundsInRoot
+            .assertIsDisplayed().assertTextEquals("Достижения: 7/7").fetchSemanticsNode().boundsInRoot
         val stars = compose.onNodeWithContentDescription("Звёзды").fetchSemanticsNode().boundsInRoot
         val card = compose.onNodeWithTag("level_card_1").assertHeightIsAtLeast(48.dp)
             .fetchSemanticsNode().boundsInRoot
         assertTrue(line.top >= stars.bottom)
         assertTrue(line.left >= card.left && line.right <= card.right && line.bottom <= card.bottom)
         compose.onNodeWithTag("level_card_1").assert(SemanticsMatcher.expectValue(
-            SemanticsProperties.StateDescription, "Получено 3 из 5 звёзд · для открытия нужно: 2. Достижения: 8 из 8"))
+            SemanticsProperties.StateDescription, "Получено 3 из 5 звёзд · для открытия нужно: 2. Достижения: 7 из 7"))
         checkLayout()
     }
 
     @Test fun achievementCountStaysBesideSixStarsWhenCardHasRoom() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val available = LevelAchievement.entries.toSet()
+        val available = LevelAchievement.active.toSet()
         val maxStars = 6
         val requiredStars = 3
         val item = LevelUiState(1, "электростанция", 0, true, maxStars, requiredStars,

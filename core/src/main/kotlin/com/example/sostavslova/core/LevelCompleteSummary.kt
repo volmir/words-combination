@@ -27,14 +27,15 @@ data class LevelCompleteSummary(
         ): LevelCompleteSummary? {
             if (!levelPassedNow || current.level.number >= totalLevels) return null
             val level = current.level
+            val earned = AchievementRules.active(saved.achievements)
             return LevelCompleteSummary(
                 levelNumber = level.number,
                 word = level.word,
                 stars = level.tasks.count { it.id in saved.completedTaskIds },
                 maxStars = level.maxStars,
-                achievements = saved.achievements,
-                availableAchievements = AchievementRules.available(current.game, level.requiredStars, level.maxStars) + saved.achievements,
-                newAchievements = newAchievements.intersect(saved.achievements),
+                achievements = earned,
+                availableAchievements = AchievementRules.available(current.game, level.requiredStars, level.maxStars) + earned,
+                newAchievements = newAchievements.intersect(earned),
                 foundWords = current.game.found.size,
                 totalWords = current.game.allWords.size,
                 hintsUsed = saved.hints.shownSteps,

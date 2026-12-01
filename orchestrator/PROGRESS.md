@@ -26,3 +26,6 @@
 
 - [BAL-02] ✓ 2026-12-01T10:20:37+00:00 — Устранить тривиальный зачёт T3 и назначение подсказок «документ» и «проблема» — ИТОГ: BAL-02 выполнено. Реализованы конфигурируемые исключения T3 и назначаемых целей:
 <!-- orchestrator:v1 {"id": "BAL-02", "fingerprint": "d21802ef9e2f0783ee7bca77fd2516b1f38ff84289fc386c9aab1dcc5df6d5a6", "date": "2026-12-01T10:20:37+00:00", "gate": "passed", "manual": false, "summary": "ИТОГ: BAL-02 выполнено. Реализованы конфигурируемые исключения T3 и назначаемых целей:", "model": "opencode/deepseek-v4.1-flash-free#high", "effort": "medium"} -->
+
+- [BAL-06] ✓ 2026-12-01T10:36:10+00:00 — Исключить достижение за выполнение всех заданий уровня — ## ИТОГ
+<!-- orchestrator:v1 {"id": "BAL-06", "fingerprint": "c7b532d38971c57f187b029691c4690a1baf4c5086674d5d6cf47f2a914423ba", "date": "2026-12-01T10:36:10+00:00", "gate": "passed", "manual": false, "summary": "## ИТОГ", "model": "opencode/deepseek-v4.1-flash-free#high", "effort": "medium"} -->

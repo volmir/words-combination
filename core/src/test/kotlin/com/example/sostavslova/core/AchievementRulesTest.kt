@@ -6,7 +6,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-/** Правила выдачи восьми достижений за уровень; все пороги берутся из AchievementRules. */
+/** Правила выдачи семи активных достижений за уровень; пороги берутся из AchievementRules. */
 class AchievementRulesTest {
     private fun level(requiredStars: Int = 1, taskCount: Int = 2) = CampaignLevel(
         number = 1,
@@ -107,14 +107,36 @@ class AchievementRulesTest {
         assertTrue(LevelAchievement.GIANT in evaluate(listOf(nine), total = 1))
     }
 
-    @Test fun straightARequiresOptionalTasksAndEveryStar() {
+    @Test fun straightAIsNeverGrantedAvailableOrCounted() {
         val allTasks = setOf("t1", "t2")
-        assertFalse(LevelAchievement.STRAIGHT_A in evaluate(
-            emptyList(), total = 1, requiredStars = 2, taskCount = 2, completedTaskIds = allTasks))
-        assertFalse(LevelAchievement.STRAIGHT_A in evaluate(
-            emptyList(), total = 1, requiredStars = 1, taskCount = 2, completedTaskIds = setOf("t1")))
-        assertTrue(LevelAchievement.STRAIGHT_A in evaluate(
-            emptyList(), total = 1, requiredStars = 1, taskCount = 2, completedTaskIds = allTasks))
+        // Прежнее условие R < M и все звёзды больше не выдают устаревшее достижение.
+        for ((requiredStars, tasks) in listOf(
+            1 to allTasks, 2 to allTasks, 1 to setOf("t1"), 2 to setOf("t1"),
+        )) {
+            val earned = evaluate(emptyList(), total = 1, requiredStars = requiredStars,
+                taskCount = 2, completedTaskIds = tasks)
+            assertFalse(LevelAchievement.STRAIGHT_A in earned)
+            assertTrue(earned.none { !it.isActive })
+        }
+        // Даже при R < M устаревший вид не входит в доступные и не попадает в сохранённую проекцию.
+        assertEquals(emptySet(), AchievementRules.available(game(emptyList()), 1, 2)
+            .intersect(setOf(LevelAchievement.STRAIGHT_A)))
+        assertEquals(setOf(LevelAchievement.EXPERT), AchievementRules.active(
+            setOf(LevelAchievement.STRAIGHT_A, LevelAchievement.EXPERT)))
+        assertEquals(7, LevelAchievement.active.size)
+        assertFalse(LevelAchievement.STRAIGHT_A in LevelAchievement.active)
+        assertEquals(emptySet(), AchievementRules.active(setOf(LevelAchievement.STRAIGHT_A)))
+
+        // Историческая запись сохраняется для чтения, но не возвращается в активную выдачу.
+        val persisted = AchievementRules.stored(
+            previous = setOf(LevelAchievement.STRAIGHT_A),
+            evaluated = setOf(LevelAchievement.EXPERT),
+        )
+        assertEquals(setOf(LevelAchievement.STRAIGHT_A, LevelAchievement.EXPERT), persisted)
+        val again = AchievementRules.evaluate(level(), game(words(1)), allTasks, HintState(),
+            persisted, hintsUsed = true)
+        assertEquals(setOf(LevelAchievement.EXPERT), again)
+        assertFalse(LevelAchievement.STRAIGHT_A in again)
     }
 
     @Test fun noHintsRequiresPassedThresholdAndNoShownStep() {
@@ -154,7 +176,7 @@ class AchievementRulesTest {
             setOf("t1", "t2"), HintState(), emptySet(), hintsUsed = false)
         assertTrue(earned.containsAll(listOf(
             LevelAchievement.NO_HINTS, LevelAchievement.EXPERT, LevelAchievement.COLLECTOR,
-            LevelAchievement.EXPLORER, LevelAchievement.STRAIGHT_A)))
+            LevelAchievement.EXPLORER)))
 
         val after = AchievementRules.evaluate(level(requiredStars = 2), game(emptyList()),
             emptySet(), HintState(shownSteps = 7, paidUnits = 3), earned, hintsUsed = true)
@@ -174,8 +196,7 @@ class AchievementRulesTest {
             completedTaskIds = setOf("t1", "t2"), hintsUsed = false)
         assertEquals(
             listOf(LevelAchievement.NO_HINTS, LevelAchievement.EXPERT, LevelAchievement.COLLECTOR,
-                LevelAchievement.EXPLORER, LevelAchievement.LONG_WORD, LevelAchievement.GIANT,
-                LevelAchievement.STRAIGHT_A),
+                LevelAchievement.EXPLORER, LevelAchievement.LONG_WORD, LevelAchievement.GIANT),
             first.toList(),
         )
         val other = evaluate(words(10) + listOf("абвгдежзи"), total = 10,
@@ -184,20 +205,22 @@ class AchievementRulesTest {
         assertEquals(emptySet(), other - first)
     }
 
-    @Test fun availabilityFollowsCurrentDictionaryAndOptionalTasks() {
+    @Test fun availabilityFollowsCurrentDictionaryWithoutRetiredAchievement() {
         fun available(words: List<String>, requiredStars: Int = 1, taskCount: Int = 2) =
             AchievementRules.available(game(words), requiredStars, taskCount)
 
-        // «Отличник» зависит от R < M, даже если текущий словарь опустел.
-        assertEquals(setOf(LevelAchievement.STRAIGHT_A), available(emptyList()))
+        // Пустой словарь не даёт ни одного доступного вида, включая устаревший.
+        assertEquals(emptySet(), available(emptyList()))
         assertEquals(emptySet(), available(emptyList(), requiredStars = 2, taskCount = 2))
         assertEquals(
             setOf(LevelAchievement.NO_HINTS, LevelAchievement.EXPERT, LevelAchievement.COLLECTOR,
-                LevelAchievement.EXPLORER, LevelAchievement.STRAIGHT_A),
+                LevelAchievement.EXPLORER),
             available(words(3)),
         )
-        assertEquals(setOf(), available(words(3), requiredStars = 2, taskCount = 2)
-            .intersect(setOf(LevelAchievement.STRAIGHT_A)))
+        assertEquals(setOf(LevelAchievement.NO_HINTS, LevelAchievement.EXPERT,
+            LevelAchievement.COLLECTOR, LevelAchievement.EXPLORER),
+            available(words(3), requiredStars = 1, taskCount = 2))
+        assertFalse(LevelAchievement.STRAIGHT_A in available(words(3), requiredStars = 1, taskCount = 2))
         assertTrue(LevelAchievement.LONG_WORD in available(words(3) + listOf("абвгдеж")))
         assertFalse(LevelAchievement.LONG_WORD_MASTER in available(words(3) + listOf("абвгдеж", "бвгдежз")))
         assertTrue(LevelAchievement.LONG_WORD_MASTER in available(words(3) +
@@ -219,7 +242,7 @@ class AchievementRulesTest {
             val level = campaign.levels[number - 1]
             assertTrue(level.requiredStars < level.maxStars)
             val game = GameState.start(level.word, index)
-            assertTrue(LevelAchievement.STRAIGHT_A in AchievementRules.available(game, level.requiredStars, level.maxStars))
+            assertFalse(LevelAchievement.STRAIGHT_A in AchievementRules.available(game, level.requiredStars, level.maxStars))
         }
     }
 
