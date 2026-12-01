@@ -176,10 +176,13 @@ def markdown(report):
         return f"{item['probability']:.1%} [{lo:.1%}; {hi:.1%}]"
     for row in report['levels']:
         target = row['targets']
+        target_label = f"{target['required_min']:.2%}"
+        if report['config'].get('profile', {}).get('id') != campaign_profiles.ALL_STARS_PROFILE:
+            target_label += f"; {target['master_min']:.2%}–{target['master_max']:.2%}"
         deviation = '; '.join(f"{d['metric']} {d['actual']:.1%}: {d['rule']} {d['target']:.1%}" for d in row['deviations']) or 'нет'
         lines.append(f"| {row['level']} | {row['word']} | {row['M']}/{row['R']} | {row['runs']} | "
                      f"{probability(row['p_required'])} | {probability(row['p_master'])} | "
-                     f"{target['required_min']:.2%}; {target['master_min']:.2%}–{target['master_max']:.2%} | {deviation} |")
+                     f"{target_label} | {deviation} |")
     lines += ['', '## Задания и независимо пересчитанные резервы', '',
               'Резерв T4 измеряется до назначения. Параметры и цели приведены полностью; определения в отчёт не копируются.', '',
               '| № | Тип / ID | Параметры | Резерв / минимум |', '|---|---|---|---|']
@@ -210,9 +213,16 @@ def markdown(report):
 
 def run(args):
     profile = campaign_profiles.get(args.profile) if getattr(args, 'profile', None) else None
+    all_stars = profile is not None and profile['id'] == campaign_profiles.ALL_STARS_PROFILE
     config = simulation.load_config(args.config, profile)
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / 'balanced_campaign.json').unlink(missing_ok=True)
+    candidate = json.loads(args.campaign.read_text(encoding='utf-8'))
+    if all_stars:
+        invalid = [level['number'] for level in candidate['levels'] if not campaign_profiles.has_all_stars(level)]
+        if invalid:
+            raise ValueError(f'R must equal task count (M) at levels {invalid}')
+        config['max_stars'] = config['profile']['max_stars'] = sum(len(level['tasks']) for level in candidate['levels'])
     # Verify the same upstream artifacts as GEN-03, including local dump SHA-256.
     if args.profiles is None:
         args.profiles = Path(json.loads((ROOT / 'build/reports/level_profiles/summary.json').read_text())['cache_path'])
@@ -230,7 +240,6 @@ def run(args):
     knowledge = simulation.Knowledge(builder.metadata, pool, config['knowledge'])
     hints = validation.load_hint_inputs(args.database, builder.words)
     categories = json.loads((ROOT / 'tools/categories.json').read_text())
-    candidate = json.loads(args.campaign.read_text(encoding='utf-8'))
     simulation_cache = {}
 
     def evaluate(current, attempt):
@@ -253,6 +262,10 @@ def run(args):
         return rows, audit
 
     def alternatives(current, rows, attempt):
+        if all_stars:
+            # Редакционный кандидат оценивается с фактическим составом.
+            # Перебор использует исторический шаблон и может заменить задания или исходники.
+            return
         failed = sorted((r for r in rows if r['deviations']), key=lambda r: (-sum(d['gap'] for d in r['deviations']), r['level']))
         # Also try source rebuilding for GEN-04 failures when balance alone passes.
         if not failed:
@@ -270,7 +283,7 @@ def run(args):
                           ('campaign', 'config', 'profiles', 'words', 'database', 'manifest', 'dump', 'hints')})
     if profile is not None:
         report['profile'] = dict(id=profile['id'], digest=campaign_profiles.digest(profile),
-                                 levels=profile['levels'], max_stars=profile['max_stars'],
+                                 levels=profile['levels'], max_stars=config['max_stars'],
                                  alphabet_required=profile['alphabet_required'],
                                  thresholds=profile['thresholds'])
         report['inputs']['campaign_profiles_sha256'] = campaign_profiles.profiles_file_sha256()

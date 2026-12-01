@@ -70,6 +70,7 @@ object CampaignDatasetAudit {
             errors.put(JSONObject().put("level", problem.levelNumber ?: JSONObject.NULL)
                 .put("task", problem.taskId ?: JSONObject.NULL).put("reason", "${problem.field}: ${problem.reason}"))
         }
+        if (input.optBoolean("structureOnly")) return output
         val index = WordIndex(input.getJSONArray("dictionary").strings())
         val hints = input.getJSONObject("hintInputs")
         val wordData = hints.keySet().associateWith { word ->

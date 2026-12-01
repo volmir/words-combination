@@ -52,6 +52,30 @@ class SimulationTest(unittest.TestCase):
         sim.trial(model, probability, self.policy, 2)
         self.assertEqual(model.answers, calls)
 
+    def test_strict_simulation_uses_one_completion_probability(self):
+        config = sim.load_profile_config(sim.campaign_profiles.ALL_STARS_PROFILE)
+        tasks = [dict(id='a', type='T1', n=1), dict(id='b', type='T7', letter='т', n=1)]
+        config['targets'][0]['master_max'] = .5
+        with self.assertRaisesRegex(ValueError, 'R must equal task count'):
+            sim.simulate(self.model(tasks, r=1), lambda _: 1, config)
+        result = sim.simulate(self.model(tasks, r=2), lambda _: 1, config)
+        self.assertEqual(result['p_required'], result['p_master'])
+        self.assertEqual([], result['deviations'])
+        self.assertEqual('p_required', sim.simulate(self.model(tasks, r=2), lambda _: 0,
+                                                   config)['deviations'][0]['metric'])
+
+    def test_strict_rebalance_rejects_partial_candidate_before_loading_artifacts(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as directory:
+            campaign = Path(directory) / 'candidate.json'
+            campaign.write_text(json.dumps({'levels': [self.model(
+                [dict(id='a', type='T1', n=1), dict(id='b', type='T7', letter='т', n=1)], r=1).level]}))
+            args = SimpleNamespace(profile=sim.campaign_profiles.ALL_STARS_PROFILE, config=sim.CONFIG,
+                                   campaign=campaign, output=Path(directory) / 'balance')
+            with self.assertRaisesRegex(ValueError, r'levels \[1\]'):
+                balance.run(args)
+            self.assertFalse((args.output / 'balanced_campaign.json').exists())
+
     def test_no_knowledge_no_hints_no_stars(self):
         result = sim.trial(self.model(), lambda _: 0, self.policy, 1, use_hints=False)
         self.assertEqual((0, 0, []), (result['stars'], result['attempts'], result['found']))

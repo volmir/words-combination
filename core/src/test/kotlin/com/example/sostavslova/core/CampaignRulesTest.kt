@@ -321,6 +321,21 @@ class CampaignRulesTest {
         assertTrue(CampaignRules.consumeFinaleDialog(reachedAgain).showDialog)
     }
 
+    @Test fun allStarsFinaleWaitsForEveryLevelEvenIfLastLevelIsAlreadyAccessible() {
+        val campaign = mini(m = 2, r = 2)
+        val open = CampaignProgress(highestUnlockedLevel = 3)
+        val partial = earn(campaign, open, 1, 1)
+        val lastDone = earn(campaign, earn(campaign, partial, 2, 2), 3, 2)
+        assertFalse(lastDone.finaleReached)
+        assertFalse(CampaignRules.summary(campaign, lastDone).isMaster)
+        val finished = earn(campaign, lastDone, 1, 2)
+        assertTrue(finished.finaleReached)
+        assertTrue(CampaignRules.summary(campaign, finished).isMaster)
+        val presentation = CampaignRules.consumeFinaleDialog(finished)
+        assertTrue(presentation.showDialog)
+        assertFalse(CampaignRules.consumeFinaleDialog(presentation.state).showDialog)
+    }
+
     @Test fun firstOptionalTaskLevelFindsFirstLevelWithPartialThresholdOrReturnsNull() {
         val strictOnly = Campaign(listOf(Stage(1, 1, 2)), listOf(level(1, 2, 2), level(2, 3, 3)))
         assertNull(CampaignRules.firstOptionalTaskLevel(strictOnly))

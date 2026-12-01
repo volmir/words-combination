@@ -42,7 +42,7 @@ data class CampaignSummary(
     val shownHintSteps: Int = 0,
     val paidHintUnits: Int = 0,
 ) {
-    /** Максимум берётся из кампании (49 у short15, 100 у 30/100); финал сам по себе недостаточен. */
+    /** Статус за полный комплект звёзд. При R=M он достигается вместе с первым финалом. */
     val isMaster: Boolean get() = maxStars > 0 && stars == maxStars
 }
 
@@ -115,7 +115,7 @@ object CampaignRules {
         } else {
             progress.highestUnlockedLevel
         }
-        return progress.copy(
+        val recorded = progress.copy(
             levels = progress.levels + (level.word to CampaignLevelProgress(
                 found = evaluated.game.found,
                 completedTaskIds = evaluated.completedTaskIds,
@@ -141,8 +141,16 @@ object CampaignRules {
                     ?.let(Alphabet::normalize),
             ),
             highestUnlockedLevel = frontier,
-            finaleReached = progress.finaleReached || (last && passed),
         )
+        if (recorded.finaleReached || !passed) return recorded
+        // Сохранённая граница доступа может опережать выполнение заданий.
+        // В кампании R=M последнюю недостающую звезду можно добрать и раньше последнего уровня.
+        val reachedFinale = if (campaign.levels.all { it.requiredStars == it.maxStars }) {
+            campaign.levels.all { isPassed(it, recorded) }
+        } else {
+            last
+        }
+        return if (reachedFinale) recorded.copy(finaleReached = true) else recorded
     }
 
     /**

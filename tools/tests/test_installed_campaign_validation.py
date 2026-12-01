@@ -64,6 +64,21 @@ class InstalledValidationTest(unittest.TestCase):
         self.assertTrue(report['jvm_checked'])
         self.assertEqual(report['levels'][0]['tasks'][2]['reserve_required'], 5)
 
+    def test_strict_runtime_checks_threshold_and_cannot_use_legacy_profile(self):
+        self.campaign['levels'][0]['requiredStars'] = 2
+        self.write_json(self.args.campaign, self.campaign)
+        self.refresh_manifest()
+        self.args.profile = validator.campaign_profiles.ALL_STARS_PROFILE
+        manifest = json.loads(self.args.manifest.read_text())
+        manifest['campaign_source']['profile'] = self.args.profile
+        self.write_json(self.args.manifest, manifest)
+        report = self.run_validation()
+        self.assertFalse(report['installable'])
+        self.assertEqual('required_stars', report['unreachable'][0]['code'])
+        self.args.profile = 'short15-release-v1'
+        with self.assertRaisesRegex(ValueError, 'matching all-stars profiles'):
+            self.run_validation()
+
     def test_lost_reserve_is_rejected(self):
         self.campaign['levels'][0]['tasks'][0]['n'] = 6
         self.write_json(self.args.campaign, self.campaign)

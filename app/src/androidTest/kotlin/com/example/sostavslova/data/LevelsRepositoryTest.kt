@@ -107,7 +107,11 @@ class LevelsRepositoryTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         fun asset(name: String) = context.assets.open(name).bufferedReader().use { it.readText() }
         fun bytes(name: String) = context.assets.open(name).use { it.readBytes() }
-        val repository = LevelsRepository(readCampaign = { asset("campaign.json") })
+        val repository = LevelsRepository(
+            readCampaign = { asset("campaign.json") },
+            expectedCampaignSha256 = BuildConfig.CAMPAIGN_SHA256,
+            productionProfile = BuildConfig.CAMPAIGN_PROFILE,
+        )
         val campaign = requireNotNull(repository.getCampaign())
         assertEquals(15, campaign.levels.size)
         assertEquals(49, campaign.maxStars)
@@ -118,5 +122,11 @@ class LevelsRepositoryTest {
         assertEquals(BuildConfig.WORDS_SHA256, sha256(bytes("words.txt")))
         assertEquals(BuildConfig.RIDDLES_SHA256, sha256(bytes("owned_riddles.json")))
         assertTrue(ProductionCampaignValidator.validate(campaign, "short15-release-v1").isEmpty())
+        val strict = LevelsRepository(
+            readCampaign = { asset("campaign.json") },
+            expectedCampaignSha256 = BuildConfig.CAMPAIGN_SHA256,
+            productionProfile = "short15-all-stars-v1",
+        )
+        assertTrue(runCatching { strict.getCampaign() }.exceptionOrNull() is IllegalArgumentException)
     }
 }

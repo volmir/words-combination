@@ -357,8 +357,9 @@ class CampaignBuilder:
                 if planned['introduce']:
                     introductions.append(dict(type=t, taskId=key, levelNumber=number))
                 tasks.append(task)
-            level = dict(number=number, word=source, stage=plan['stage'],
-                         requiredStars=plan['requiredStars'], tasks=tasks)
+            required = (len(tasks) if self.profile and self.profile['id'] == campaign_profiles.ALL_STARS_PROFILE
+                        else plan['requiredStars'])
+            level = dict(number=number, word=source, stage=plan['stage'], requiredStars=required, tasks=tasks)
             if 'excludedHintTargets' in plan:
                 level['excludedHintTargets'] = plan['excludedHintTargets']
             levels.append(level)

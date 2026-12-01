@@ -66,6 +66,15 @@ class CampaignTest(unittest.TestCase):
                 if task['type'] == 'T4':
                     self.assertEqual({4: 1, 5: 2, 6: 3}[p['stage']], task['targetCount'])
 
+    def test_strict_builder_derives_required_stars_from_emitted_tasks(self):
+        builder = self.builder([[('T1', dict(n=1)), ('T2', dict(n=1))]])
+        builder.profile = campaign.campaign_profiles.get(campaign.campaign_profiles.ALL_STARS_PROFILE)
+        candidate, report = builder.attempt([self.source])
+        self.assertIsNotNone(candidate, report)
+        level = candidate['levels'][0]
+        self.assertEqual(2, len(level['tasks']))
+        self.assertEqual(len(level['tasks']), level['requiredStars'])
+
     def test_ceil_reserves_at_all_band_edges(self):
         for number, expected in [(1, 9), (10, 9), (11, 8), (20, 8), (21, 6), (30, 6)]:
             self.assertEqual(expected, campaign.reserve_size(self.config, number, 3))

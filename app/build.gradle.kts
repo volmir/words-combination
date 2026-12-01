@@ -18,6 +18,7 @@ plugins {
 }
 
 val dictionaryData = rootProject.layout.projectDirectory.dir("data")
+val activeCampaignProfile = "short15-release-v1"
 
 // Только локальные секреты. Переменные окружения имеют приоритет для каждого поля.
 val releaseProperties = Properties().apply {
@@ -166,14 +167,27 @@ val verifyDictionaryLicenses = tasks.register("verifyDictionaryLicenses") {
             ((level as? Map<*, *>)?.get("tasks") as? List<*>)?.size ?: 0
         } ?: 0
         val manifestStars = (campaignSource?.get("max_stars") as? Number)?.toInt()
-        // SHA-256 кампании больше не сверяется с manifest: он вычисляется при сборке.
-        check(campaignFile.isFile && campaignSource?.get("profile") == "short15-release-v1" &&
+        check(campaignFile.isFile && campaignSource?.get("profile") == activeCampaignProfile &&
             campaignSource?.get("levels") == 15 &&
             manifestStars == campaignStars && campaignStars > 0) {
             "Кампания отсутствует или не совпадает с manifest.campaign_source: установите проверенный short15-пакет."
         }
         check(campaignLevels?.size == 15 && campaignStars > 0) {
             "campaign.json должен содержать 15 уровней и хотя бы одну звезду."
+        }
+        if (activeCampaignProfile == "short15-release-v1") {
+            check(sha256(campaignFile) == "995e8c8d454dfe1c50a7c68b8c6d3308716263d41183e4bf6b06fd73990451e4") {
+                "Исторический профиль допускается только для зафиксированной установленной кампании."
+            }
+        } else {
+            check(campaignSource?.get("sha256") == sha256(campaignFile)) {
+                "SHA-256 строгой кампании должен совпадать с manifest.campaign_source."
+            }
+            check(activeCampaignProfile == "short15-all-stars-v1" && campaignLevels.all { level ->
+                val record = level as? Map<*, *> ?: return@all false
+                val count = (record["tasks"] as? List<*>)?.size
+                count != null && count > 0 && record["requiredStars"] == count
+            }) { "Для каждого уровня требуется R=M." }
         }
         val riddles = dictionaryData.file("owned_riddles.json").asFile
         val block = manifest["owned_riddles"] as? Map<*, *>
@@ -241,6 +255,7 @@ android {
         versionName = "1.1.1"
         testInstrumentationRunner = "com.example.sostavslova.WordsTestRunner"
         buildConfigField("String", "CAMPAIGN_SHA256", "\"$campaignSha256\"")
+        buildConfigField("String", "CAMPAIGN_PROFILE", "\"$activeCampaignProfile\"")
         buildConfigField("String", "WORDS_SHA256", "\"$wordsSha256\"")
         buildConfigField("String", "RIDDLES_SHA256", "\"$riddlesSha256\"")
     }

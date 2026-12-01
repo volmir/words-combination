@@ -668,6 +668,79 @@ class CampaignProgressRepositoryTest {
         assertFalse(alreadyOpen.reachedFinale)
     }
 
+    @Test fun allStarsCampaignSurvivesRestartAndAwardsFinaleOnce() = runTest {
+        val strict = campaign.copy(
+            stages = listOf(Stage(1, 1, 1), Stage(2, 2, 2)),
+            levels = campaign.levels.map { it.copy(stage = it.number, requiredStars = it.maxStars) },
+        )
+        val longAnswers = listOf("электрокарт", "электрокар", "электрокат")
+        val words = WordIndex(listOf("крот", "кот", "торт", "карта", "река", "актер") + longAnswers)
+        suspend fun submit(level: Int, word: String) =
+            repository.submitCampaignAnswerWithTransitions(strict, level, word, words)
+
+        repository.migrateCampaign(strict, words)
+        val partial = submit(1, "крот")
+        assertEquals(setOf("count", "initial"), partial.submission.evaluation.newlyCompletedTaskIds)
+        assertFalse(partial.levelPassedNow)
+        assertFalse(partial.openedNextLevel)
+        assertNull(CampaignRules.openLevel(strict, snapshot(), strict.stages[1].firstLevel, words))
+        assertEquals(HintStatus.SHOWN, repository.requestCampaignHint(strict, 1, 0, words)?.status)
+        assertEquals(0, snapshot().levels.getValue("картотека").hints.paidUnits)
+        assertEquals(HintStatus.SHOWN, repository.requestCampaignHint(strict, 1, 1, words)?.status)
+        val hinted = snapshot()
+        val hints = hinted.levels.getValue("картотека").hints
+        assertEquals(2, hints.shownSteps)
+        assertEquals(1, hints.paidUnits)
+        restart()
+        assertEquals(hinted, snapshot())
+        assertNull(repository.requestCampaignHint(strict, 1, 1, words))
+
+        submit(1, "кот")
+        val firstPassed = submit(1, "торт")
+        assertTrue(firstPassed.levelPassedNow)
+        assertTrue(firstPassed.openedNextLevel)
+        assertFalse(firstPassed.reachedFinale)
+        assertFalse(LevelAchievement.NO_HINTS in firstPassed.levelProgress.achievements)
+        assertNotNull(CampaignRules.openLevel(strict, snapshot(), strict.stages[1].firstLevel, words))
+
+        // На втором уровне загадка решается до задания на начальную букву.
+        submit(2, "торт")
+        val beforeFinale = submit(2, "кот")
+        // «Кот» закрывает T4, а T2 засчитывает только слова от четырёх букв.
+        assertEquals(2, beforeFinale.levelProgress.completedTaskIds.size)
+        assertFalse(beforeFinale.reachedFinale)
+        assertFalse(LevelAchievement.NO_HINTS in beforeFinale.levelProgress.achievements)
+        val finished = submit(2, "крот")
+        assertTrue(finished.reachedFinale)
+        assertTrue(finished.levelPassedNow)
+        assertTrue(LevelAchievement.NO_HINTS in finished.levelProgress.achievements)
+        assertFalse(LevelAchievement.GIANT in finished.levelProgress.achievements)
+        val summary = CampaignRules.summary(strict, snapshot())
+        assertEquals(strict.maxStars, summary.stars)
+        assertTrue(summary.isMaster)
+        assertTrue(repository.consumeCampaignFinaleDialog())
+
+        val completed = snapshot()
+        restart()
+        assertEquals(completed, snapshot())
+        assertEquals(completed, repository.migrateCampaign(strict, words))
+        assertFalse(repository.consumeCampaignFinaleDialog())
+        assertFalse(submit(2, "КРОТ").reachedFinale)
+        repository.visitCampaignLevel(strict, 1)
+        val reopened = checkNotNull(CampaignRules.openLevel(strict, snapshot(), 1, words))
+        assertEquals(listOf("крот", "кот", "торт"), reopened.game.found)
+        assertEquals(AnswerResult.CORRECT, submit(1, "карта").submission.result)
+        for (word in longAnswers) assertFalse(submit(2, word).reachedFinale)
+        val enriched = snapshot()
+        assertEquals(LevelAchievement.active.toSet(), enriched.levels.getValue("электрокарта").achievements)
+        assertFalse(enriched.levels.values.any { LevelAchievement.STRAIGHT_A in it.achievements })
+        assertEquals(7, LevelAchievement.active.size)
+        assertEquals(completed.levels.getValue("картотека").hints, enriched.levels.getValue("картотека").hints)
+        assertEquals(enriched, repository.migrateCampaign(strict, words))
+        restart()
+        assertEquals(enriched, snapshot())
+    }
+
     /** Сбой и барьер расположены после transform, но до реального коммита DataStore. */
     private class ControlledStore(private val delegate: DataStore<Preferences>) : DataStore<Preferences> {
         val calls = AtomicInteger()

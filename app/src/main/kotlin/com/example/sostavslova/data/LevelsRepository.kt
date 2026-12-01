@@ -13,6 +13,7 @@ class LevelsRepository(
     private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val expectedCampaignSha256: String? = null,
+    private val productionProfile: String? = null,
 ) {
     private val mutex = Mutex()
     private var campaignLoaded = false
@@ -28,7 +29,7 @@ class LevelsRepository(
                 require(expectedCampaignSha256 == null || expectedCampaignSha256 == identity) {
                     "Campaign asset hash does not match BuildConfig.CAMPAIGN_SHA256"
                 }
-                CampaignJson.decode(it).copy(contentSha256 = identity)
+                CampaignJson.decode(it, productionProfile).copy(contentSha256 = identity)
             }
         }
         cachedCampaign = campaign

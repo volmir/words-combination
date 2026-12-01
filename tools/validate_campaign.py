@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 import shlex
 import subprocess
+import sys
 import tempfile
 
 from hint_text import prepare
@@ -109,8 +110,8 @@ def validate(campaign, dictionary, payload, hints, previous, production=True, en
              categories=None, profile=None):
     """Only lexical observations/assessments are evidence; profile pools are ignored.
 
-    При profile — явная проверка версионированного профиля (например,
-    short15-release-v1): 15 уровней, 49 звёзд, этапы [3,2,3,2,3,2], минимумы
+    При profile — явная проверка версионированного профиля: 15 уровней,
+    этапы [3,2,3,2,3,2], число звёзд по составу заданий, минимумы
     T1/T2, длины T3/T5, тема профессий T6, n=10 для T7, Jaccard 0.07/0.30 на
     105 парах, сохранение 3..5 старых исходников, покрытие букв отчётное без
     требования 32/32. Без профиля действует прежний 30/100-контракт.
@@ -188,6 +189,8 @@ def validate(campaign, dictionary, payload, hints, previous, production=True, en
         if len(levels) != profile['levels'] or campaign['stages'] != expected_stages:
             bad('campaign_size', f"Expected {profile['levels']} levels and profile stages ({profile['id']})")
         total_stars = sum(len(l['tasks']) for l in levels)
+        if profile['id'] == campaign_profiles.ALL_STARS_PROFILE:
+            report['profile']['max_stars'] = total_stars
         if campaign.get('maxStars') not in (None, total_stars):
             bad('max_stars', f'maxStars must equal sum of tasks ({total_stars})')
         if len(levels) != profile['levels']:
@@ -236,6 +239,9 @@ def validate(campaign, dictionary, payload, hints, previous, production=True, en
                 f'(expected length {source_min_length}..{source_max_length})', n)
         if not tasks or len(tasks) > 5 or type(r) is not int or not 1 <= r <= len(tasks):
             impossible('threshold', 'M must be 1..5, R must be 1..M', n)
+        if (profile is not None and profile['id'] == campaign_profiles.ALL_STARS_PROFILE
+                and not campaign_profiles.has_all_stars(level)):
+            impossible('required_stars', 'R must equal task count (M)', n)
         if profile is not None:
             if level['stage'] != stage:
                 bad('schedule', f'Expected stage={stage}', n)
@@ -602,6 +608,10 @@ def validate_installed(args):
     manifest = json.loads(args.manifest.read_text(encoding='utf-8'))
     words = args.words.read_text(encoding='utf-8').splitlines()
     profile = campaign_profiles.get(args.profile)
+    manifest_profile = manifest['campaign_source'].get('profile')
+    if (campaign_profiles.ALL_STARS_PROFILE in (args.profile, manifest_profile)
+            and manifest_profile != args.profile):
+        raise ValueError('Strict staged/installed validation requires matching all-stars profiles')
     if (words != sorted(set(words)) or any(w != normalize(w) or not 3 <= len(w) <= 30 for w in words)
             or len(words) != manifest['words'] or file_hash(args.words) != manifest['sha256_words_txt']
             or file_hash(args.campaign) != manifest['campaign_source']['sha256']):
@@ -615,6 +625,8 @@ def validate_installed(args):
     hints = {w: dict(forms=[w], related=[], definitions=[text]) for w, text in riddles.items()}
     dictionary = set(words)
     for level in campaign['levels']:
+        if args.profile == campaign_profiles.ALL_STARS_PROFILE and not campaign_profiles.has_all_stars(level):
+            issue(report, 'unreachable', 'required_stars', 'R must equal task count (M)', level['number'])
         answers = answers_for(level['word'], dictionary)
         if not check_exclusions(report, level, answers):
             continue
@@ -671,10 +683,39 @@ def validate_installed(args):
     return campaign, report
 
 
+def check_candidate_structure(path):
+    """Strict structural preflight before dictionary/riddle evidence is available."""
+    content = path.read_bytes()
+    candidate = json.loads(content)
+    levels = candidate['levels']
+    if not levels or any(not campaign_profiles.has_all_stars(level) for level in levels):
+        raise ValueError('Each level must have R equal to its positive task count (M)')
+    total = sum(len(level['tasks']) for level in levels)
+    if 'maxStars' in candidate and (type(candidate['maxStars']) is not int or candidate['maxStars'] != total):
+        raise ValueError(f'maxStars must equal sum of tasks ({total})')
+    with tempfile.TemporaryDirectory(prefix='campaign-structure-') as temporary:
+        bundle, output = Path(temporary) / 'input.json', Path(temporary) / 'output.json'
+        bundle.write_text(json.dumps(dict(campaign=candidate, profile=campaign_profiles.ALL_STARS_PROFILE,
+                                         structureOnly=True), ensure_ascii=False), encoding='utf-8')
+        command = ['bash', str(ROOT / 'gradlew'), '--offline', ':core:auditCampaign', '--console=plain',
+                   '--args=' + shlex.join([str(bundle), str(output)])]
+        result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+        if result.returncode or not output.exists():
+            detail = output.read_text(encoding='utf-8') if output.exists() else (result.stdout + result.stderr)[-4000:]
+            raise ValueError('JVM structural check failed: ' + detail)
+        if json.loads(output.read_text(encoding='utf-8'))['errors']:
+            raise ValueError('JVM structural errors: ' + output.read_text(encoding='utf-8'))
+    return dict(profile=campaign_profiles.ALL_STARS_PROFILE, levels=len(levels),
+                required_stars=total, max_stars=total, sha256=hashlib.sha256(content).hexdigest())
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--installed-data', action='store_true',
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--installed-data', action='store_true',
                         help='Validate installed runtime pools and JVM parity without the historical definition DB; requires --profile')
+    mode.add_argument('--candidate-structure', action='store_true',
+                      help='Strict Python/JVM structural validation before reachability and rights checks')
     parser.add_argument('--campaign', type=Path, default=ROOT / 'build/reports/campaign/campaign.json')
     parser.add_argument('--profile', choices=campaign_profiles.names(),
                         help='Версионированный профиль кампании (например, short15-release-v1); '
@@ -688,6 +729,15 @@ def main():
     parser.add_argument('--jvm-classpath', help='Optional freshly compiled core+audit runtime classpath; JVM check remains mandatory')
     parser.add_argument('--java', default='java', help='Java executable for --jvm-classpath')
     args = parser.parse_args()
+    if args.candidate_structure:
+        if args.profile not in (None, campaign_profiles.ALL_STARS_PROFILE):
+            parser.error('--candidate-structure requires the all-stars profile')
+        try:
+            print(json.dumps(check_candidate_structure(args.campaign), ensure_ascii=False))
+            return 0
+        except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
+            print(str(error), file=sys.stderr)
+            return 2
     args.output.mkdir(parents=True, exist_ok=True)
     target = args.output / 'validated_campaign.json'
     # Remove old success BEFORE parsing or starting JVM. A failed rerun is fail-closed.

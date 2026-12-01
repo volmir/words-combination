@@ -264,6 +264,19 @@ class CampaignTest {
         }
     }
 
+    @Test fun allStarsProfileCountsActualTasksAndRejectsAnOptionalTask() {
+        val historical = short15()
+        val strict = historical.copy(levels = historical.levels.map { level ->
+            val tasks = if (level.number == 15) level.tasks.dropLast(1) else level.tasks
+            level.copy(tasks = tasks, requiredStars = tasks.size)
+        })
+        val profile = "short15-all-stars-v1"
+        assertEquals(48, strict.maxStars)
+        assertEquals(emptyList(), ProductionCampaignValidator.validate(strict, profile))
+        val errors = ProductionCampaignValidator.validate(historical, profile)
+        assertEquals((9..15).toList(), errors.filter { it.field == "requiredStars" }.map { it.levelNumber })
+    }
+
     @Test fun short15AndLegacy30ProfilesRejectEachOther() {
         assertTrue(ProductionCampaignValidator.validate(short15(),
             ProductionCampaignProfile.RELEASE_30).any { it.field == "levels.size" })

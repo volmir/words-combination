@@ -4,6 +4,7 @@ import com.example.sostavslova.core.Campaign
 import com.example.sostavslova.core.CampaignLevel
 import com.example.sostavslova.core.CampaignTask
 import com.example.sostavslova.core.CampaignValidator
+import com.example.sostavslova.core.ProductionCampaignValidator
 import com.example.sostavslova.core.Stage
 import com.example.sostavslova.core.TaskType
 import kotlinx.serialization.json.Json
@@ -14,7 +15,7 @@ import kotlinx.serialization.json.int
 
 /** Wire decoding only. Domain structure and task parameter validation belong to :core. */
 internal object CampaignJson {
-    fun decode(text: String): Campaign {
+    fun decode(text: String, productionProfile: String? = null): Campaign {
         val root = Json.parseToJsonElement(text) as? JsonObject
             ?: throw IllegalArgumentException("Expected campaign object")
         val campaign = Campaign(
@@ -34,7 +35,8 @@ internal object CampaignJson {
                 )
             },
         )
-        val errors = CampaignValidator.validate(campaign)
+        val errors = if (productionProfile == null) CampaignValidator.validate(campaign)
+            else ProductionCampaignValidator.validate(campaign, productionProfile)
         require(errors.isEmpty()) { errors.joinToString("\n") }
         return campaign
     }

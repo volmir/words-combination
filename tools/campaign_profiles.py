@@ -50,18 +50,34 @@ def load(path=CONFIG):
     return document
 
 
+ALL_STARS_PROFILE = 'short15-all-stars-v1'
+
+
+def has_all_stars(level):
+    required = level.get('requiredStars')
+    tasks = level.get('tasks')
+    return isinstance(tasks, list) and type(required) is int and required == len(tasks) and required > 0
+
+
 def get(name, path=CONFIG):
     """Проверенный профиль по ID; возвращает независимую копию."""
     document = load(path)
-    if name not in document['profiles']:
+    base_name = 'short15-release-v1' if name == ALL_STARS_PROFILE else name
+    if base_name not in document['profiles']:
         raise ValueError('Неизвестный профиль кампании: ' + str(name))
-    profile = deepcopy(document['profiles'][name])
+    profile = deepcopy(document['profiles'][base_name])
+    if name == ALL_STARS_PROFILE:
+        # Штатный генератор сохраняет шаблон заданий. Редакционный кандидат
+        # может иметь другой состав, его R проверяется по фактическим заданиям.
+        profile['id'] = name
+        for row in profile['schedule']:
+            row['required'] = len(row['types'])
     validate_profile(profile)
     return profile
 
 
 def names(path=CONFIG):
-    return list(load(path)['profiles'])
+    return [*load(path)['profiles'], ALL_STARS_PROFILE]
 
 
 def profiles_file_sha256(path=CONFIG):
@@ -129,6 +145,8 @@ def validate_profile(profile):
             raise ValueError('Неизвестный тип задания')
         if not 1 <= row['required'] <= len(types):
             raise ValueError('R должен быть 1..M')
+        if profile['id'] == ALL_STARS_PROFILE and row['required'] != len(types):
+            raise ValueError('Для строгого профиля расписания требуется R=M')
         total += len(types) * (row['last'] - row['first'] + 1)
     if sorted(covered) != list(range(1, levels + 1)):
         raise ValueError('Расписание должно покрывать уровни 1..15 без пропусков')

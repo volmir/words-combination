@@ -41,6 +41,7 @@ class AppContainer(
             if ("campaign.json" in appContext.assets.list("").orEmpty()) readAsset("campaign.json") else null
         },
         expectedCampaignSha256 = if (readCampaign == null) BuildConfig.CAMPAIGN_SHA256.takeIf { it.isNotBlank() } else null,
+        productionProfile = if (readCampaign == null) BuildConfig.CAMPAIGN_PROFILE else null,
     )
     val riddlesRepository: RiddlesRepository = riddles ?: JsonRiddlesRepository(
         readAsset = { appContext.assets.open("owned_riddles.json").use { it.readBytes() } },

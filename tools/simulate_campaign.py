@@ -276,11 +276,13 @@ def estimate(successes, runs):
                 wilson95=[max(0., center-half), min(1., center+half)])
 
 
-def deviations(row, target):
+def deviations(row, target, all_stars=False):
     result = []
-    for field, direction, threshold in [('p_required', 'min', target['required_min']),
-                                         ('p_master', 'min', target['master_min']),
-                                         ('p_master', 'max', target['master_max'])]:
+    criteria = [('p_required', 'min', target['required_min'])]
+    if not all_stars:
+        criteria.extend([('p_master', 'min', target['master_min']),
+                         ('p_master', 'max', target['master_max'])])
+    for field, direction, threshold in criteria:
         value = row[field]['probability']
         gap = threshold - value if direction == 'min' else value - threshold
         if gap > 1e-12:
@@ -289,6 +291,9 @@ def deviations(row, target):
 
 
 def simulate(model, probability, config):
+    all_stars = config.get('profile', {}).get('id') == campaign_profiles.ALL_STARS_PROFILE
+    if all_stars and not campaign_profiles.has_all_stars(model.level):
+        raise ValueError(f"Level {model.level['number']}: R must equal task count (M)")
     runs = config['runs']
     histogram = [0] * (len(model.tasks) + 1)
     totals = Counter()
@@ -301,5 +306,5 @@ def simulate(model, probability, config):
                p_master=estimate(histogram[-1], runs), stars_histogram=histogram,
                mean_actions={k: v/runs for k, v in sorted(totals.items())})
     row['targets'] = config['targets'][row['level'] - 1]
-    row['deviations'] = deviations(row, row['targets'])
+    row['deviations'] = deviations(row, row['targets'], all_stars)
     return row

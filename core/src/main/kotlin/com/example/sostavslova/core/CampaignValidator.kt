@@ -104,10 +104,11 @@ object CampaignValidator {
         value.length in Alphabet.MIN_WORD_LENGTH..Alphabet.MAX_WORD_LENGTH && value == Alphabet.normalize(value)
 }
 
-/** Единственная версия производственного профиля, которую принимает валидатор. */
+/** Версионированные производственные и исторические профили кампании. */
 enum class ProductionCampaignProfile(val id: String) {
     RELEASE_30("release-30"),
     SHORT15_RELEASE_V1("short15-release-v1"),
+    SHORT15_ALL_STARS_V1("short15-all-stars-v1"),
 }
 
 /**
@@ -122,6 +123,8 @@ object ProductionCampaignValidator {
     fun validate(campaign: Campaign, profile: ProductionCampaignProfile): List<CampaignValidationError> = when (profile) {
         ProductionCampaignProfile.RELEASE_30 -> Release30CampaignValidator.validate(campaign)
         ProductionCampaignProfile.SHORT15_RELEASE_V1 -> Short15CampaignValidator.validate(campaign)
+        ProductionCampaignProfile.SHORT15_ALL_STARS_V1 ->
+            Short15CampaignValidator.validate(campaign, requireAllStars = true)
     }
 
     fun validate(campaign: Campaign, profileId: String?): List<CampaignValidationError> = when (profileId) {
@@ -129,6 +132,8 @@ object ProductionCampaignValidator {
             validate(campaign, ProductionCampaignProfile.RELEASE_30)
         ProductionCampaignProfile.SHORT15_RELEASE_V1.id ->
             validate(campaign, ProductionCampaignProfile.SHORT15_RELEASE_V1)
+        ProductionCampaignProfile.SHORT15_ALL_STARS_V1.id ->
+            validate(campaign, ProductionCampaignProfile.SHORT15_ALL_STARS_V1)
         else -> listOf(CampaignValidationError("profile", "Unknown production profile: $profileId"))
     }
 }
@@ -179,7 +184,7 @@ internal object Release30CampaignValidator {
 object Short15CampaignValidator {
     private val stageRanges = listOf(1 to 3, 4 to 5, 6 to 8, 9 to 10, 11 to 13, 14 to 15)
 
-    fun validate(campaign: Campaign): List<CampaignValidationError> = buildList {
+    fun validate(campaign: Campaign, requireAllStars: Boolean = false): List<CampaignValidationError> = buildList {
         addAll(CampaignValidator.validate(campaign))
         fun error(field: String, reason: String, level: CampaignLevel? = null, task: CampaignTask? = null) {
             add(CampaignValidationError(field, reason, level?.number, task?.id))
@@ -203,7 +208,10 @@ object Short15CampaignValidator {
             if (level.stage != expectedStage) error("stage", "Expected stage $expectedStage", level)
             if (level.word.length !in 8..13) error("word", "Short15 source must be 8..13 letters", level)
             if (level.tasks.size !in 1..5) error("tasks", "M must be in 1..5", level)
-            if (level.requiredStars !in 1..level.tasks.size) error("requiredStars", "R must be in 1..M", level)
+            if (requireAllStars && level.requiredStars != level.tasks.size)
+                error("requiredStars", "R must equal task count (M)", level)
+            else if (!requireAllStars && level.requiredStars !in 1..level.tasks.size)
+                error("requiredStars", "R must be in 1..M", level)
             if (level.maxStars != level.tasks.size) error("tasks", "M must equal task count", level)
         }
     }

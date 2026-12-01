@@ -261,6 +261,28 @@ class IndependentCampaignValidationTest(unittest.TestCase):
         self.payload['words']['карта']['labels'] = ['productive_diminutive']
         self.assert_issue(self.run_audit(), 'assigned_target', 1, 'riddle')
 
+    def test_all_stars_profile_generates_and_checks_thresholds_from_task_count(self):
+        campaign, words, payload, hints, previous = short15_fixture()
+        profile = profiles.get(profiles.ALL_STARS_PROFILE)
+        plan = generation.schedule(generation.load_config(), profile)
+        self.assertEqual([len(row['tasks']) for row in plan], [row['requiredStars'] for row in plan])
+        endings = json.loads((Path(audit.__file__).parent / 'campaign_config.json').read_text())['endings']
+        categories = json.loads((Path(audit.__file__).parent / 'categories.json').read_text())
+
+        def verify():
+            return audit.validate(campaign, words, payload, hints, previous,
+                                  endings=endings, categories=categories, profile=profile)
+
+        self.assertEqual(list(range(9, 16)), [row['level'] for row in verify()['unreachable']
+                                              if row['code'] == 'required_stars'])
+        for level in campaign['levels']:
+            level['requiredStars'] = len(level['tasks'])
+        result = verify()
+        self.assertTrue(result['installable'], result['unreachable'] + result['balance_deviations'])
+        self.assertEqual(15, result['r_combinations_checked'])
+        self.assertEqual(sum(len(level['tasks']) for level in campaign['levels']),
+                         result['profile']['max_stars'])
+
     def test_short15_profile_is_checked_explicitly_and_old_30_is_not_its_shape(self):
         campaign, words, payload, hints, previous = short15_fixture()
         profile = profiles.get('short15-release-v1')
