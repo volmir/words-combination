@@ -1,0 +1,1296 @@
+{
+  "schema": "owned-game-hints",
+  "version": 1,
+  "campaign_sha256": "ab5e46246eb2a6c0bb6ac1754c38f4b052ea9f0d1b4fc95ffe583c081c6fcd0c",
+  "status": "candidate-not-installed",
+  "provenance": "newly-authored-for-game",
+  "license_review": "pending-owner-approval",
+  "proposed_license": "CC0-1.0",
+  "authoring_inputs": [
+    "word",
+    "part_of_speech=noun",
+    "task_type",
+    "general-linguistic-knowledge"
+  ],
+  "entries": [
+    {
+      "word": "абсурд",
+      "normalized": "абсурд",
+      "part_of_speech": "noun",
+      "hint": "Мысль или ситуация, в которой всё настолько нелепо, что здравый смысл бессилен.",
+      "roles": [
+        {
+          "level": 6,
+          "task_id": "l06-t3",
+          "type": "T3",
+          "selection_source": "campaign.hintTarget"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Отвлечённое понятие; возможен ответ «нелепость», но он не составим из исходника.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "автобус",
+      "normalized": "автобус",
+      "part_of_speech": "noun",
+      "hint": "Перевозит много пассажиров по маршруту и забирает их на остановках у тротуара.",
+      "roles": [
+        {
+          "level": 6,
+          "task_id": "l06-t4",
+          "type": "T4",
+          "selection_source": "campaign.targets"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Остановки у тротуара отделяют автобус от железнодорожного состава на L6.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "акробат",
+      "normalized": "акробат",
+      "part_of_speech": "noun",
+      "hint": "Цирковой исполнитель, который делает сальто, стойки на руках и сложные прыжки.",
+      "roles": [
+        {
+          "level": 14,
+          "task_id": "l14-t6-bal03",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Специализация в цирке; не только гимнастика.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "актриса",
+      "normalized": "актриса",
+      "part_of_speech": "noun",
+      "hint": "Женщина, которая играет роли в кино или театральных спектаклях.",
+      "roles": [
+        {
+          "level": 14,
+          "task_id": "l14-t6-bal03",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Пол нужен для различения существительных; без оценки способностей.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "антитело",
+      "normalized": "антитело",
+      "part_of_speech": "noun",
+      "hint": "Защитный белок иммунной системы, который узнаёт определённый чужеродный объект и связывается с ним.",
+      "roles": [
+        {
+          "level": 15,
+          "task_id": "l15-t3-bal03",
+          "type": "T3",
+          "selection_source": "campaign.hintTarget"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Белок, не клетка; медицинских советов нет.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "артист",
+      "normalized": "артист",
+      "part_of_speech": "noun",
+      "hint": "Как одним словом назвать и певца на сцене, и фокусника в цирке?",
+      "roles": [
+        {
+          "level": 14,
+          "task_id": "l14-t4",
+          "type": "T4",
+          "selection_source": "campaign.targets"
+        },
+        {
+          "level": 14,
+          "task_id": "l14-t6-bal03",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Общее название для двух разных занятий вместо описания, которое также подходило акробату и барду.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "артистка",
+      "normalized": "артистка",
+      "part_of_speech": "noun",
+      "hint": "Женщина, которая профессионально выступает перед публикой на сцене или в цирке.",
+      "roles": [
+        {
+          "level": 14,
+          "task_id": "l14-t6-bal03",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Широкая профессия; более узкая «актриса» тоже допустима в T6.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "астрал",
+      "normalized": "астрал",
+      "part_of_speech": "noun",
+      "hint": "В оккультных представлениях — невидимый мир, куда душа якобы попадает отдельно от тела.",
+      "roles": [
+        {
+          "level": 7,
+          "task_id": "l07-t3",
+          "type": "T3",
+          "selection_source": "campaign.hintTarget"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Оккультное представление, не научный факт.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "астролог",
+      "normalized": "астролог",
+      "part_of_speech": "noun",
+      "hint": "Составляет гороскопы и пытается предсказывать судьбу по расположению небесных светил.",
+      "roles": [
+        {
+          "level": 9,
+          "task_id": "l09-t3",
+          "type": "T3",
+          "selection_source": "campaign.hintTarget"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Описана практика, научная достоверность не утверждается.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "банк",
+      "normalized": "банк",
+      "part_of_speech": "noun",
+      "hint": "Финансовая организация, где открывают счета, хранят вклады и выдают кредиты.",
+      "roles": [
+        {
+          "level": 14,
+          "task_id": "l14-t4",
+          "type": "T4",
+          "selection_source": "campaign.targets"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Не стеклянная ёмкость и не набор данных.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "банкир",
+      "normalized": "банкир",
+      "part_of_speech": "noun",
+      "hint": "Владелец или руководитель организации, принимающей вклады и выдающей кредиты.",
+      "roles": [
+        {
+          "level": 14,
+          "task_id": "l14-t6-bal03",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Не рядовой кассир; родственное название организации опущено.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "бариста",
+      "normalized": "бариста",
+      "part_of_speech": "noun",
+      "hint": "Готовит эспрессо и капучино за стойкой кофейни, настраивая помол и подачу пара.",
+      "roles": [
+        {
+          "level": 14,
+          "task_id": "l14-t6-bal03",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Не бармен; специализация на кофе.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "батрак",
+      "normalized": "батрак",
+      "part_of_speech": "noun",
+      "hint": "В прошлом — наёмный сельский труженик, выполнявший тяжёлые дела в чужом хозяйстве.",
+      "roles": [
+        {
+          "level": 14,
+          "task_id": "l14-t6-bal03",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Историческая профессия уже входит в полный T6; текст прямо указывает эпоху.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "билет",
+      "normalized": "билет",
+      "part_of_speech": "noun",
+      "hint": "Бумажный или электронный документ, с которым зрителя пропускают на спектакль.",
+      "roles": [
+        {
+          "level": 12,
+          "task_id": "l12-t4-bal03",
+          "type": "T4",
+          "selection_source": "campaign.targets"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Выбран вход в театр, не экзаменационный лист.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "бортник",
+      "normalized": "бортник",
+      "part_of_speech": "noun",
+      "hint": "Лесной пчеловод, который добывает мёд из дупел деревьев.",
+      "roles": [
+        {
+          "level": 14,
+          "task_id": "l14-t6-bal03",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Традиционное занятие; родственные названия дупла не используются.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "ботаник",
+      "normalized": "ботаник",
+      "part_of_speech": "noun",
+      "hint": "Учёный, который исследует растения: их строение, развитие и разнообразие.",
+      "roles": [
+        {
+          "level": 14,
+          "task_id": "l14-t6-bal03",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Научная профессия; исключено школьное прозвище.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "бумага",
+      "normalized": "бумага",
+      "part_of_speech": "noun",
+      "hint": "На ней пишут письма, рисуют картины и печатают книги.",
+      "roles": [
+        {
+          "level": 5,
+          "task_id": "l05-t4",
+          "type": "T4",
+          "selection_source": "campaign.targets"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Общий материал для письма, рисунка и печати. «Лист» на L5 не составим.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "верзила",
+      "normalized": "верзила",
+      "part_of_speech": "noun",
+      "hint": "Так в разговоре называют очень высокого и крупного человека.",
+      "roles": [
+        {
+          "level": 8,
+          "task_id": "l08-t3",
+          "type": "T3",
+          "selection_source": "campaign.hintTarget"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Разговорное слово; описание без насмешки.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "весна",
+      "normalized": "весна",
+      "part_of_speech": "noun",
+      "hint": "Сезон пробуждения природы: снег сходит, появляются первые листья, а дни становятся длиннее.",
+      "roles": [
+        {
+          "level": 13,
+          "task_id": "l13-t4",
+          "type": "T4",
+          "selection_source": "campaign.targets"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Сезон в привычном российском климате. После сигнала о дословном совпадении текст заново составлен без чтения совпавшего фрагмента.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "граница",
+      "normalized": "граница",
+      "part_of_speech": "noun",
+      "hint": "На карте её проводят там, где заканчивается одна страна и начинается другая.",
+      "roles": [
+        {
+          "level": 2,
+          "task_id": "l02-t3",
+          "type": "T3",
+          "selection_source": "campaign.hintTarget"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Выбрано территориальное значение. Резерв T3 на L2, где подходят и другие длинные слова.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "дантист",
+      "normalized": "дантист",
+      "part_of_speech": "noun",
+      "hint": "Специалист, к которому приходят лечить зубы и ставить пломбы.",
+      "roles": [
+        {
+          "level": 14,
+          "task_id": "l14-t6-bal03",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Понятное бытовое значение, не юридическая квалификация врача.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "дерево",
+      "normalized": "дерево",
+      "part_of_speech": "noun",
+      "hint": "Как в обычной речи называют растение со стволом и ветвями, под которым можно укрыться от солнца?",
+      "roles": [
+        {
+          "level": 8,
+          "task_id": "l08-t4",
+          "type": "T4",
+          "selection_source": "campaign.targets"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Помета об обычной речи различает «дерево» и книжное «древо», оба составимы на L8.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "десерт",
+      "normalized": "десерт",
+      "part_of_speech": "noun",
+      "hint": "Как называют блюдо, которое завершает обед? Это может быть торт, мороженое или даже тарелка сыра.",
+      "roles": [
+        {
+          "level": 11,
+          "task_id": "l11-t4",
+          "type": "T4",
+          "selection_source": "campaign.targets"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Роль блюда в обеде объединяет сладкие и несладкие варианты. «Сладкое» и отдельные блюда составимы на L11.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "диакон",
+      "normalized": "диакон",
+      "part_of_speech": "noun",
+      "hint": "В православном храме помогает священнику во время службы, но сам не совершает таинства.",
+      "roles": [
+        {
+          "level": 14,
+          "task_id": "l14-t6-bal03",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Церковный сан; уже включён владельцем в professions.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "диктор",
+      "normalized": "диктор",
+      "part_of_speech": "noun",
+      "hint": "Читает подготовленные новости и объявления в эфире радио или телевидения.",
+      "roles": [
+        {
+          "level": 14,
+          "task_id": "l14-t6-bal03",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Не автор репортажа; профессиональное чтение.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "енот",
+      "normalized": "енот",
+      "part_of_speech": "noun",
+      "hint": "Зверёк с тёмной маской вокруг глаз и полосатым хвостом часто окунает еду в воду.",
+      "roles": [
+        {
+          "level": 10,
+          "task_id": "l10-t6",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Характерные отметины и поведение.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "канонир",
+      "normalized": "канонир",
+      "part_of_speech": "noun",
+      "hint": "Старинное название солдата, который заряжает пушку и стреляет из неё.",
+      "roles": [
+        {
+          "level": 14,
+          "task_id": "l14-t6-bal03",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Историческое военное занятие; не каноник.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "кантор",
+      "normalized": "кантор",
+      "part_of_speech": "noun",
+      "hint": "Руководит церковным хором или ведёт пение во время богослужения.",
+      "roles": [
+        {
+          "level": 14,
+          "task_id": "l14-t6-bal03",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Выбрано религиозное музыкальное занятие; традиции различаются.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "каратист",
+      "normalized": "каратист",
+      "part_of_speech": "noun",
+      "hint": "Спортсмен, который отрабатывает удары руками и ногами и выступает в кумите и ката.",
+      "roles": [
+        {
+          "level": 14,
+          "task_id": "l14-t6-bal03",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Названия дисциплин помогают отличить от боксёра; вид спорта не назван.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "карп",
+      "normalized": "карп",
+      "part_of_speech": "noun",
+      "hint": "Эту крупную пресноводную рыбу разводят в прудах. У её рта две пары коротких усиков.",
+      "roles": [
+        {
+          "level": 10,
+          "task_id": "l10-t6",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Усики помогают отличить от карася.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "кета",
+      "normalized": "кета",
+      "part_of_speech": "noun",
+      "hint": "Тихоокеанская рыба из семейства лососей. Её крупную оранжевую икру солят.",
+      "roles": [
+        {
+          "level": 10,
+          "task_id": "l10-t6",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Крупная икра отличает от нерки в том же пуле.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "километр",
+      "normalized": "километр",
+      "part_of_speech": "noun",
+      "hint": "Единица пути: примерно столько взрослый человек проходит за двенадцать минут обычным шагом.",
+      "roles": [
+        {
+          "level": 12,
+          "task_id": "l12-t3-bal03",
+          "type": "T3",
+          "selection_source": "campaign.hintTarget"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Приблизительный бытовой ориентир для 1 км; оба корня сложного ответа исключены. Нужна ручная проверка понятности.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "кит",
+      "normalized": "кит",
+      "part_of_speech": "noun",
+      "hint": "Огромное морское млекопитающее поднимается к поверхности вдохнуть и выпускает вверх облако брызг.",
+      "roles": [
+        {
+          "level": 10,
+          "task_id": "l10-t6",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Имеется в виду привычное общее название крупного морского млекопитающего.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "ковер",
+      "normalized": "ковер",
+      "part_of_speech": "noun",
+      "hint": "Мягкое узорчатое полотно, которым застилают пол в комнате.",
+      "roles": [
+        {
+          "level": 13,
+          "task_id": "l13-t4",
+          "type": "T4",
+          "selection_source": "campaign.targets"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Нормализация ё→е; предмет интерьера.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "кот",
+      "normalized": "кот",
+      "part_of_speech": "noun",
+      "hint": "Домашний самец, который мурлычет, умывается лапой и может охотиться на мышей.",
+      "roles": [
+        {
+          "level": 10,
+          "task_id": "l10-t6",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Уточнение пола отделяет цель от общего названия домашнего животного.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "крот",
+      "normalized": "крот",
+      "part_of_speech": "noun",
+      "hint": "Почти слепой зверёк с широкими передними лапами роет ходы и оставляет кучки земли на газоне.",
+      "roles": [
+        {
+          "level": 10,
+          "task_id": "l10-t6",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Подземная жизнь и форма лап.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "куница",
+      "normalized": "куница",
+      "part_of_speech": "noun",
+      "hint": "Ловкая лесная хищница с пушистым хвостом бегает по веткам. У лесного вида на горле светлое пятно.",
+      "roles": [
+        {
+          "level": 10,
+          "task_id": "l10-t6",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Древесный образ жизни отличает от норки.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "курица",
+      "normalized": "курица",
+      "part_of_speech": "noun",
+      "hint": "Домашняя птица с гребешком, которая кудахчет во дворе и откладывает яйца.",
+      "roles": [
+        {
+          "level": 10,
+          "task_id": "l10-t6",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Живая птица, бытовое значение знакомо с детства.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "лимонад",
+      "normalized": "лимонад",
+      "part_of_speech": "noun",
+      "hint": "Сладкий прохладительный напиток с фруктовым соком и лёгкой кислинкой. В него часто добавляют газированную воду.",
+      "roles": [
+        {
+          "level": 15,
+          "task_id": "l15-t4",
+          "type": "T4",
+          "selection_source": "campaign.targets"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Сок, кислинка и газированная вода отличают рецепт от колы и тоника на L15. Без «лимон» и его семьи.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "монета",
+      "normalized": "монета",
+      "part_of_speech": "noun",
+      "hint": "Как в общем называют металлический денежный знак, который звенит в кармане?",
+      "roles": [
+        {
+          "level": 15,
+          "task_id": "l15-t4",
+          "type": "T4",
+          "selection_source": "campaign.targets"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Нужно родовое название. Сантим, дукат и стотинка на L15 обозначают конкретные виды.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "нерка",
+      "normalized": "нерка",
+      "part_of_speech": "noun",
+      "hint": "Тихоокеанский лосось, у которого перед нерестом тело становится ярко-красным, а голова зеленеет.",
+      "roles": [
+        {
+          "level": 10,
+          "task_id": "l10-t6",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Брачная окраска отличает от кеты.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "нерпа",
+      "normalized": "нерпа",
+      "part_of_speech": "noun",
+      "hint": "Небольшой тюлень с округлой головой. Один из видов живёт в Байкале круглый год.",
+      "roles": [
+        {
+          "level": 10,
+          "task_id": "l10-t6",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Байкал выделяет узнаваемый вид этой группы.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "норка",
+      "normalized": "норка",
+      "part_of_speech": "noun",
+      "hint": "Этот небольшой пушной зверёк с вытянутым телом охотится у воды и хорошо ныряет.",
+      "roles": [
+        {
+          "level": 10,
+          "task_id": "l10-t6",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Речь о зверьке, а не о жилище.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "отель",
+      "normalized": "отель",
+      "part_of_speech": "noun",
+      "hint": "Здание, где путешественникам сдают комнаты для ночлега на несколько дней.",
+      "roles": [
+        {
+          "level": 11,
+          "task_id": "l11-t4",
+          "type": "T4",
+          "selection_source": "campaign.targets"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Синоним «гостиница» не составим из исходника.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "паук",
+      "normalized": "паук",
+      "part_of_speech": "noun",
+      "hint": "Восьминогий охотник может сплести сеть и поймать ею муху.",
+      "roles": [
+        {
+          "level": 10,
+          "task_id": "l10-t6",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Восемь ног и ловчая сеть.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "питон",
+      "normalized": "питон",
+      "part_of_speech": "noun",
+      "hint": "Крупная змея из тропиков обвивает добычу кольцами. Самка может согревать кладку собственным телом.",
+      "roles": [
+        {
+          "level": 10,
+          "task_id": "l10-t6",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Уход за кладкой отличает от удава, который рождает живых детёнышей.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "поезд",
+      "normalized": "поезд",
+      "part_of_speech": "noun",
+      "hint": "Цепочка вагонов, которая движется по рельсам.",
+      "roles": [
+        {
+          "level": 8,
+          "task_id": "l08-t4",
+          "type": "T4",
+          "selection_source": "campaign.targets"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Несколько вагонов отличают его от дрезины на L8.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "пони",
+      "normalized": "пони",
+      "part_of_speech": "noun",
+      "hint": "Невысокая лошадка, на которой дети могут учиться ездить верхом.",
+      "roles": [
+        {
+          "level": 10,
+          "task_id": "l10-t6",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Низкий рост, без намёка на молодой возраст.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "постель",
+      "normalized": "постель",
+      "part_of_speech": "noun",
+      "hint": "То, что застилают простынёй и в чём спят",
+      "roles": [
+        {
+          "level": 11,
+          "task_id": "l11-t3",
+          "type": "T3",
+          "selection_source": "campaign.hintTarget"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Предмет домашнего обихода; новая цель T3 уровня 11 по LEX11-01; текст авторский.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "птица",
+      "normalized": "птица",
+      "part_of_speech": "noun",
+      "hint": "Как называют любое животное с перьями и клювом, от воробья до страуса?",
+      "roles": [
+        {
+          "level": 10,
+          "task_id": "l10-t6",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Родовое название; конкретные птицы приведены как разные примеры.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "работа",
+      "normalized": "работа",
+      "part_of_speech": "noun",
+      "hint": "Занятие, за которое сотрудник получает зарплату.",
+      "roles": [
+        {
+          "level": 9,
+          "task_id": "l09-t4",
+          "type": "T4",
+          "selection_source": "campaign.targets"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Общеупотребительное значение оплачиваемого занятия.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "радист",
+      "normalized": "радист",
+      "part_of_speech": "noun",
+      "hint": "Обеспечивает связь, передавая и принимая сообщения с помощью антенны и передатчика.",
+      "roles": [
+        {
+          "level": 14,
+          "task_id": "l14-t6-bal03",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Родственное название канала связи опущено.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "рак",
+      "normalized": "рак",
+      "part_of_speech": "noun",
+      "hint": "Ползёт по речному дну, щиплется клешнями и при испуге резко гребёт хвостом.",
+      "roles": [
+        {
+          "level": 10,
+          "task_id": "l10-t6",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Животное; среда и передвижение отделяют его от морского краба.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "ракета",
+      "normalized": "ракета",
+      "part_of_speech": "noun",
+      "hint": "Летательный аппарат, который движется благодаря выбросу газов и может выводить спутники на орбиту.",
+      "roles": [
+        {
+          "level": 12,
+          "task_id": "l12-t4-bal03",
+          "type": "T4",
+          "selection_source": "campaign.targets"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Способ движения отличает аппарат от других летящих объектов на L12.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "ровесник",
+      "normalized": "ровесник",
+      "part_of_speech": "noun",
+      "hint": "Человек одного возраста с другим",
+      "roles": [
+        {
+          "level": 13,
+          "task_id": "l13-t3",
+          "type": "T3",
+          "selection_source": "campaign.hintTarget"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Нейтральное определение без оценки; слово заменяет прежнюю цель «вероника».",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "ротан",
+      "normalized": "ротан",
+      "part_of_speech": "noun",
+      "hint": "Крупноголовая рыба с Дальнего Востока прижилась в небольших прудах, где охотится на мальков.",
+      "roles": [
+        {
+          "level": 10,
+          "task_id": "l10-t6",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Исходный ареал и крупная голова помогают отличать от других прудовых рыб.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "санитар",
+      "normalized": "санитар",
+      "part_of_speech": "noun",
+      "hint": "Помогает ухаживать за больными, переносит пациентов и поддерживает чистоту в палатах.",
+      "roles": [
+        {
+          "level": 14,
+          "task_id": "l14-t6-bal03",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Вспомогательный медицинский персонал; без обесценивания труда.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "стадион",
+      "normalized": "стадион",
+      "part_of_speech": "noun",
+      "hint": "Спортивное сооружение с полем и трибунами для зрителей вокруг него.",
+      "roles": [
+        {
+          "level": 14,
+          "task_id": "l14-t4",
+          "type": "T4",
+          "selection_source": "campaign.targets"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Выбрана спортивная площадка с трибунами.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "таксатор",
+      "normalized": "таксатор",
+      "part_of_speech": "noun",
+      "hint": "Специалист, который обследует лес и рассчитывает запас древесины на участке.",
+      "roles": [
+        {
+          "level": 14,
+          "task_id": "l14-t6-bal03",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Выбрана лесная специальность; не водитель такси.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "танкист",
+      "normalized": "танкист",
+      "part_of_speech": "noun",
+      "hint": "Военнослужащий в экипаже бронированной гусеничной машины с пушкой.",
+      "roles": [
+        {
+          "level": 14,
+          "task_id": "l14-t6-bal03",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Название боевой машины опущено, чтобы не раскрывать корень.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "тапир",
+      "normalized": "тапир",
+      "part_of_speech": "noun",
+      "hint": "Лесной зверь похож на свинью, а листья и плоды хватает коротким подвижным хоботком.",
+      "roles": [
+        {
+          "level": 10,
+          "task_id": "l10-t6",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Самостоятельные внешние признаки.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "тукан",
+      "normalized": "тукан",
+      "part_of_speech": "noun",
+      "hint": "Тропическая птица с огромным ярким клювом ест плоды прямо на деревьях в лесах Америки.",
+      "roles": [
+        {
+          "level": 10,
+          "task_id": "l10-t6",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Ареал и заметный клюв.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "тунец",
+      "normalized": "тунец",
+      "part_of_speech": "noun",
+      "hint": "Быстрая морская рыба из семейства скумбриевых. Её плотное мясо кладут в суши или консервируют.",
+      "roles": [
+        {
+          "level": 10,
+          "task_id": "l10-t6",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Распространённое пищевое использование вместе с признаком рыбы.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "тур",
+      "normalized": "тур",
+      "part_of_speech": "noun",
+      "hint": "Вымерший дикий предок домашней коровы с длинными изогнутыми рогами.",
+      "roles": [
+        {
+          "level": 10,
+          "task_id": "l10-t6",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Выбран дикий бык, а не горный козёл или путешествие.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "утенок",
+      "normalized": "утенок",
+      "part_of_speech": "noun",
+      "hint": "Пушистый малыш с плоским клювом плывёт за крякающей мамой.",
+      "roles": [
+        {
+          "level": 10,
+          "task_id": "l10-t6",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Детёныш, а не взрослая особь. Нормализация ё→е.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "утка",
+      "normalized": "утка",
+      "part_of_speech": "noun",
+      "hint": "Водоплавающая птица, которая крякает и часто плавает в пруду у берега.",
+      "roles": [
+        {
+          "level": 10,
+          "task_id": "l10-t6",
+          "type": "T6",
+          "selection_source": "campaign.words"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Взрослая птица, а не детёныш или переносное значение.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    },
+    {
+      "word": "утро",
+      "normalized": "утро",
+      "part_of_speech": "noun",
+      "hint": "Часть суток после ночи, когда обычно просыпаются и умываются.",
+      "roles": [
+        {
+          "level": 10,
+          "task_id": "l10-t4",
+          "type": "T4",
+          "selection_source": "campaign.targets"
+        }
+      ],
+      "provenance": "newly-authored-for-game",
+      "license_review": "pending-owner-approval",
+      "review_note": "Время суток. После автоматической проверки родства убрано «завтракают»; старые тексты при правке не использовались.",
+      "owner_text_approval": "pending",
+      "owner_license_approval": "pending"
+    }
+  ]
+}

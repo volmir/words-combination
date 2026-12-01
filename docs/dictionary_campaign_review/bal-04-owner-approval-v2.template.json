@@ -1,0 +1,18 @@
+{
+  "schema": "owned-hints-owner-approval",
+  "version": 2,
+  "candidate_path": "docs/dictionary_campaign_review/bal-04-owned-hints-v2.json",
+  "candidate_sha256": "4ca43781e23155313645001db85bf1ca2c707e4228112f162ef63337ce438959",
+  "campaign_sha256": "ab5e46246eb2a6c0bb6ac1754c38f4b052ea9f0d1b4fc95ffe583c081c6fcd0c",
+  "dictionary_words_sha256": "abea4d01108759ba9582cebf60ac8eafbeb739624248d4f96de8e46d87dc776a",
+  "category_index_sha256": "855172a3100f34f0da5e78bcaa82c22508d71f9ebd4cdc0e35b81e8b35e594df",
+  "expected_unique_hints": 67,
+  "expected_role_bindings": 68,
+  "license": "CC0-1.0",
+  "owner_reviewed_all_texts": false,
+  "owner_confirms_rights": false,
+  "owner_approves_exact_texts": false,
+  "owner_approves_cc0_dedication": false,
+  "approved_on": null,
+  "decision": "pending"
+}
