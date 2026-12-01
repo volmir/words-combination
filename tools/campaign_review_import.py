@@ -27,6 +27,8 @@ import sys
 from xml.etree import ElementTree as ET
 from zipfile import BadZipFile, ZipFile
 
+from campaign_rules import t3_accepts, valid_exclusions
+
 
 NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 DOC_REL = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
@@ -534,8 +536,8 @@ def _apply_edits(campaign: dict, snapshot: dict, rows: dict[int, list[str]],
                 raise ValueError(f"{label}: новое слово совпадает со старым")
             if new not in dictionary or not formable(level["word"], new):
                 raise ValueError(f"{label}: слово {new!r} отсутствует в словаре или не составляется")
-            if len(new) < int(task.get("minLength", 0)):
-                raise ValueError(f"{label}: длина новой цели T3 меньше minLength")
+            if not t3_accepts(task, new):
+                raise ValueError(f"{label}: новая цель T3 короче minLength или исключена")
             if new not in defined:
                 review_flags.append({
                     "code": "definition_missing", "task": task_id, "word": new,
@@ -645,6 +647,9 @@ def _validate_candidate(campaign: dict, original_campaign: dict, dictionary: set
             raise ValueError(f"Уровень {number}: R вне 1..M")
         source = word_norm(level["word"])
         available = [word for word in dictionary if formable(source, word)]
+        excluded = level.get("excludedHintTargets", [])
+        if not valid_exclusions(excluded, available):
+            raise ValueError(f"Уровень {number}: неверный список excludedHintTargets")
         for task in tasks:
             task_id = task.get("id")
             if not isinstance(task_id, str) or not task_id or task_id in seen_ids:
@@ -667,16 +672,22 @@ def _validate_candidate(campaign: dict, original_campaign: dict, dictionary: set
                 min_length = task.get("minLength")
                 if type(min_length) is not int or not 3 <= min_length <= len(source):
                     raise ValueError(f"{task_id}: неверная minLength T3")
-                accepted = {word for word in available if len(word) >= min_length}
+                if not valid_exclusions(task.get("excludedWords", []), available):
+                    raise ValueError(f"{task_id}: неверный список excludedWords")
+                accepted = {word for word in available if t3_accepts(task, word)}
                 target = task.get("hintTarget")
                 if not isinstance(target, str) or not target:
                     raise ValueError(f"{task_id}: отсутствует цель T3")
+                if word_norm(target) in excluded or word_norm(target) in task.get("excludedWords", ()):
+                    raise ValueError(f"{task_id}: назначена исключённая цель T3")
                 assigned_targets.append((task_id, word_norm(target)))
             elif kind == "T4":
                 targets = task.get("targets")
                 if not isinstance(targets, list) or not targets:
                     raise ValueError(f"{task_id}: нет целей T4")
                 normalized = [word_norm(target) for target in targets]
+                if set(normalized).intersection(excluded):
+                    raise ValueError(f"{task_id}: назначена исключённая цель T4")
                 assigned_targets.extend((task_id, target) for target in normalized)
                 accepted = set(normalized)
             elif kind == "T5":
@@ -695,6 +706,8 @@ def _validate_candidate(campaign: dict, original_campaign: dict, dictionary: set
                 if not isinstance(words, list) or not words:
                     raise ValueError(f"{task_id}: нет слов T6")
                 normalized = [word_norm(word) for word in words]
+                if set(normalized).intersection(excluded):
+                    raise ValueError(f"{task_id}: назначена исключённая цель T6")
                 accepted = set(normalized)
             else:  # T7
                 letter = task.get("letter")

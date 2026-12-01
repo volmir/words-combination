@@ -30,6 +30,7 @@ internal object CampaignJson {
                     stage = level.integer("stage"),
                     requiredStars = level.integer("requiredStars"),
                     tasks = level.objects("tasks").map(::task),
+                    excludedHintTargets = level.optionalStrings("excludedHintTargets"),
                 )
             },
         )
@@ -43,7 +44,8 @@ internal object CampaignJson {
         return when (TaskType.valueOf(task.string("type"))) {
             TaskType.T1 -> CampaignTask.T1(id, task.integer("n"))
             TaskType.T2 -> CampaignTask.T2(id, task.string("letter").single(), task.integer("n"))
-            TaskType.T3 -> CampaignTask.T3(id, task.integer("minLength"), task.string("hintTarget"))
+            TaskType.T3 -> CampaignTask.T3(id, task.integer("minLength"), task.string("hintTarget"),
+                task.optionalStrings("excludedWords"))
             TaskType.T4 -> CampaignTask.T4(id, task.strings("targets"))
             TaskType.T5 -> CampaignTask.T5(id, task.string("ending"), task.integer("minLength"))
             TaskType.T6 -> CampaignTask.T6(id, task.string("category"), task.integer("n"), task.strings("words"))
@@ -72,4 +74,7 @@ internal object CampaignJson {
     }
 
     private fun JsonObject.strings(key: String): List<String> = array(key).map { stringValue(it, key) }
+
+    private fun JsonObject.optionalStrings(key: String): List<String> =
+        if (key in this) strings(key) else emptyList()
 }

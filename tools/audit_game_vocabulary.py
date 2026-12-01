@@ -20,6 +20,8 @@ import tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from campaign_rules import t3_accepts
+
 ROOT = Path(__file__).resolve().parents[1]
 ALPHABET = "абвгдежзийклмнопрстуфхцчшщъыьэюя"
 SCHEMA = "vocabulary-audit-v1"
@@ -220,7 +222,7 @@ def task_accepted(task: dict, answers: set[str], count_min_length: int) -> set[s
         return {word for word in answers
                 if len(word) >= count_min_length and word.startswith(task["letter"])}
     if kind == "T3":
-        return {word for word in answers if len(word) >= task["minLength"]}
+        return {word for word in answers if t3_accepts(task, word)}
     if kind == "T4":
         return answers & set(task["targets"])
     if kind == "T5":
@@ -240,7 +242,10 @@ def task_parameter(task: dict) -> str:
     if kind == "T2":
         return f"n={task['n']}, letter={task['letter']}"
     if kind == "T3":
-        return f"minLength={task['minLength']}, hintTarget={task['hintTarget']}"
+        description = f"minLength={task['minLength']}, hintTarget={task['hintTarget']}"
+        if task.get("excludedWords"):
+            description += ", excludedWords=" + ", ".join(task["excludedWords"])
+        return description
     if kind == "T4":
         return "targets=" + ", ".join(task["targets"])
     if kind == "T5":

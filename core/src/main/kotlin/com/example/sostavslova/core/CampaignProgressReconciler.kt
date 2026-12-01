@@ -299,10 +299,13 @@ object CampaignProgressReconciler {
         return suffix.groupValues[1].toInt() == task.type.ordinal + 1
     }
 
-    /** T4/T6 сравниваются как наборы: перестановка целей не делает задание новым. */
+    /** Перестановка слов и служебная цель T3 не меняют условие зачёта. */
     private fun sameSemantics(previous: CampaignTask, current: CampaignTask): Boolean {
         if (previous.type != current.type) return false
         return when {
+            previous is CampaignTask.T3 && current is CampaignTask.T3 ->
+                previous.id == current.id && previous.minLength == current.minLength &&
+                    previous.excludedWords.toSet() == current.excludedWords.toSet()
             previous is CampaignTask.T4 && current is CampaignTask.T4 ->
                 previous.id == current.id && previous.targets.toSet() == current.targets.toSet()
             previous is CampaignTask.T6 && current is CampaignTask.T6 ->

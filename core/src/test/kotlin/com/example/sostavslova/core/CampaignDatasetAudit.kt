@@ -11,6 +11,7 @@ object CampaignDatasetAudit {
     private val forbidden = setOf("прелюбодейка", "брудершафт", "праймериз")
     private fun JSONArray.strings() = (0 until length()).map { getString(it) }
     private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
+    private fun JSONObject.optionalStrings(key: String) = if (has(key)) getJSONArray(key).strings() else emptyList()
 
     internal fun decode(json: JSONObject): Campaign = Campaign(
         version = json.getInt("version"), countMinLength = json.getInt("countMinLength"),
@@ -26,7 +27,8 @@ object CampaignDatasetAudit {
                         when (TaskType.valueOf(task.getString("type"))) {
                             TaskType.T1 -> CampaignTask.T1(id, task.getInt("n"))
                             TaskType.T2 -> CampaignTask.T2(id, task.getString("letter").single(), task.getInt("n"))
-                            TaskType.T3 -> CampaignTask.T3(id, task.getInt("minLength"), task.getString("hintTarget"))
+                            TaskType.T3 -> CampaignTask.T3(id, task.getInt("minLength"), task.getString("hintTarget"),
+                                task.optionalStrings("excludedWords"))
                             TaskType.T4 -> CampaignTask.T4(id, task.getJSONArray("targets").strings())
                             TaskType.T5 -> CampaignTask.T5(id, task.getString("ending"), task.getInt("minLength"))
                             TaskType.T6 -> CampaignTask.T6(id, task.getString("category"), task.getInt("n"), task.getJSONArray("words").strings())
@@ -35,7 +37,7 @@ object CampaignDatasetAudit {
                     } catch (error: RuntimeException) {
                         throw IllegalArgumentException("level=$number task=$id: ${error.message}", error)
                     }
-                })
+                }, level.optionalStrings("excludedHintTargets"))
         },
     )
 
@@ -86,6 +88,9 @@ object CampaignDatasetAudit {
         var fullChain = CampaignProgress()
         for (level in campaign.levels) {
             if (level.word in forbidden) error("Prohibited source", level)
+            for (word in level.excludedHintTargets) {
+                if (!index.contains(word)) error("excludedHintTargets: missing from dictionary: $word", level)
+            }
             val game = GameState.start(level.word, index)
             val initial = CurrentCampaignLevel(level, game)
             if (level.word in game.allWords) error("Source appears among answers", level)
@@ -113,7 +118,12 @@ object CampaignDatasetAudit {
                 }
                 if (task.id !in alone.completedTaskIds) error("Task individually unreachable", level, task)
                 val assigned = when (task) {
-                    is CampaignTask.T3 -> listOf(task.hintTarget)
+                    is CampaignTask.T3 -> {
+                        for (word in task.excludedWords) {
+                            if (!index.contains(word)) error("excludedWords: missing from dictionary: $word", level, task)
+                        }
+                        listOf(task.hintTarget)
+                    }
                     is CampaignTask.T4 -> task.targets
                     else -> emptyList()
                 }

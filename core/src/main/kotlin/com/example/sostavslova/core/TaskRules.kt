@@ -57,7 +57,7 @@ object TaskRules {
                 is CampaignTask.T2 -> found.count {
                     it.length >= countMinLength && it.firstOrNull() == task.letter
                 } to task.n
-                is CampaignTask.T3 -> found.count { it.length >= task.minLength } to 1
+                is CampaignTask.T3 -> found.count(task::accepts) to 1
                 is CampaignTask.T4 -> task.targets.count { it in found } to task.targets.size
                 is CampaignTask.T5 -> found.count {
                     it.length >= task.minLength && it.endsWith(task.ending)

@@ -152,6 +152,7 @@
     <string name="game_task_t1">Наберите %1$d %2$s от %3$d %4$s</string>
     <string name="game_task_t2">Найдите %1$d %2$s на букву «%3$s» (слова от %4$d %5$s)</string>
     <string name="game_task_t3">Найдите слово длиной от %1$d %2$s</string>
+    <string name="game_task_t3_exclusions">Очевидные части исходного слова не засчитываются в этом задании на длину, но идут в общий счёт.</string>
     <string name="game_task_t4">Угадайте слова по описаниям</string>
     <string name="game_task_t5">Найдите слово с окончанием «%1$s» длиной от %2$d %3$s</string>
     <string name="game_task_t6">Найдите %1$d %2$s по теме «%3$s»</string>

@@ -25,6 +25,8 @@ data class CampaignLevel(
     val stage: Int,
     val requiredStars: Int,
     val tasks: List<CampaignTask>,
+    /** Локальный запрет фиксированных целей и подсказок. Обычный ввод и зачёт заданий независимы. */
+    val excludedHintTargets: List<String> = emptyList(),
 ) {
     /** M выводится из заданий и не может разойтись с их числом. */
     val maxStars: Int get() = tasks.size
@@ -43,9 +45,16 @@ sealed interface CampaignTask {
     data class T2(override val id: String, val letter: Char, val n: Int) : CampaignTask {
         override val type: TaskType get() = TaskType.T2
     }
-    /** Любой ответ minLength+, hintTarget резервируется только для подсказки. */
-    data class T3(override val id: String, val minLength: Int, val hintTarget: String) : CampaignTask {
+    /** Канонический ответ minLength+ вне [excludedWords]; [hintTarget] — служебная цель. */
+    data class T3(
+        override val id: String,
+        val minLength: Int,
+        val hintTarget: String,
+        val excludedWords: List<String> = emptyList(),
+    ) : CampaignTask {
         override val type: TaskType get() = TaskType.T3
+
+        fun accepts(word: String): Boolean = word.length >= minLength && word !in excludedWords
     }
     /** Все фиксированные цели вместе составляют одно задание и одну звезду. */
     data class T4(override val id: String, val targets: List<String>) : CampaignTask {

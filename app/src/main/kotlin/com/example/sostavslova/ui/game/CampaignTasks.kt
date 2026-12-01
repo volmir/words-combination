@@ -35,6 +35,10 @@ internal fun CampaignTasks(state: GameUiState) {
                 .testTag("level_task_${task.type.name.lowercase()}"),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TaskRow(taskTitle(task, state.countMinLength), done)
+                if (task is CampaignTask.T3 && task.excludedWords.isNotEmpty()) {
+                    Text(stringResource(R.string.game_task_t3_exclusions),
+                        style = MaterialTheme.typography.bodyMedium)
+                }
                 Text(stringResource(R.string.game_task_progress, progress?.current ?: 0, progress?.target ?: 1),
                     style = MaterialTheme.typography.bodyMedium)
                 Text(stringResource(if (done) R.string.game_task_done else R.string.game_task_pending),
@@ -79,10 +83,11 @@ internal fun letterForm(n: Int) = RussianPlural.form(n, stringResource(R.string.
     stringResource(R.string.hint_letter_genitive_many), stringResource(R.string.hint_letter_genitive_many))
 
 @Composable
-internal fun explanationText(type: TaskType, countMinLength: Int): String = when (type) {
+internal fun explanationText(type: TaskType, countMinLength: Int, t3HasExclusions: Boolean = false): String = when (type) {
     TaskType.T1 -> stringResource(R.string.game_explain_t1, countMinLength, letterForm(countMinLength))
     TaskType.T2 -> stringResource(R.string.game_explain_t2, countMinLength, letterForm(countMinLength))
-    TaskType.T3 -> stringResource(R.string.game_explain_t3)
+    TaskType.T3 -> stringResource(
+        if (t3HasExclusions) R.string.game_task_t3_exclusions else R.string.game_explain_t3)
     TaskType.T4 -> stringResource(R.string.game_explain_t4)
     TaskType.T5 -> stringResource(R.string.game_explain_t5)
     TaskType.T6 -> stringResource(R.string.game_explain_t6)

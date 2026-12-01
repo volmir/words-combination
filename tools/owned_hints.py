@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import unicodedata
 
+from tools.campaign_rules import t3_accepts
 from tools.hint_text import prepare
 from tools.install_short15_package import verify_installed
 
@@ -38,6 +39,8 @@ def targets(campaign):
             if len(set(map(norm, words))) != len(words):
                 raise ValueError('Duplicate target in ' + task['id'])
             for word in words:
+                if norm(word) in level.get('excludedHintTargets', ()):
+                    raise ValueError('Excluded target in ' + task['id'])
                 result[norm(word)].append(dict(level=level['number'], task_id=task['id'],
                                               type=kind, selection_source='campaign.' + field))
     return dict(sorted(result.items()))
@@ -95,7 +98,7 @@ def validate(candidate, campaign, campaign_sha, words, metadata):
             require(word != norm(level['word']) and not (Counter(word) - Counter(norm(level['word']))),
                     'Not buildable: ' + word)
             if role['type'] == 'T3':
-                require(len(word) >= task['minLength'], 'T3 length')
+                require(t3_accepts(task, word), 'T3 length or excluded target')
             if role['type'] == 'T6':
                 require(metadata[word]['category'] == task['category'], 'T6 category: ' + word)
                 require(metadata[word]['category_source'] and not metadata[word]['category_source'].startswith('unknown:'),

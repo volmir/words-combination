@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pick_level_words as profiles
 import campaign_profiles
+from campaign_rules import t3_accepts, valid_exclusions
 import select_level_words as selection
 from build_dictionary import read_list, sha256_file
 from game_data_providers import atomic_json, json_digest
@@ -206,10 +207,15 @@ class CampaignBuilder:
         """Recount predicates from actual dictionary answers, never from stored metrics."""
         answers = self.answers(source)
         safe = sorted(set(answers) & self.familiar)
+        plan = self.plan[number - 1]
+        excluded = plan.get('excludedHintTargets', [])
+        if not valid_exclusions(excluded, answers):
+            return {}
+        assignable = set(safe) - set(excluded)
         measured = self.payload['profiles'][source]
-        assigned = set(measured['assigned_targets']) & set(safe)
+        assigned = set(measured['assigned_targets']) & assignable
         result = {}
-        for task in self.plan[number - 1]['tasks']:
+        for task in plan['tasks']:
             t = task['type']
             needed = task.get('n', task.get('targetCount', 1))
             minimum = (self.t6_reserve if t == 'T6' and self.t6_reserve is not None
@@ -221,16 +227,16 @@ class CampaignBuilder:
                 for letter in sorted(set(source)):
                     pools[letter] = [w for w in safe if len(w) >= self.count_min_length and w[0] == letter]
             elif t == 'T3':
+                if not valid_exclusions(task.get('excludedWords', []), answers):
+                    return {}
                 # 15K reserves T3 on the runtime-accepted long-answer pool; the
                 # hint anchor is a separate assignment. The legacy 30 profile
                 # keeps its historical riddle-target reserve unchanged.
                 if self.profile is not None:
-                    # T3 accepts every legal long answer at runtime; its reserve
-                    # is therefore the whole buildable pool, not only familiar words.
-                    pools['length'] = sorted(w for w in answers if len(w) >= task['minLength'])
+                    pools['length'] = sorted(w for w in answers if t3_accepts(task, w))
                 else:
                     pools['length'] = sorted(
-                        w for w in assigned if len(w) >= task['minLength']
+                        w for w in assigned if t3_accepts(task, w)
                         and self.payload['hints'].get(w, {}).get('useful', False))
             elif t == 'T4':
                 # Reserve is measured on the full quality pool before assignment;
@@ -247,7 +253,7 @@ class CampaignBuilder:
                 for category in themes:
                     global_words = self.global_categories.get(category, set())
                     if len(global_words) >= self.category_min:
-                        pools[category] = sorted(set(safe) & global_words)
+                        pools[category] = sorted(assignable & global_words)
             elif t == 'T7':
                 for letter in sorted(set(source), key=lambda ch: (self.letter_counts[ch], ch)):
                     pools[letter] = [w for w in safe if letter in w]
@@ -255,7 +261,7 @@ class CampaignBuilder:
             row = dict(task=task, pools=pools, eligible=eligible, minimum=minimum, needed=needed)
             if t == 'T3':
                 row['assignment_pool'] = sorted(
-                    w for w in assigned if len(w) >= task['minLength']
+                    w for w in assigned if t3_accepts(task, w)
                     and w not in self.t4_allowed
                     and self.payload['hints'].get(w, {}).get('useful', False))
             elif t == 'T4':
@@ -269,7 +275,10 @@ class CampaignBuilder:
         failures, local = [], {}
         groups = {'targets': {}, 'endings': {}, 'categories': {}}
         for number, source in enumerate(selected, 1):
-            for t, info in self.local(number, source).items():
+            options = self.local(number, source)
+            if not options:
+                failures.append(dict(code='invalid_exclusions', level=number, source=source))
+            for t, info in options.items():
                 task, pools = info['task'], info['eligible']
                 local[task['id']] = info
                 if not pools:
@@ -323,7 +332,8 @@ class CampaignBuilder:
                     task['ending'] = choice = assignments[key]
                 elif t == 'T6':
                     task['category'] = choice = assignments[key]
-                    task['words'] = [w for w in self.answers(source) if self.category(w) == choice]
+                    task['words'] = [w for w in self.answers(source) if self.category(w) == choice
+                                     and w not in plan.get('excludedHintTargets', ())]
                 elif t == 'T7':
                     # Rarest source letter WITH enough recognizable answers; never a letter absent from source.
                     task['letter'] = choice = next(iter(info['eligible']))
@@ -347,8 +357,11 @@ class CampaignBuilder:
                 if planned['introduce']:
                     introductions.append(dict(type=t, taskId=key, levelNumber=number))
                 tasks.append(task)
-            levels.append(dict(number=number, word=source, stage=plan['stage'],
-                               requiredStars=plan['requiredStars'], tasks=tasks))
+            level = dict(number=number, word=source, stage=plan['stage'],
+                         requiredStars=plan['requiredStars'], tasks=tasks)
+            if 'excludedHintTargets' in plan:
+                level['excludedHintTargets'] = plan['excludedHintTargets']
+            levels.append(level)
         campaign = dict(version=2, countMinLength=self.count_min_length,
                         stages=[dict(number=row['number'], firstLevel=row['firstLevel'],
                                      lastLevel=row['lastLevel']) for row in self.stage_rows],
@@ -363,13 +376,13 @@ class CampaignBuilder:
         if t == 'T2':
             return [w for w in words if len(w) >= self.count_min_length and w.startswith(task['letter'])]
         if t == 'T3':
-            return [w for w in words if len(w) >= task['minLength']]
+            return [w for w in words if t3_accepts(task, w)]
         if t == 'T4':
             return sorted(task['targets'])
         if t == 'T5':
             return [w for w in words if len(w) >= task['minLength'] and w.endswith(task['ending'])]
         if t == 'T6':
-            return [w for w in words if self.category(w) == task['category']]
+            return sorted(task['words'])
         return [w for w in words if task['letter'] in w]
 
 
@@ -389,7 +402,8 @@ def search(builder, selector, proposal):
     if hasattr(selector, 'candidates'):
         for failure in sorted(shortages, key=lambda v: (-v['level'], v['type'])):
             number, t = failure['level'], failure['type']
-            sources = [w for w in selector.candidates if not selector.local_failures(number - 1, w)]
+            sources = [w for w in selector.candidates
+                       if not selector.local_failures(number - 1, w) and builder.local(number, w)]
             sizes = {w: max(map(len, builder.local(number, w)[t]['pools'].values()), default=0) for w in sources}
             fitting = [w for w in sources if builder.local(number, w)[t]['eligible']]
             row = dict(level=number, type=t, required=failure['required'],
@@ -443,7 +457,7 @@ def search(builder, selector, proposal):
                     spare = [r['word'] for r in proposal['slots'][i].get('spares', [])]
                     full_pool = getattr(selector, 'candidates', [])
                     choices = list(dict.fromkeys(spare + selector.shortlists[i] + full_pool))
-                    choices = [w for w in choices if not selector.local_failures(i, w)]
+                    choices = [w for w in choices if not selector.local_failures(i, w) and builder.local(i + 1, w)]
                     # Re-rank GEN-02's full local pool by final task feasibility;
                     # its preliminary shortlist does not know GEN-03 thresholds.
                     choices.sort(key=lambda w: sum(not info['eligible'] for info in builder.local(i + 1, w).values()))

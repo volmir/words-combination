@@ -105,7 +105,8 @@ def inputs(data, candidate_path=None, index_path=None):
         for task in level['tasks']:
             if task['type'] == 'T6':
                 pool = {w for w in words if w != level['word'] and not (Counter(w) - Counter(level['word']))
-                        and metadata[w]['category'] == task['category']}
+                        and metadata[w]['category'] == task['category']
+                        and w not in level.get('excludedHintTargets', ())}
                 if pool != set(task['words']):
                     raise ValueError('T6 pool differs from full category')
     return candidate, index, metadata, manifest

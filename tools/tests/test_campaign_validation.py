@@ -227,6 +227,24 @@ class IndependentCampaignValidationTest(unittest.TestCase):
         self.hints['катер']['definitions'] = ['катер']
         self.assert_issue(self.run_audit(), 'hint_target', 1, 'long')
 
+    def test_t3_and_level_exclusions_apply_to_scoring_and_assignments(self):
+        t3 = dict(id='long', type='T3', minLength=5, hintTarget='катер', excludedWords=['катер'])
+        self.assertEqual({'тетка'}, audit.task_answers(t3, {'катер', 'тетка'}, None))
+        t6 = dict(id='theme', type='T6', category='objects', n=1)
+        self.assertEqual(set(), audit.task_answers(t6, {'карта'}, lambda _: 'objects',
+                                                   excluded_hint_targets={'карта'}))
+        self.campaign['levels'][0]['excludedHintTargets'] = ['карта']
+        self.assert_issue(self.run_audit(), 'excluded_target', 1, 'riddle')
+        self.setUp()
+        self.campaign['levels'][0]['excludedHintTargets'] = ['катер']
+        self.assert_issue(self.run_audit(), 'excluded_target', 1, 'long')
+        self.setUp()
+        self.campaign['levels'][0]['tasks'][2]['excludedWords'] = ['катер']
+        self.assert_issue(self.run_audit(), 'excluded_target', 1, 'long')
+        self.setUp()
+        self.campaign['levels'][0]['tasks'][2]['excludedWords'] = ['катер', 'катер']
+        self.assert_issue(self.run_audit(), 'excludedWords', 1, 'long')
+
     def test_reserve_shortage_separate_from_reachability(self):
         self.payload['assessments'] = [r for r in self.payload['assessments'] if r['word'] != 'кара']
         report = self.run_audit()

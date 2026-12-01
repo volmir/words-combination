@@ -35,25 +35,35 @@ object CampaignValidator {
         val endings = mutableSetOf<String>()
         val categories = mutableSetOf<String>()
         for ((position, level) in campaign.levels.withIndex()) {
+            fun exclusions(values: List<String>, field: String, task: CampaignTask? = null) {
+                if (values.map(Alphabet::normalize).distinct().size != values.size)
+                    error(field, "Exclusions repeat", level, task)
+                for (value in values) {
+                    if (!word(value) || WordIndex(listOf(value)).findBuildable(level.word).isEmpty())
+                        error(field, "Expected canonical, distinct buildable answer: $value", level, task)
+                }
+            }
             if (!numbers.add(level.number) || level.number != position + 1) error("number", "Expected unique ordered number ${position + 1}", level)
             if (!word(level.word) || !words.add(Alphabet.normalize(level.word))) error("word", "Expected unique canonical word", level)
             val stage = campaign.stages.singleOrNull { it.number == level.stage }
             if (stage == null || level.number !in stage.firstLevel..stage.lastLevel) error("stage", "Missing or inconsistent stage reference", level)
             if (level.maxStars !in 1..5) error("tasks", "M must be in 1..5", level)
             if (level.requiredStars !in 1..level.maxStars) error("requiredStars", "R must be in 1..M", level)
+            exclusions(level.excludedHintTargets, "excludedHintTargets")
             val types = mutableSetOf<TaskType>()
             for (task in level.tasks) {
                 fun bad(field: String, reason: String) = error(field, reason, level, task)
                 fun count(n: Int) { if (n <= 0) bad("n", "Must be positive") }
                 fun letter(c: Char) { if (Alphabet.indexOf(c) < 0) bad("letter", "Expected canonical Alphabet letter") }
                 fun length(n: Int) { if (n !in Alphabet.MIN_WORD_LENGTH..level.word.length) bad("minLength", "Outside source word length bounds") }
-                fun answer(value: String, field: String, assigned: Boolean) {
+                fun answer(value: String, field: String, globallyUnique: Boolean) {
                     if (!word(value)) {
                         bad(field, "Expected canonical game word: $value")
                     } else if (WordIndex(listOf(value)).findBuildable(level.word).isEmpty()) {
                         bad(field, "Not a distinct buildable answer: $value")
                     }
-                    if (assigned && !targets.add(Alphabet.normalize(value))) bad(field, "Assigned T3/T4 target repeats: $value")
+                    if (value in level.excludedHintTargets) bad(field, "Excluded target: $value")
+                    if (globallyUnique && !targets.add(Alphabet.normalize(value))) bad(field, "Assigned T3/T4 target repeats: $value")
                 }
                 if (task.id.isBlank() || task.id != task.id.trim() || !ids.add(task.id)) bad("id", "Expected nonblank globally unique ID")
                 if (!types.add(task.type)) bad("type", "Task type repeats within level")
@@ -63,7 +73,8 @@ object CampaignValidator {
                     is CampaignTask.T3 -> {
                         length(task.minLength)
                         answer(task.hintTarget, "hintTarget", true)
-                        if (task.hintTarget.length < task.minLength) bad("hintTarget", "Shorter than minLength")
+                        exclusions(task.excludedWords, "excludedWords", task)
+                        if (!task.accepts(task.hintTarget)) bad("hintTarget", "Shorter than minLength or excluded from T3")
                     }
                     is CampaignTask.T4 -> {
                         if (task.targets.isEmpty()) bad("targets", "Must not be empty")

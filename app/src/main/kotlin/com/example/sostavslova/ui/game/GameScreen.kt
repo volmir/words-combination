@@ -288,7 +288,11 @@ fun GameScreen(
     }
     if (state.explanations.isNotEmpty() && !state.loading && state.finaleSummary == null && state.levelComplete == null) {
         WordsDialog(stringResource(R.string.game_explanations), onDismissExplanations) {
-            state.explanations.forEach { Text(explanationText(it, state.countMinLength), style = MaterialTheme.typography.bodyLarge) }
+            val t3HasExclusions = state.campaignLevel?.level?.tasks.orEmpty()
+                .any { it is CampaignTask.T3 && it.excludedWords.isNotEmpty() }
+            state.explanations.forEach {
+                Text(explanationText(it, state.countMinLength, t3HasExclusions), style = MaterialTheme.typography.bodyLarge)
+            }
             CloseDialogButton(onDismissExplanations)
         }
     }

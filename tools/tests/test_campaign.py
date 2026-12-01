@@ -115,6 +115,34 @@ class CampaignTest(unittest.TestCase):
         other = dict(task, hintTarget=row['accepted_answers'][-1])
         self.assertEqual(row['accepted_answers'], b.accepted(self.source, other))
 
+    def test_t3_excluded_words_are_not_counted_but_remain_ordinary_answers(self):
+        b = self.builder([[('T3', dict(minLength=8))]])
+        long_words = sorted(word for word in self.words if len(word) >= 8)
+        target, excluded = long_words[0], long_words[1]
+        task = dict(id='l01-t3', type='T3', minLength=8, hintTarget=target, excludedWords=[excluded])
+        accepted = b.accepted(self.source, task)
+        self.assertIn(target, accepted)
+        self.assertNotIn(excluded, accepted)
+        self.assertIn(excluded, self.words)
+
+    def test_plan_exclusions_reach_candidate_without_removing_ordinary_answers(self):
+        words = sorted(word for word in self.words if len(word) >= 8)
+        excluded_hint, excluded_t3 = words[-1], words[-2]
+        b = self.builder([[('T1', dict(n=3)), ('T3', dict(minLength=8, excludedWords=[excluded_t3]))]])
+        b.plan[0]['excludedHintTargets'] = [excluded_hint]
+        result, report = b.attempt([self.source])
+        self.assertIsNotNone(result, report)
+        level = result['levels'][0]
+        self.assertEqual([excluded_hint], level['excludedHintTargets'])
+        task = next(task for task in level['tasks'] if task['type'] == 'T3')
+        self.assertEqual([excluded_t3], task['excludedWords'])
+        self.assertNotEqual(excluded_hint, task['hintTarget'])
+        accepted = next(row for row in report['tasks'] if row['task']['type'] == 'T3')['accepted_answers']
+        self.assertNotIn(excluded_t3, accepted)
+        self.assertIn(excluded_hint, accepted)
+        t1_accepted = next(row for row in report['tasks'] if row['task']['type'] == 'T1')['accepted_answers']
+        self.assertIn(excluded_hint, t1_accepted)
+
     def test_t3_hint_target_needs_useful_definition_but_star_accepts_long_answers(self):
         b = self.builder([[('T3', dict(minLength=8))]])
         for info in self.payload['hints'].values():

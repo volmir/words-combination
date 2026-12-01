@@ -14,6 +14,7 @@ import tempfile
 
 from hint_text import prepare
 import campaign_profiles
+from campaign_rules import t3_accepts, valid_exclusions
 
 ROOT = Path(__file__).resolve().parents[1]
 ALPHABET = 'абвгдежзийклмнопрстуфхцчшщъыьэюя'
@@ -55,20 +56,20 @@ def prepared_hint(word, row):
                  if (text := prepare(word, definition, row.get('forms', []), row.get('related', []))) is not None), None)
 
 
-def task_answers(task, answers, category, count_min_length=4):
+def task_answers(task, answers, category, count_min_length=4, excluded_hint_targets=()):
     kind = task['type']
     if kind == 'T1':
         return {w for w in answers if len(w) >= count_min_length}
     if kind == 'T2':
         return {w for w in answers if len(w) >= count_min_length and w.startswith(task['letter'])}
     if kind == 'T3':
-        return {w for w in answers if len(w) >= task['minLength']}
+        return {w for w in answers if t3_accepts(task, w)}
     if kind == 'T4':
         return answers & set(map(normalize, task['targets']))
     if kind == 'T5':
         return {w for w in answers if len(w) >= task['minLength'] and w.endswith(task['ending'])}
     if kind == 'T6':
-        return {w for w in answers if category(w) == task['category']}
+        return {w for w in answers if category(w) == task['category'] and w not in excluded_hint_targets}
     if kind == 'T7':
         return {w for w in answers if task['letter'] in w}
     raise ValueError('Unknown task type: ' + str(kind))
@@ -77,6 +78,31 @@ def task_answers(task, answers, category, count_min_length=4):
 def issue(report, bucket, code, reason, level=None, task=None):
     report[bucket].append(dict(code=code, level=level, task=task, reason=reason))
     report['installable'] = False
+
+
+def check_exclusions(report, level, answers):
+    def fail(code, reason, task=None):
+        issue(report, 'unreachable', code, reason, level['number'], task)
+
+    excluded = level.get('excludedHintTargets', [])
+    if not valid_exclusions(excluded, answers):
+        fail('excludedHintTargets', 'Expected unique canonical buildable dictionary words')
+        return False
+    valid = True
+    for task in level['tasks']:
+        kind = task['type']
+        if kind == 'T3' and not valid_exclusions(task.get('excludedWords', []), answers):
+            fail('excludedWords', 'Expected unique canonical buildable dictionary words', task['id'])
+            valid = False
+            continue
+        assigned = ([task['hintTarget']] if kind == 'T3' else
+                    task['targets'] if kind == 'T4' else task['words'] if kind == 'T6' else [])
+        conflicts = set(assigned).intersection(excluded)
+        if kind == 'T3' and task['hintTarget'] in task.get('excludedWords', ()):
+            conflicts.add(task['hintTarget'])
+        if conflicts:
+            fail('excluded_target', 'Assigned target is excluded: ' + ', '.join(sorted(conflicts)), task['id'])
+    return valid
 
 
 def validate(campaign, dictionary, payload, hints, previous, production=True, endings=None,
@@ -225,6 +251,9 @@ def validate(campaign, dictionary, payload, hints, previous, production=True, en
         if stage == 6:
             master_rows.append(set(kinds))
         answers = answers_for(source, words)
+        if not check_exclusions(report, level, answers):
+            continue
+        excluded = set(level.get('excludedHintTargets', ()))
         safe = answers & familiar
         recognizable_sets.append(safe)
         if profile is not None:
@@ -279,7 +308,7 @@ def validate(campaign, dictionary, payload, hints, previous, production=True, en
                     fail('unique_target', 'T3/T4 target repeats after normalization: ' + target)
                 targets.add(normalized)
                 if target != normalized or target not in answers or target not in familiar or (
-                        kind == 'T3' and len(target) < task['minLength']):
+                        kind == 'T3' and not t3_accepts(task, target)):
                     fail('assigned_target', 'Not a canonical, distinct, buildable, recognizable target: ' + target)
                 if kind == 'T4' and target not in useful:
                     fail('riddle_hint', 'No useful safely masked definition: ' + target)
@@ -330,7 +359,7 @@ def validate(campaign, dictionary, payload, hints, previous, production=True, en
                     fail('category', 'Unknown/non-thematic category: ' + theme)
                 if profile is not None and type(task.get('n')) is not int:
                     fail('t6_n', 'T6 n must be an integer')
-                expected_words = {w for w in answers if category(w) == theme}
+                expected_words = {w for w in answers if category(w) == theme} - excluded
                 if set(task['words']) != expected_words or len(task['words']) != len(set(task['words'])):
                     fail('category_membership', 'T6 words must equal complete independently recounted local set')
                 global_count = sum(category(w) == theme for w in familiar)
@@ -338,19 +367,19 @@ def validate(campaign, dictionary, payload, hints, previous, production=True, en
                     fail('category_global_reserve',
                          f'Global recognizable category={global_count}, need {category_global_min}')
                 if profile is not None:
-                    local_safe = sorted(w for w in answers if category(w) == theme and w in familiar)
+                    local_safe = sorted(expected_words & familiar)
                     report['t6_quality'].append(dict(
                         level=n, task=key, category=theme, n=task.get('n'),
                         local_words=sorted(w for w in answers if category(w) == theme),
                         local_recognizable=local_safe, local_recognizable_count=len(local_safe),
                         reserve_min=t6_reserve, global_recognizable=global_count))
-            accepted = task_answers(task, answers, category, counted_min_length)
+            accepted = task_answers(task, answers, category, counted_min_length, excluded)
             if profile is not None and kind == 'T3' and n == profile['levels'] and len(accepted) < 2:
                 fail('t3_final_anchor_only',
                      f'Final T3 needs several legal answers, got {len(accepted)}')
             # T4 reserve is measured BEFORE assigning fixed targets, not just targets themselves.
             if kind == 'T4':
-                pool = safe & useful
+                pool = (safe & useful) - excluded
             elif kind == 'T3':
                 # T3 awards the star for any legal long answer; the assigned
                 # hint anchor is only one of several accepted words.
@@ -510,7 +539,8 @@ def run(args):
     report = validate(candidate, words, document['payload'], hints, previous,
                       endings=endings, categories=categories, profile=profile)
     report['inputs'] = dict(**actual, candidate=file_hash(args.campaign), lexical_snapshot=file_hash(profile_path),
-                            validator=file_hash(Path(__file__)))
+                            validator=file_hash(Path(__file__)),
+                            campaign_rules=file_hash(Path(__file__).with_name('campaign_rules.py')))
     if profile is not None:
         # Воспроизводимость: реестр профилей и его digest фиксируются в отчёте,
         # а сам профиль целиком передаётся JVM-валидатору тем же байт-объектом.
@@ -522,7 +552,7 @@ def run(args):
             campaign_profiles_sha256=campaign_profiles.profiles_file_sha256())
         report['inputs']['campaign_profiles_sha256'] = campaign_profiles.profiles_file_sha256()
     report['inputs']['core_processors'] = {name: file_hash(ROOT / 'core/src/main/kotlin/com/example/sostavslova/core' / name)
-        for name in ('Alphabet.kt', 'WordIndex.kt', 'GameState.kt', 'TaskRules.kt', 'CampaignRules.kt',
+        for name in ('Alphabet.kt', 'WordIndex.kt', 'GameState.kt', 'Campaign.kt', 'TaskRules.kt', 'CampaignRules.kt',
                      'CampaignValidator.kt', 'DefinitionHint.kt', 'HintText.kt', 'HintRules.kt', 'HintLadder.kt')}
     report['inputs']['jvm_audit'] = file_hash(ROOT / 'core/src/test/kotlin/com/example/sostavslova/core/CampaignDatasetAudit.kt')
     # Compare every possible T4 reserve definition, not only the lucky assigned targets.
@@ -583,8 +613,11 @@ def validate_installed(args):
     report = dict(schema='campaign-validation-v1', mode='installed-runtime', installable=True,
                   jvm_checked=False, unreachable=[], balance_deviations=[], parity_deviations=[], levels=[])
     hints = {w: dict(forms=[w], related=[], definitions=[text]) for w, text in riddles.items()}
+    dictionary = set(words)
     for level in campaign['levels']:
-        answers = answers_for(level['word'], set(words))
+        answers = answers_for(level['word'], dictionary)
+        if not check_exclusions(report, level, answers):
+            continue
         row = dict(number=level['number'], answers=sorted(answers), tasks=[])
         report['levels'].append(row)
         for task in level['tasks']:

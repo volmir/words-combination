@@ -13,6 +13,7 @@ import random
 import re
 
 import campaign_profiles
+from campaign_rules import t3_accepts
 import hint_text
 from validate_campaign import BANNED, normalize
 
@@ -122,7 +123,7 @@ def accepts(task, word, count_min_length=4):
     if kind == 'T2':
         return len(word) >= count_min_length and word.startswith(task['letter'])
     if kind == 'T3':
-        return len(word) >= task['minLength']
+        return t3_accepts(task, word)
     if kind == 'T4':
         return word in task['targets']
     if kind == 'T5':
@@ -189,7 +190,8 @@ class LevelModel:
         return {key for key, n in self.needs.items() if counts[key] >= n}
 
     def target(self, found, rng):
-        candidates = [w for w in self.answers if w not in found and w not in BANNED]
+        excluded = BANNED.union(self.level.get('excludedHintTargets', ()))
+        candidates = [w for w in self.answers if w not in found and w not in excluded]
         completed = self.complete(found)
         unfinished = [t for t in self.tasks if t['id'] not in completed]
         ordered = [t for t in unfinished if t['type'] == 'T4'] + [t for t in unfinished if t['type'] != 'T4']

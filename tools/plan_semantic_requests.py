@@ -20,6 +20,7 @@ from pathlib import Path
 
 import assess_word_suitability as assess
 import build_campaign as campaign_gen
+from campaign_rules import t3_accepts
 import classify_word_categories as classify
 from build_dictionary import read_list, sha256_file
 from game_data_providers import (CATEGORY_PROMPT, CategoryProvider, atomic_json, category_schema,
@@ -427,7 +428,7 @@ class Planner:
                 if task["type"] == "T3":
                     target_options[task["id"]] = {
                         answer for word in sources for answer in self.profile(word)["assignment_potential"]
-                        if len(answer) >= task["minLength"]}
+                        if t3_accepts(task, answer)}
                 elif task["type"] == "T4":
                     for offset in range(task["targetCount"]):
                         target_options[task["id"] + "/" + str(offset)] = {

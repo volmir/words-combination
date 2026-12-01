@@ -18,6 +18,8 @@ import json
 from pathlib import Path
 import sys
 
+from campaign_rules import t3_accepts
+
 
 INPUT_FILES = ("campaign.json", "words.txt", "owned_riddles.json", "manifest.json")
 MASK = "***"
@@ -64,7 +66,10 @@ def task_criteria(task: dict, count_min_length: int) -> str:
         }[kind]
         return f'{condition}: {task["n"]}'
     if kind == "T3":
-        return f'любое слово длиной ≥{task["minLength"]}'
+        condition = f'слово длиной ≥{task["minLength"]}'
+        if task.get("excludedWords"):
+            return condition + ", кроме: " + ", ".join(task["excludedWords"])
+        return "любое " + condition
     if kind == "T4":
         return f'все {len(task["targets"])} загадки'
     if kind == "T5":
@@ -79,7 +84,7 @@ def applicable(word: str, task: dict, count_min_length: int) -> bool:
     if typ == "T2":
         return len(word) >= count_min_length and word.startswith(task["letter"])
     if typ == "T3":
-        return len(word) >= task["minLength"]
+        return t3_accepts(task, word)
     if typ == "T4":
         return word in task["targets"]
     if typ == "T5":
@@ -305,13 +310,14 @@ def export(root: Path) -> dict:
             elif typ == "T6":
                 targets = list(task["words"])
             if typ == "T3":
-                recounted = [word for word in local_words[num] if len(word) >= task["minLength"]]
+                recounted = [word for word in local_words[num] if t3_accepts(task, word)]
             elif typ == "T4":
                 recounted = sorted(set(targets) & set(local_words[num]))
             elif typ == "T6":
                 recounted = [
                     word for word in local_words[num]
-                    if metadata.get(word, {}).get("category") == task["category"]
+                    if word not in level.get("excludedHintTargets", ())
+                    and metadata.get(word, {}).get("category") == task["category"]
                     and not str(metadata.get(word, {}).get("category_source", "")).startswith("unknown:")
                 ]
             elif typ == "T1":
