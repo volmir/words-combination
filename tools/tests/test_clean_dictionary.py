@@ -1,5 +1,6 @@
 """Синтетические данные для нового отбора; чужих толкований и сети нет."""
 import argparse
+import gzip
 import json
 import sys
 import tempfile
@@ -11,6 +12,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import build_dictionary as dictionary
 import clean_dictionary as clean
+from prepare_frequency import REVISION
 
 
 def article(word, gloss="Синтетический предмет для проверки.", **extra):
@@ -34,6 +36,77 @@ class CleanupTest(unittest.TestCase):
         frequencies = frequencies or {}
         ranks = {w: {"frequency": frequencies.get(w, 500), "freq_rank": 1} for w in records}
         return clean.decide(records, ranks, self.config, set(protected))
+
+    def editorial_fixture(self):
+        baseline = self.root / "baseline"
+        baseline.mkdir()
+        def write_json(path, value):
+            path.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
+
+        config_path = self.root / "selection.json"
+        config = json.loads((clean.TOOLS / "selection_config.json").read_text())
+        config["cleanup"]["word_keep"] = {}
+        config["cleanup"]["lexicalized_diminutives"] = {}
+        config["cleanup"]["word_exclusions"] = {"кит": "защищённое исключение"}
+        write_json(config_path, config)
+        frequency = self.root / "frequency.txt"
+        frequency.write_text("кот 15\nкотик 10\nток 5\n", encoding="utf-8")
+        words = ["кот", "котик", "ток"]
+        entries = [article(word) for word in words + ["тик"]] + [article("коти", pos="verb")]
+        self.dump.write_text("\n".join(map(json.dumps, entries)) + "\n", encoding="utf-8")
+        dictionary.write_game_data(
+            baseline, {word: [{"title": word, "line": line}] for line, word in enumerate(words, 1)},
+            "2026-11-01", dictionary.sha256_file(self.dump), levels_spec=[])
+        for name, value in (("campaign.json", {"levels": [{"word": "котик"}]}),
+                            ("owned_riddles.json", {"riddles": {}})):
+            write_json(baseline / name, value)
+        manifest_path = baseline / "manifest.json"
+        manifest = json.loads(manifest_path.read_text())
+        manifest.update(campaign_source={"sha256": dictionary.sha256_file(baseline / "campaign.json")},
+                        owned_riddles={"sha256": dictionary.sha256_file(baseline / "owned_riddles.json")},
+                        selection={"frequency_source": {"snapshot": REVISION, "license": "CC-BY-SA-3.0",
+                                                        "sha256": dictionary.sha256_file(frequency)}})
+        write_json(manifest_path, manifest)
+        clean.build_familiarity(baseline / "words.txt", manifest_path, config_path,
+                                frequency, baseline / "word_familiarity.txt")
+        layer = dict(schema="dictionary-editorial-layer-v1", task="TEST", add=["тик"], remove=["ток"],
+                     protected_absent=[], baseline_manifest_sha256=dictionary.sha256_file(manifest_path),
+                     decision_sha256="a" * 64, packet_sha256="b" * 64)
+        layer_path = self.root / "editorial.json"
+        write_json(layer_path, layer)
+        args = argparse.Namespace(dump=self.dump, manifest=manifest_path, out=self.root / "out",
+                                  config=config_path, frequency_list=frequency, editorial_layer=layer_path)
+        return args, layer
+
+    def test_editorial_layer_preserves_sources_and_rebuilds_aligned_artifacts(self):
+        args, _ = self.editorial_fixture()
+        first = clean.run(args)
+        self.assertEqual(["кот", "котик", "тик"], (args.out / "words.txt").read_text().splitlines())
+        self.assertEqual(["3", "3", "0"], (args.out / "word_familiarity.txt").read_text().splitlines())
+        with gzip.open(args.out / "word_sources.jsonl.gz", "rt", encoding="utf-8") as source:
+            rows = [json.loads(line) for line in source]
+        self.assertEqual(["кот", "котик", "тик"], [row["word"] for row in rows])
+        self.assertEqual([{"title": "кот", "line": 1}], rows[0]["sources"])
+        self.assertEqual([{"title": "тик", "line": 4,
+                           "source": "https://ru.wiktionary.org/wiki/%D1%82%D0%B8%D0%BA"}], rows[2]["sources"])
+        self.assertEqual(["кот", "котик", "ток"], (args.manifest.parent / "words.txt").read_text().splitlines())
+        args.out = self.root / "repeat"
+        self.assertEqual(first["sha256"], clean.run(args)["sha256"])
+
+    def test_editorial_layer_rejects_an_invalid_delta_before_creating_output(self):
+        args, layer = self.editorial_fixture()
+        for changes, error in (
+                ({"add": ["коти"]}, "Нет русского строчного именного заголовка"),
+                ({"add": ["кит"]}, "Нарушены защищённые решения"),
+                ({"remove": ["котик"]}, "Нарушены защищённые решения"),
+                ({"add": ["роза"]}, "вне области"),
+                ({"remove": ["тик"]}, "ADD должны отсутствовать"),
+                ({"baseline_manifest_sha256": "0" * 64}, "SHA-256 базового манифеста")):
+            with self.subTest(changes=changes):
+                args.editorial_layer.write_text(json.dumps(dict(layer, **changes)), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, error):
+                    clean.run(args)
+                self.assertFalse(args.out.exists())
 
     def test_short15_reviewed_nouns_need_real_safe_noun_senses(self):
         records = self.records(article("акмеист", "филол. Синтетический деятель."),

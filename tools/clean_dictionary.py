@@ -7,6 +7,8 @@ import hashlib
 import json
 import random
 import re
+import shutil
+import tempfile
 from collections import Counter
 from functools import lru_cache
 from pathlib import Path
@@ -14,9 +16,10 @@ from urllib.parse import quote
 
 import build_dictionary as dictionary
 from build_game_data import frequencies, publish, write_csv
+from build_word_familiarity import build as build_familiarity
 from game_data_providers import atomic_json, json_digest
 from game_data_quality import normalize_form
-from prepare_frequency import resolve_frequency_list
+from prepare_frequency import DEFAULT_CACHE, resolve_frequency_list
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / "tools"
@@ -390,9 +393,127 @@ def reports(directory, decisions, records, original_levels, seed):
             "original_levels_excluded": [level[0] for level in original_levels if decisions.get(level[0], {}).get("decision") != "keep"]}
 
 
+def editorial_words(layer, key):
+    words = layer[key]
+    if (not isinstance(words, list)
+            or any(not isinstance(word, str) or not dictionary.valid(word) for word in words)
+            or words != sorted(set(words))):
+        raise ValueError(f"{key}: ожидается сортированный список уникальных нормализованных слов")
+    return set(words)
+
+
+def build_editorial_candidate(args, layer_path):
+    baseline = args.manifest.resolve().parent
+    output = args.out.resolve()
+    protected_paths = (baseline, ROOT / "data", ROOT / "app" / "src")
+    if any(output == path or output in path.parents or path in output.parents
+           for path in protected_paths):
+        raise ValueError("Для редакционного кандидата укажите отдельный каталог staging через --out")
+    if any(getattr(args, flag, None) for flag in ("source_words", "audit_only", "campaign_v2")):
+        raise ValueError("Редакционный слой применяется к зафиксированному пакету из --manifest")
+
+    layer = json.loads(layer_path.read_text(encoding="utf-8"))
+    if layer["schema"] != "dictionary-editorial-layer-v1":
+        raise ValueError("Неизвестная схема редакционного слоя")
+    if dictionary.sha256_file(args.manifest) != layer["baseline_manifest_sha256"]:
+        raise ValueError("SHA-256 базового манифеста не совпадает с редакционным слоем")
+    manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+    if dictionary.sha256_file(args.dump) != manifest["source"]["sha256_input"]:
+        raise ValueError("SHA-256 локального дампа не совпадает с базовым манифестом")
+    if dictionary.sha256_file(args.config) != manifest["word_familiarity"]["config_file_sha256"]:
+        raise ValueError("Нужна конфигурация узнаваемости из базового пакета")
+    artifacts = {
+        "words.txt": manifest["sha256_words_txt"],
+        "word_sources.jsonl.gz": manifest["sha256_word_sources"],
+        "word_familiarity.txt": manifest["word_familiarity"]["sha256"],
+        "golden_search.json": manifest["sha256_golden_search"],
+        "levels.json": manifest["sha256_levels_json"],
+        "campaign.json": manifest["campaign_source"]["sha256"],
+        "owned_riddles.json": manifest["owned_riddles"]["sha256"],
+    }
+    for name, digest in artifacts.items():
+        if dictionary.sha256_file(baseline / name) != digest:
+            raise ValueError(f"Файл базового пакета не совпадает с манифестом: {name}")
+
+    words = (baseline / "words.txt").read_text(encoding="utf-8").splitlines()
+    installed = set(words)
+    if (words != sorted(installed) or len(words) != manifest["words"]
+            or any(not dictionary.valid(word) for word in words)):
+        raise ValueError("Базовый словарь нарушает формат")
+    additions, removals = (editorial_words(layer, key) for key in ("add", "remove"))
+    if additions & installed or removals - installed:
+        raise ValueError("ADD должны отсутствовать, а REMOVE присутствовать в базовом словаре")
+    campaign = json.loads((baseline / "campaign.json").read_text(encoding="utf-8"))
+    config = load_config(args.config)
+    required = ({level["word"] for level in campaign["levels"]}
+                | set(config["word_keep"]) | set(config["lexicalized_diminutives"]))
+    forbidden = set(config["word_exclusions"]) | editorial_words(layer, "protected_absent")
+    selected = (installed - removals) | additions
+    violations = (required - selected) | (forbidden & selected)
+    if violations:
+        raise ValueError("Нарушены защищённые решения: " + ", ".join(sorted(violations)))
+    for word in additions | removals:
+        if not any(word != level["word"] and dictionary.can_make(Counter(level["word"]), word)
+                   for level in campaign["levels"]):
+            raise ValueError("Слово вне области редакционного слоя: " + word)
+
+    with gzip.open(baseline / "word_sources.jsonl.gz", "rt", encoding="utf-8") as source:
+        rows = [json.loads(line) for line in source]
+    if [row["word"] for row in rows] != words or any(not row["sources"] for row in rows):
+        raise ValueError("Записи происхождения базового пакета не совпадают со словарём")
+    sources = {row["word"]: row["sources"] for row in rows if row["word"] not in removals}
+    for word, record in extract_records(args.dump, additions, config).items():
+        if not record["sources"]:
+            raise ValueError("Нет русского строчного именного заголовка в дампе: " + word)
+        sources[word] = record["sources"]
+
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".dictionary-", dir=output.parent) as temp:
+        stage = Path(temp) / "candidate"
+        stage.mkdir()
+        for name in ("levels.json", "campaign.json", "owned_riddles.json"):
+            shutil.copyfile(baseline / name, stage / name)
+        ordered = sorted(selected)
+        (stage / "words.txt").write_bytes(("\n".join(ordered) + "\n").encode("utf-8"))
+        dictionary.write_word_sources(stage / "word_sources.jsonl.gz", sources)
+        dictionary.write_golden_search(stage / "golden_search.json", ordered)
+        manifest["words"] = len(ordered)
+        for name, field in (("words.txt", "sha256_words_txt"), ("word_sources.jsonl.gz", "sha256_word_sources"),
+                            ("golden_search.json", "sha256_golden_search")):
+            manifest[field] = dictionary.sha256_file(stage / name)
+        manifest["owned_riddles"]["dictionary_words_sha256"] = manifest["sha256_words_txt"]
+        manifest["selection"]["editorial_layer"] = {
+            "task": layer["task"],
+            "sha256": dictionary.sha256_file(layer_path),
+            "baseline_manifest_sha256": layer["baseline_manifest_sha256"],
+            "decision_sha256": layer["decision_sha256"],
+            "packet_sha256": layer["packet_sha256"],
+            "added": len(additions),
+            "removed": len(removals),
+            "campaign_validation": "pending",
+        }
+        atomic_json(stage / "manifest.json", manifest)
+        familiarity = build_familiarity(stage / "words.txt", stage / "manifest.json", args.config,
+                                        args.frequency_list or DEFAULT_CACHE, stage / "word_familiarity.txt")
+        artifacts_sha = {path.name: dictionary.sha256_file(path) for path in sorted(stage.iterdir())}
+        if output.exists():
+            if ({path.name for path in output.iterdir()} != artifacts_sha.keys()
+                    or any(dictionary.sha256_file(output / name) != digest
+                           for name, digest in artifacts_sha.items())):
+                raise ValueError("В staging уже есть другой результат; выберите свободный --out")
+        else:
+            stage.rename(output)
+    return {"status": "prepared", "candidate": str(output), "words": len(ordered),
+            "added": len(additions), "removed": len(removals), "familiarity": familiarity["distribution"],
+            "sha256": artifacts_sha}
+
+
 def run(args):
     if args.dump is None or not args.dump.is_file():
         raise ValueError("Нужен существующий локальный дамп --dump; загрузок нет")
+    editorial_layer = getattr(args, "editorial_layer", None)
+    if editorial_layer is not None:
+        return build_editorial_candidate(args, editorial_layer)
     explicit_frequency = getattr(args, "frequency_list", None)
     if explicit_frequency is not None and not explicit_frequency.is_file():
         raise ValueError("Указанный --frequency-list отсутствует; скачивания нет")
@@ -516,6 +637,8 @@ def main():
     parser.add_argument("--cache", type=Path, default=TOOLS / "cache/cleanup")
     parser.add_argument("--reports", type=Path, default=ROOT / "build/reports/dictionary_cleanup")
     parser.add_argument("--out", type=Path, default=ROOT / "data")
+    parser.add_argument("--editorial-layer", type=Path,
+                        help="Зафиксированный редакционный слой для базового --manifest; только staging через --out")
     parser.add_argument("--audit-only", action="store_true", help="Проверить широкий словарь и роли v2; только отчёты, без сборки пакета и исключений v1")
     parser.add_argument("--prepare-only", action="store_true", help="Собрать и проверить в кэше, сохранив рабочие данные")
     parser.add_argument("--campaign-v2", action="store_true", help="Без принудительного сохранения исходников и проверки порогов v1")

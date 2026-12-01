@@ -113,6 +113,16 @@ def write_word_sources(path, sources):
                 compressed.write((json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n").encode())
 
 
+def write_golden_search(path, words):
+    golden = {}
+    for word in GOLDEN_WORDS:
+        result = search(words, word)
+        golden[word] = {"count": len(result), "words": sorted(result, key=lambda w: (len(w), w))}
+    with open(path, "w", encoding="utf-8") as output:
+        json.dump(golden, output, ensure_ascii=False, indent=2)
+        output.write("\n")
+
+
 def write_game_data(directory, sources, dump_date, input_sha, definitions=None, levels_spec=None):
     words = sorted(sources)
     levels, errors = [], []
@@ -135,11 +145,7 @@ def write_game_data(directory, sources, dump_date, input_sha, definitions=None, 
         with open(os.path.join(staged, "words.txt"), "w", encoding="utf-8", newline="\n") as out:
             out.write("\n".join(words) + "\n")
         write_json("levels.json", levels)
-        golden = {}
-        for word in GOLDEN_WORDS:
-            result = search(words, word)
-            golden[word] = {"count": len(result), "words": sorted(result, key=lambda w: (len(w), w))}
-        write_json("golden_search.json", golden)
+        write_golden_search(os.path.join(staged, "golden_search.json"), words)
         write_word_sources(os.path.join(staged, "word_sources.jsonl.gz"), sources)
         manifest = {
             "schema": "dictionary-provenance-v1", "words": len(words),

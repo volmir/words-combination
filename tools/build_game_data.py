@@ -763,6 +763,9 @@ def build_reference_data(args, manifest, input_sha, config, taxonomy, a, b, cand
 
 
 def run(args):
+    if getattr(args, "editorial_layer", None) is not None and (
+            args.definitions_source != "clean" or args.check_release or args.verify_audit):
+        raise ValueError("--editorial-layer поддерживается только в режиме clean для сборки в staging")
     if args.check_release:
         return require_release_audit(args.out, args.overrides, args.config)
     if args.verify_audit:
@@ -1039,6 +1042,8 @@ def main():
     parser.add_argument("--definitions-source", choices=("clean", "dump", "own"), default="clean",
                         help="По умолчанию очистка игровой базы без определений; dump/own — прежние эксперименты")
     parser.add_argument("--prepare-only", action="store_true", help="Для clean: собрать в кэше без замены data/")
+    parser.add_argument("--editorial-layer", type=Path,
+                        help="Для clean: зафиксированный редакционный слой; только staging через --out")
     parser.add_argument("--provider", choices=("file", "anthropic", "openai", "ollama"), default="file")
     parser.add_argument("--model")
     parser.add_argument("--pilot-size", type=int, help="Оценить пробную выборку без публикации данных и проверки полных уровней")
