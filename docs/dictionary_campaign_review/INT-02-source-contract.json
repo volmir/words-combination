@@ -1,0 +1,31 @@
+{
+  "schema": "owned-riddles-source-contract-v2",
+  "candidate_path": "../../build/dictionary-campaign-review/int-02-revision/owned-hints-candidate.json",
+  "index_path": "../../build/dictionary-campaign-review/int-02-revision/owned_hint_index.json",
+  "approval_path": "INT-02-owner-decision.json",
+  "audit_path": "INT-02-human-audit.json",
+  "candidate_sha256": "88d8eb17d01d6169f376fcda69cfe1f945c5cea56d8b080c0667bb9879dee4b6",
+  "index_sha256": "0c18fbab1f330773c435195366793020dd7cfc36c8892aa8679886c776d33e5a",
+  "approval_sha256": "0e60c5662e11b2bf29afc6f64767d9f6484ce64c1b5a0057c1e2164b4ce7d024",
+  "audit_sha256": "83f98fa288ad9c2a47559f0c3d53c8ac03db406e5488bc1c90162e3e5b970a60",
+  "campaign_sha256": "18b41d80c8a113ff59e7992d9b333dd131ccabc2143e3f8e08e9b88ed4ef6a5e",
+  "t4_keys": [
+    "автобус",
+    "артист",
+    "банк",
+    "билет",
+    "бумага",
+    "весна",
+    "дерево",
+    "десерт",
+    "ковер",
+    "лимонад",
+    "монета",
+    "отель",
+    "поезд",
+    "работа",
+    "ракета",
+    "стадион",
+    "утро"
+  ]
+}

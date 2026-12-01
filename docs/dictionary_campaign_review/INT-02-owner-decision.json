@@ -1,0 +1,18 @@
+{
+  "schema": "owned-hints-owner-approval",
+  "version": 2,
+  "candidate_path": "build/dictionary-campaign-review/int-02-revision/owned-hints-candidate.json",
+  "candidate_sha256": "88d8eb17d01d6169f376fcda69cfe1f945c5cea56d8b080c0667bb9879dee4b6",
+  "campaign_sha256": "18b41d80c8a113ff59e7992d9b333dd131ccabc2143e3f8e08e9b88ed4ef6a5e",
+  "dictionary_words_sha256": "abea4d01108759ba9582cebf60ac8eafbeb739624248d4f96de8e46d87dc776a",
+  "category_index_sha256": "0c18fbab1f330773c435195366793020dd7cfc36c8892aa8679886c776d33e5a",
+  "expected_unique_hints": 68,
+  "expected_role_bindings": 69,
+  "license": "CC0-1.0",
+  "owner_reviewed_all_texts": true,
+  "owner_confirms_rights": true,
+  "owner_approves_exact_texts": true,
+  "owner_approves_cc0_dedication": true,
+  "approved_on": "2026-12-01",
+  "decision": "approved"
+}

@@ -38,6 +38,17 @@ class HintRulesTest {
         assertEquals(answers.last(), result.state.hints.ladder.target?.word)
     }
 
+    @Test fun animalHintsPreferNewWordsOfAtLeastFourLettersBeforeFamiliarity() {
+        val answers = listOf("кот", "крот")
+        val current = targetState(answers, CampaignTask.T6("animals", "animals", 2, answers))
+        val data = mapOf("кот" to HintWordData(familiar = true), "крот" to HintWordData(familiar = false))
+
+        assertEquals("крот", HintRules.next(current, data).state.hints.ladder.target?.word)
+        assertEquals("кот", HintRules.next(current, data, hintedWords = setOf("крот"))
+            .state.hints.ladder.target?.word)
+        assertEquals("кот", HintRules.next(accept(current, "крот"), data).state.hints.ladder.target?.word)
+    }
+
     @Test fun missingIntervalUsesDistanceThenRandom() {
         val outside = listOf("аааа", "ааааа", "ааааааааа")
         val selectedOutside = (0..50).map { seed ->

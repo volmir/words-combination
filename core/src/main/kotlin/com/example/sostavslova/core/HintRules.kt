@@ -213,7 +213,8 @@ object HintRules {
         hintedWords: Set<String>,
     ): String? {
         if (task is CampaignTask.T4) return eligible.randomOrNull(random)
-        return choose(eligible, words, random, hintedWords)
+        val preferredMinLength = if (task is CampaignTask.T6 && task.category == "animals") 4 else 0
+        return choose(eligible, words, random, hintedWords, preferredMinLength)
     }
 
     private fun choose(
@@ -221,10 +222,12 @@ object HintRules {
         words: Map<String, HintWordData>,
         random: Random,
         hintedWords: Set<String>,
+        preferredMinLength: Int = 0,
     ): String? {
         if (candidates.isEmpty()) return null
         val quality = compareBy<String>(
             { if (it in hintedWords) 1 else 0 },
+            { if (it.length < preferredMinLength) 1 else 0 },
             { if (words[it]?.familiar != false) 0 else 1 },
             { word ->
                 val nearest = word.length.coerceIn(HintEconomy.TARGET_MIN_LENGTH, HintEconomy.TARGET_MAX_LENGTH)
