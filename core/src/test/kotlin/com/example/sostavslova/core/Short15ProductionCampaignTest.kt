@@ -70,6 +70,35 @@ class Short15ProductionCampaignTest {
         assertTrue(t6.words.all { it in professionAnswers })
     }
 
+    /**
+     * ACH-01: калибровка `tools/achievement_calibration.py` и Kotlin на одних
+     * установленных данных должны давать одинаковые пулы и длинные слова.
+     */
+    @Test fun achievementCalibrationTotalsMatchInstalledDictionary() {
+        val expected = listOf(
+            Triple(99, 3, 0),    // L1 чемпионство
+            Triple(110, 12, 0),  // L2 вегетарианец
+            Triple(123, 3, 0),   // L3 аккумулятор
+            Triple(169, 14, 4),  // L4 благословение
+            Triple(234, 11, 0),  // L5 благоразумие
+            Triple(220, 10, 0),  // L6 безрассудство
+            Triple(264, 25, 2),  // L7 журналистика
+            Triple(292, 41, 5),  // L8 поздравление
+            Triple(315, 29, 2),  // L9 благодарность
+            Triple(377, 32, 1),  // L10 пуэрториканец
+            Triple(468, 68, 4),  // L11 подстрекатель
+            Triple(467, 37, 1),  // L12 проблематика
+            Triple(465, 65, 4),  // L13 складирование
+            Triple(456, 76, 4),  // L14 контрабандист
+            Triple(571, 77, 10), // L15 документалист
+        )
+        val actual = campaign.levels.map { level ->
+            val all = GameState.start(level.word, TestData.index).allWords
+            Triple(all.size, all.count { it.length >= 7 }, all.count { it.length >= 9 })
+        }
+        assertEquals(expected, actual)
+    }
+
     @Test fun finaleAndMasterBothRequireAllFiftyTwoStars() {
         var progress = CampaignProgress()
         for (level in campaign.levels.dropLast(1)) {
