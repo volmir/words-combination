@@ -786,7 +786,7 @@ class CampaignProgressRepositoryTest {
         assertFalse(submit(2, "КРОТ").reachedFinale)
         repository.visitCampaignLevel(strict, 1)
         val reopened = checkNotNull(CampaignRules.openLevel(strict, snapshot(), 1, words))
-        assertEquals(listOf("крот", "кот", "торт"), reopened.game.found)
+        assertEquals(listOf("крот", boughtTarget, otherRiddle), reopened.game.found)
         assertEquals(AnswerResult.CORRECT, submit(1, "карта").submission.result)
         for (word in longAnswers) assertFalse(submit(2, word).reachedFinale)
         val enriched = snapshot()

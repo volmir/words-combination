@@ -13,10 +13,12 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.sostavslova.R
+import com.example.sostavslova.core.AchievementRules
 import com.example.sostavslova.core.AnswerResult
 import com.example.sostavslova.core.Campaign
 import com.example.sostavslova.core.LevelAchievement
 import com.example.sostavslova.core.CampaignIdentity
+import com.example.sostavslova.core.CampaignStatisticsAssembler
 import com.example.sostavslova.data.*
 import java.io.File
 import java.io.IOException
@@ -398,13 +400,14 @@ class GameViewModelTest {
 
     @Test fun campaignAnswerWithoutNewStarsGroupsAchievementsInOneCard() = runTest {
         val model = model()
-        model.ready()
+        assertEquals(AchievementRules.ShareGoal(LevelAchievement.EXPERT, 1), model.ready().nextShareGoal)
         val answered = model.answer("рот")
         assertEquals(listOf("рот"), answered.game?.found)
         assertEquals(0, answered.campaignLevel?.completedTaskIds?.size)
         val card = requireNotNull(answered.achievementNotice)
         assertEquals(listOf(LevelAchievement.EXPERT, LevelAchievement.COLLECTOR), card.achievements.toList())
         assertEquals(5, card.admissibleWordCount)
+        assertEquals(AchievementRules.ShareGoal(LevelAchievement.EXPLORER, 1), answered.nextShareGoal)
         assertNull(withContext(Dispatchers.Default) { withTimeoutOrNull(200) { model.events.first() } })
     }
 
@@ -523,8 +526,11 @@ class GameViewModelTest {
         val seeded = org.json.JSONObject().put("version", 2).put("highestUnlockedLevel", 15)
         val savedLevels = org.json.JSONObject()
         campaign.levels.take(14).forEach { level ->
-            savedLevels.put(level.word, org.json.JSONObject().put("completedTaskIds",
-                org.json.JSONArray(level.tasks.map { it.id })))
+            val savedLevel = org.json.JSONObject().put("completedTaskIds", org.json.JSONArray(level.tasks.map { it.id }))
+            if (level.number == 1) {
+                savedLevel.put("achievements", org.json.JSONArray(listOf("STRAIGHT_A", "GIANT")))
+            }
+            savedLevels.put(level.word, savedLevel)
         }
         seeded.put("levels", savedLevels)
         store.edit { it[com.example.sostavslova.data.jsonstore.stringPreferencesKey("campaignProgressV2")] = seeded.toString() }
@@ -545,6 +551,14 @@ class GameViewModelTest {
         val finale = requireNotNull(answered.finaleSummary)
         assertEquals(15, finale.totalLevels)
         assertNull(answered.achievementNotice)
+        val saved = progress.observeCampaignProgress().first()
+        val statistics = CampaignStatisticsAssembler.assemble(campaign, saved, campaignWords.requireIndex())
+        val firstLevel = saved.levels.getValue(campaign.levels.first().word)
+        assertTrue(LevelAchievement.STRAIGHT_A in firstLevel.achievements)
+        assertFalse(LevelAchievement.STRAIGHT_A in statistics.levels.first().achievementsAvailable)
+        assertTrue(LevelAchievement.GIANT in statistics.levels.first().achievements)
+        assertEquals(saved.levels.values.sumOf { it.achievements.size } - 1, answered.finaleAchievements)
+        assertEquals(statistics.achievementsEarned, answered.finaleAchievements)
         assertStarEvent(model.event(), 2)
         assertNull(withContext(Dispatchers.Default) { withTimeoutOrNull(200) { model.events.first() } })
 
@@ -562,6 +576,7 @@ class GameViewModelTest {
         val restoredState = restored.await { it.finaleSummary != null }
         assertEquals(finale, restoredState.finaleSummary)
         assertNull(restoredState.levelComplete)
+        assertNull(restoredState.achievementNotice)
         assertEquals(answered.finaleAchievements, restoredState.finaleAchievements)
         assertNull(withContext(Dispatchers.Default) { withTimeoutOrNull(200) { restored.events.first() } })
 
@@ -574,6 +589,7 @@ class GameViewModelTest {
         val reopenedState = reopened.ready()
         assertNull(reopenedState.finaleSummary)
         assertNull(reopenedState.levelComplete)
+        assertNull(reopenedState.achievementNotice)
         assertEquals(2, reopenedState.campaignLevel?.completedTaskIds?.size)
     }
 

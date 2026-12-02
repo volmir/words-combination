@@ -441,16 +441,34 @@ class CampaignGameUiTest {
         assertFalse(text.contains("https://"))
     }
 
+    @Test fun starBannerAndAchievementCardAreVisibleTogether() {
+        val achievement = AchievementNotice(1, setOf(LevelAchievement.EXPERT), 32)
+        val state = initial.copy(achievementNotice = achievement)
+        compose.setContent {
+            WordsTheme { GameScreen(state, {}, {}, {}, {}, notice = awardMessage(1, false)) }
+        }
+        val banner = compose.onNodeWithTag("game_banner")
+        val card = compose.onNodeWithTag("game_achievement_card")
+        banner.performScrollTo().assertIsDisplayed()
+        card.performScrollTo().assertIsDisplayed()
+        compose.onAllNodesWithTag("game_achievement_card").assertCountEquals(1)
+        val bannerNode = banner.fetchSemanticsNode()
+        val cardNode = card.fetchSemanticsNode()
+        assertTrue(bannerNode.positionInRoot.y + bannerNode.size.height <= cardNode.positionInRoot.y)
+    }
+
     @Test fun finaleSurvivesScreenRestorationAndBothActionsFit() {
         val summary = CampaignSummary(99, 100, 30, 30, 321, 12, 8)
-        val state = mutableStateOf(initial.copy(finaleSummary = summary))
+        val achievement = AchievementNotice(1, setOf(LevelAchievement.EXPERT), 32)
+        val state = mutableStateOf(initial.copy(finaleSummary = summary, finaleAchievements = 34,
+            achievementNotice = achievement))
         val actions = mutableListOf<Boolean>()
         val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
         restoration.setContent {
             WordsTheme {
                 GameScreen(state.value.withHintPanel(), {}, {}, {}, {}, onCloseFinale = { toLevels ->
                     actions.add(toLevels)
-                    state.value = state.value.copy(finaleSummary = null)
+                    state.value = state.value.copy(finaleSummary = null, achievementNotice = null)
                 })
             }
         }
@@ -459,8 +477,11 @@ class CampaignGameUiTest {
         compose.onNodeWithText("Звёзды: 99 из 100").assertExists()
         compose.onNodeWithText("Найдено: 321 слово").assertExists()
         compose.onNodeWithText("Использовано подсказок: 12").assertExists()
+        compose.onNodeWithText("Достижений получено: 34").assertExists()
+        compose.onNodeWithTag("game_achievement_card").assertDoesNotExist()
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithTag("level_finale_dialog").assertExists()
+        compose.onNodeWithTag("game_achievement_card").assertDoesNotExist()
         compose.onNodeWithText("Продолжить поиск слов").performScrollTo().assertIsDisplayed()
         assertTextFits()
         compose.onNodeWithText("Продолжить поиск слов").performClick()

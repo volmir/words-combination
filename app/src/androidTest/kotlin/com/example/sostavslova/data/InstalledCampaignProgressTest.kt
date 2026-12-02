@@ -5,6 +5,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.sostavslova.core.AnswerResult
 import com.example.sostavslova.core.CampaignIdentity
 import com.example.sostavslova.core.CampaignRules
+import com.example.sostavslova.core.CampaignStatisticsAssembler
 import com.example.sostavslova.core.CampaignTask
 import com.example.sostavslova.core.GameState
 import com.example.sostavslova.core.HintRules
@@ -63,7 +64,15 @@ class InstalledCampaignProgressTest {
             assertNotEquals(CampaignIdentity.LEGACY_SHORT15_RELEASE_SHA, campaign.contentSha256)
             assertEquals(campaign.levels.size, witnesses.length())
 
+            val issued = mutableSetOf<Pair<Int, LevelAchievement>>()
             var firstLevelHintTarget = ""
+            suspend fun submitAndRecord(level: Int, word: String) = submit(level, word).also { update ->
+                update.newAchievements.forEach { award ->
+                    assertEquals(level, award.first)
+                    assertTrue(award.second.isActive)
+                    assertTrue("Повторная выдача: $award", issued.add(award))
+                }
+            }
             for (level in campaign.levels) {
                 val number = level.number
                 val witness = witnesses.getJSONObject(number - 1)
@@ -86,7 +95,7 @@ class InstalledCampaignProgressTest {
                     val onlyExcluded = start.copy(game = GameState(level.word, listOf(excluded)))
                     assertEquals(HintStatus.NO_TARGET, HintRules.next(onlyExcluded).status)
 
-                    val answer = submit(number, excluded)
+                    val answer = submitAndRecord(number, excluded)
                     assertEquals(AnswerResult.CORRECT, answer.submission.result)
                     assertTrue(excluded in answer.levelProgress.found)
                     val count = level.tasks.filterIsInstance<CampaignTask.T1>().single()
@@ -107,7 +116,7 @@ class InstalledCampaignProgressTest {
                 }
                 val acceptedBeforeLast = words - last
                 for (word in acceptedBeforeLast) {
-                    val update = submit(number, word)
+                    val update = submitAndRecord(number, word)
                     assertEquals(AnswerResult.CORRECT, update.submission.result)
                     assertFalse(update.levelPassedNow)
                     assertFalse(update.openedNextLevel)
@@ -126,7 +135,7 @@ class InstalledCampaignProgressTest {
                     assertFalse(repository.consumeCampaignFinaleDialog())
                 }
 
-                val complete = submit(number, last)
+                val complete = submitAndRecord(number, last)
                 assertEquals(AnswerResult.CORRECT, complete.submission.result)
                 assertTrue(complete.levelPassedNow)
                 assertEquals(number < 15, complete.openedNextLevel)
@@ -155,13 +164,26 @@ class InstalledCampaignProgressTest {
             val first = campaign.levels.first()
             val savedLevel = pending.levels.getValue(first.word)
             assertTrue(savedLevel.hintsUsed)
+            assertTrue(savedLevel.hasPaidHints)
+            assertTrue(LevelAchievement.NO_HINTS in savedLevel.achievements)
             assertEquals(1, savedLevel.hints.paidUnits)
             assertTrue(savedLevel.hints.ladder.revealedPositions.isNotEmpty())
-            assertTrue(pending.levels.values.any { it.achievements.isNotEmpty() })
-            assertTrue(pending.levels.values.all { LevelAchievement.STRAIGHT_A !in it.achievements })
+            assertEquals(issued, campaign.levels.flatMap { level ->
+                pending.levels.getValue(level.word).achievements.map { level.number to it }
+            }.toSet())
 
             restart()
-            assertEquals(pending, repository.migrateCampaign(campaign, index))
+            val restored = repository.migrateCampaign(campaign, index)
+            assertEquals(pending, restored)
+            val statistics = CampaignStatisticsAssembler.assemble(campaign, restored, index)
+            // Полученные награды по маршруту BAL-05 и доступные по калибровке ACH-01 для L1–L15.
+            assertEquals(listOf(1, 2, 1, 1, 2, 3, 2, 3, 2, 2, 2, 2, 4, 3, 4),
+                statistics.levels.map { it.achievements.size })
+            assertEquals(listOf(5, 6, 5, 7, 6, 6, 7, 7, 7, 6, 7, 6, 7, 7, 7),
+                statistics.levels.map { it.achievementsAvailable.size })
+            assertTrue(statistics.levels.all { it.achievementsAvailable.containsAll(it.achievements) })
+            assertEquals(34, statistics.achievementsEarned)
+            assertEquals(96, statistics.achievementsTotal)
             assertTrue(repository.consumeCampaignFinaleDialog())
             val completed = snapshot()
             restart()
@@ -184,7 +206,7 @@ class InstalledCampaignProgressTest {
 
             val more = submit(first.number, "чемпион")
             assertEquals(AnswerResult.CORRECT, more.submission.result)
-            assertTrue(first.number to LevelAchievement.LONG_WORD in more.newAchievements)
+            assertEquals(listOf(first.number to LevelAchievement.LONG_WORD), more.newAchievements)
             assertFalse(more.reachedFinale)
             assertEquals(52, CampaignRules.summary(campaign, snapshot()).stars)
         } finally {

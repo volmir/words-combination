@@ -62,11 +62,14 @@ class CampaignProgressDtoTest {
     }
 
     @Test fun unknownAchievementNamesAreIgnoredWithoutFailingRead() {
-        val raw = """{"version":2,"levels":{"уровень":{"achievements":["EXPERT","FUTURE_ACHIEVEMENT"],
+        val raw = """{"version":2,"levels":{"уровень":{"achievements":["EXPERT","STRAIGHT_A","FUTURE_ACHIEVEMENT"],
             "hints":{"shownSteps":0,"paidUnits":0}}}}"""
         val decoded = json.decodeFromString<CampaignProgressDto>(raw).toCore()
-        assertEquals(setOf(LevelAchievement.EXPERT), decoded.levels.getValue("уровень").achievements)
+        val earned = decoded.levels.getValue("уровень").achievements
+        assertEquals(setOf(LevelAchievement.EXPERT, LevelAchievement.STRAIGHT_A), earned)
         assertFalse(decoded.levels.getValue("уровень").hintsUsed)
+        assertEquals(setOf("EXPERT", "STRAIGHT_A"),
+            CampaignProgressDto.fromCore(decoded).levels.getValue("уровень").achievements)
     }
 
     @Test fun oldSaveWithoutNewFieldsReadsHintsUsedFromCounters() {
