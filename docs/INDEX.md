@@ -18,7 +18,7 @@
 | `PROJECT_STATUS.md` | действует | — |
 | `dictionary_campaign_review/INT-03.md` | установка и проверка текущего пакета | — |
 | `dictionary_campaign_review/INT-04.md` | воспроизводимость и регрессии текущего пакета | — |
-| `ACHIEVEMENT_CALIBRATION.md` | действует (калибровка достижений ACH-01 на установленных данных) | — |
+| `ACHIEVEMENT_CALIBRATION.md` | действует (воспроизводимая калибровка ACH-01; узнаваемость — диагностика) | `SPEC.md` §12 задаёт текущие правила |
 | `dictionary_campaign_review/INT-02-source-contract.json` | юридический (68 текстов CC0, решение и аудит) | — |
 | `RELEASE_PROCESS.md` | действует (подготовка, публикация, F-Droid MR) | — |
 | `FDROID_MAIN_INTEGRATION.md` | отчёт переноса проверенного процесса в main | — |
