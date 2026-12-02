@@ -87,6 +87,16 @@ class CampaignStatisticsAssemblerTest {
         assertEquals(2, result.passedLevels)
     }
 
+    @Test fun sameWordCountsOncePerLevelWhereItWasFound() {
+        val result = assemble(progress(
+            1 to CampaignLevelProgress(found = listOf("рот", "рот")),
+            2 to CampaignLevelProgress(found = listOf("рот")),
+        ))
+
+        assertEquals(listOf(1, 1, 0), result.levels.map { it.found })
+        assertEquals(2, result.foundWords)
+    }
+
     @Test fun earnedStarsAreKeptForEverySavedLevel() {
         val result = assemble(
             progress(1 to CampaignLevelProgress(completedTaskIds = setOf("a"))),

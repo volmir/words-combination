@@ -35,6 +35,7 @@ data class CampaignStatistics(
     val maxStars: Int,
     val passedLevels: Int,
     val totalLevels: Int,
+    /** Сумма найденных слов по уровням. Одно слово может входить в итог на нескольких уровнях. */
     val foundWords: Int,
     val totalWords: Int,
     val hintsShown: Int,

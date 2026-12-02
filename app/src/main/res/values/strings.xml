@@ -258,7 +258,12 @@
     <string name="stats_loading">Загрузка статистики…</string>
     <string name="stats_error">Не удалось прочитать статистику.</string>
     <string name="stats_unavailable">Статистика доступна для кампании.</string>
-    <string name="stats_summary">Звёзды %1$d/%2$d · Уровни %3$d/%4$d · Найдено слов на уровнях: %5$s</string>
+    <string name="stats_summary">Звёзды %1$d/%2$d · Уровни %3$d/%4$d</string>
+    <string name="stats_found_words">Всего найдено слов: %1$s</string>
+    <string name="stats_found_words_note">Слова, найденные на разных уровнях, учитываются отдельно</string>
+    <string name="stats_hints_total">Использовано подсказок: %1$d</string>
+    <string name="stats_hints_note">Учитываются и бесплатные подсказки</string>
+    <string name="stats_achievements_count">Достижения: %1$d из %2$d</string>
     <string name="stats_achievements_total">Подсказок %1$d · Достижения %2$d из %3$d</string>
     <string name="stats_level_header">Уровень %1$d · %2$s</string>
     <string name="stats_metric_words_label">Найдено слов</string>

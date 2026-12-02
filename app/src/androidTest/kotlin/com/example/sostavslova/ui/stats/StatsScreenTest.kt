@@ -106,10 +106,14 @@ class StatsScreenTest {
         compose.onNodeWithTag("stats_title").assertTextEquals("Статистика")
         compose.onNodeWithTag("stats_subtitle").assertTextEquals("Прогресс прохождения и достижения")
         compose.onNodeWithTag("stats_summary")
-            .assertTextEquals("Звёзды 18/49 · Уровни 6/15 · Найдено слов на уровнях: 1 204")
+            .assertTextEquals("Звёзды 18/49 · Уровни 6/15")
+        compose.onNodeWithTag("stats_found_words").assertTextEquals("Всего найдено слов: 1 204")
+        compose.onNodeWithTag("stats_found_words_note")
+            .assertTextEquals("Слова, найденные на разных уровнях, учитываются отдельно")
         // Эти числа намеренно отличаются от суммы тестовых строк: UI читает итоги :core.
-        compose.onNodeWithTag("stats_achievements_total")
-            .assertTextEquals("Подсказок 23 · Достижения 17 из 99")
+        compose.onNodeWithTag("stats_hints_total").assertTextEquals("Использовано подсказок: 23")
+        compose.onNodeWithTag("stats_hints_note").assertTextEquals("Учитываются и бесплатные подсказки")
+        compose.onNodeWithTag("stats_achievements_total").assertTextEquals("Достижения: 17 из 99")
         compose.onNodeWithTag("stats_screen").performScrollToKey("stats_level_7")
         compose.onNodeWithTag("stats_row_7")
             .assertTextContains("Уровень 7 · ЖУРНАЛИСТИКА")
@@ -160,6 +164,34 @@ class StatsScreenTest {
         }
     }
 
+    @Test fun zeroSummaryAndStarDescriptionsUseSeparateCounts() {
+        val cases = listOf(1 to "звезды", 2 to "звёзд", 4 to "звёзд", 5 to "звёзд", 11 to "звёзд", 21 to "звезды")
+        val emptyRows = cases.mapIndexed { index, (maxStars, _) ->
+            rows[index].copy(stars = 0, maxStars = maxStars, requiredStars = maxStars, found = 0,
+                achievements = emptySet())
+        }
+        val statistics = statistics(emptyRows, foundWords = 0).copy(
+            stars = 0, maxStars = emptyRows.sumOf { it.maxStars }, passedLevels = 0, totalLevels = emptyRows.size,
+            hintsShown = 0, achievementsEarned = 0, achievementsTotal = emptyRows.sumOf { it.achievementsAvailable.size },
+        )
+        compose.setContent { WordsTheme { StatsScreen(StatsUiState(loading = false, statistics = statistics)) } }
+
+        compose.onNodeWithTag("stats_summary").assertTextEquals("Звёзды 0/44 · Уровни 0/6")
+        compose.onNodeWithTag("stats_found_words").assertTextEquals("Всего найдено слов: 0")
+        compose.onNodeWithTag("stats_hints_total").assertTextEquals("Использовано подсказок: 0")
+        compose.onNodeWithTag("stats_achievements_total").assertTextEquals("Достижения: 0 из 12")
+        cases.forEachIndexed { index, (maxStars, form) ->
+            val level = index + 1
+            compose.onNodeWithTag("stats_screen").performScrollToKey("stats_level_$level")
+            val card = compose.onNodeWithTag("stats_row_$level")
+            val text = card.fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+            assertEquals(1, text.count { it == "Получено 0 из $maxStars $form" })
+            assertFalse("Звёзды" in text)
+            assertFalse("0 / $maxStars" in text)
+            assertMetrics(level, "0 / 325", "0 / $maxStars")
+        }
+    }
+
     @Test fun cardAndMetricLinkToggleButAchievementTouchOnlyOpensDialog() {
         show()
         compose.onNodeWithTag("stats_screen").performScrollToKey("stats_level_7")
@@ -173,7 +205,7 @@ class StatsScreenTest {
             }
             compose.onNodeWithTag("stats_row_7").assertTextContains("Уровень 7 · ЖУРНАЛИСТИКА")
                 .assertTextContains("Найдено слов").assertTextContains("142 / 325")
-                .assertTextContains("Звёзды").assertTextContains("2 / 3").assertTextContains("Достижения")
+                .assertTextContains("Получено 2 из 3 звёзд").assertTextContains("Достижения")
             for ((name, title, earned) in listOf(
                 Triple("expert", "Знаток", true), Triple("no_hints", "Без подсказок", false),
             )) {
@@ -261,7 +293,8 @@ class StatsScreenTest {
         // Шапка могла уехать за пределы окна при прокрутке к уровню 7.
         compose.onNodeWithTag("stats_screen").performScrollToIndex(1)
         compose.onNodeWithTag("stats_summary")
-            .assertTextEquals("Звёзды 18/49 · Уровни 6/15 · Найдено слов на уровнях: 1 204")
+            .assertTextEquals("Звёзды 18/49 · Уровни 6/15")
+        compose.onNodeWithTag("stats_found_words").assertTextEquals("Всего найдено слов: 1 204")
     }
 
     @Test fun timeMilestonesAreAbsentWhenRequiredThresholdIsTheMaximum() {

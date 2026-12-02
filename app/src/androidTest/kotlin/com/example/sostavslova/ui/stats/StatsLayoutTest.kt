@@ -38,7 +38,7 @@ class StatsLayoutTest(private val widthDp: Int, private val fontScale: Float, pr
         val row = LevelStatsRow(1, "электростанция", "Разминка", 1, 5, 3, 38, 112, 7,
             listOf(LengthStat(3, 8, 32), LengthStat(4, 30, 80)),
             achievements = setOf(LevelAchievement.EXPERT), achievementsAvailable = all)
-        val statistics = CampaignStatistics(1, 5, 0, 1, 38, 112, 7,
+        val statistics = CampaignStatistics(1, 5, 0, 1, 1_234_567, 112, 7,
             listOf(StageStatsRows(1, "Разминка", 1, 1, listOf(row))), listOf(row), 1, 7)
         compose.setContent {
             val density = LocalDensity.current.density
@@ -54,6 +54,12 @@ class StatsLayoutTest(private val widthDp: Int, private val fontScale: Float, pr
                 }
             }
         } }
+        compose.onNodeWithTag("stats_found_words").assertTextEquals("Всего найдено слов: 1 234 567")
+        val summary = listOf("stats_summary", "stats_found_words", "stats_found_words_note",
+            "stats_hints_total", "stats_hints_note", "stats_achievements_total")
+            .map { compose.onNodeWithTag(it).getUnclippedBoundsInRoot() }
+        assertTrue("Строки сводки не пересекаются и идут в порядке чтения",
+            summary.zipWithNext().all { (above, below) -> above.bottom <= below.top })
         checkTextLayout()
         compose.onNodeWithTag("stats_screen").performScrollToKey("stats_level_1")
         for (expanded in listOf(false, true)) {
@@ -156,6 +162,6 @@ class StatsLayoutTest(private val widthDp: Int, private val fontScale: Float, pr
             listOf(1f, 1.5f, 2f).mapIndexed { scaleIndex, scale ->
                 arrayOf<Any>(width, scale, (index + scaleIndex) % 2 == 1)
             }
-        } + listOf(arrayOf<Any>(416, 1f, false))
+        } + listOf(arrayOf<Any>(416, 1f, false), arrayOf<Any>(320, 2f, true))
     }
 }

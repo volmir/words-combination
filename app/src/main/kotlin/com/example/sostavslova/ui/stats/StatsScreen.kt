@@ -35,11 +35,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -55,6 +58,7 @@ import com.example.sostavslova.ui.components.AlertType
 import com.example.sostavslova.ui.components.AchievementStrip
 import com.example.sostavslova.ui.components.StatsTable
 import com.example.sostavslova.ui.components.WordsDialog
+import com.example.sostavslova.ui.components.starsStateDescription
 import com.example.sostavslova.ui.game.gameStageName
 import com.example.sostavslova.ui.theme.LocalWordsPalette
 import com.example.sostavslova.ui.theme.WordsControlShape
@@ -114,9 +118,17 @@ fun StatsScreen(
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(stringResource(R.string.stats_summary, statistics.stars, statistics.maxStars,
-                            statistics.passedLevels, statistics.totalLevels, groupedNumber(statistics.foundWords)),
+                            statistics.passedLevels, statistics.totalLevels),
                             Modifier.testTag("stats_summary"), style = MaterialTheme.typography.bodyLarge)
-                        Text(stringResource(R.string.stats_achievements_total, statistics.hintsShown,
+                        Text(stringResource(R.string.stats_found_words, groupedNumber(statistics.foundWords)),
+                            Modifier.testTag("stats_found_words"), style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(R.string.stats_found_words_note),
+                            Modifier.testTag("stats_found_words_note"), style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.stats_hints_total, statistics.hintsShown),
+                            Modifier.testTag("stats_hints_total"), style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(R.string.stats_hints_note),
+                            Modifier.testTag("stats_hints_note"), style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.stats_achievements_count,
                             statistics.achievementsEarned, statistics.achievementsTotal),
                             Modifier.testTag("stats_achievements_total"), style = MaterialTheme.typography.bodyLarge)
                     }
@@ -230,6 +242,8 @@ private fun StatsLevelRow(row: LevelStatsRow) {
         val wordsValue = stringResource(R.string.stats_pair, row.found, row.total)
         val starsLabel = stringResource(R.string.stats_metric_stars_label)
         val starsValue = stringResource(R.string.stats_pair, row.stars, row.maxStars)
+        val starsDescription = starsStateDescription(row.stars, row.maxStars)
+        val starsSemantics = Modifier.clearAndSetSemantics { text = AnnotatedString(starsDescription) }
         val toggleLabels = listOf(stringResource(R.string.stats_details), stringResource(R.string.stats_collapse))
         val measurer = rememberTextMeasurer()
         val density = LocalDensity.current
@@ -254,7 +268,7 @@ private fun StatsLevelRow(row: LevelStatsRow) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically) {
                     StatsMetric(wordsLabel, wordsValue, "stats_metric_words_${row.number}")
-                    StatsMetric(starsLabel, starsValue, "stats_metric_stars_${row.number}")
+                    StatsMetric(starsLabel, starsValue, "stats_metric_stars_${row.number}", starsSemantics)
                     toggle()
                 }
             } else {
@@ -262,7 +276,7 @@ private fun StatsLevelRow(row: LevelStatsRow) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         StatsMetric(wordsLabel, wordsValue, "stats_metric_words_${row.number}", Modifier.weight(1f))
-                        StatsMetric(starsLabel, starsValue, "stats_metric_stars_${row.number}", Modifier.weight(1f))
+                        StatsMetric(starsLabel, starsValue, "stats_metric_stars_${row.number}", starsSemantics.weight(1f))
                     }
                     Row(Modifier.align(Alignment.End)) { toggle() }
                 }
