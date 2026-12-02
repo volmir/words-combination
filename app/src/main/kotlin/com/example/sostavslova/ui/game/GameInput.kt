@@ -86,6 +86,7 @@ internal fun GameInput(
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val actionButtonPadding = 4.dp
+    val backspacePadding = 8.dp
     val actionGap = 2.dp
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (keyboardMode) {
@@ -140,7 +141,7 @@ internal fun GameInput(
                 .testTag("game_backspace").semantics { contentDescription = eraseDescription }
                 .combinedClickable(enabled = state.canPlay && state.input.isNotEmpty(), role = Role.Button,
                     onClick = onBackspace, onLongClickLabel = clearDescription, onLongClick = onClearInput)
-                .padding(horizontal = actionButtonPadding, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                .padding(horizontal = backspacePadding, vertical = 8.dp), contentAlignment = Alignment.Center) {
                 Text(backspaceLabel, style = MaterialTheme.typography.bodyLarge)
             }
         }
@@ -155,7 +156,9 @@ internal fun GameInput(
             }
             val toggleWidth = actionWidth(toggleLabel, MaterialTheme.typography.labelLarge, minButtonPx)
             val shuffleWidth = actionWidth(shuffleLabel, MaterialTheme.typography.labelLarge, minButtonPx)
-            val backspaceWidth = actionWidth(backspaceLabel, MaterialTheme.typography.bodyLarge, minBackspacePx)
+            val backspacePaddingPx = with(density) { backspacePadding.toPx() * 2 }
+            val backspaceTextWidth = textMeasurer.measure(backspaceLabel, MaterialTheme.typography.bodyLarge).size.width
+            val backspaceWidth = maxOf(backspaceTextWidth + backspacePaddingPx, minBackspacePx)
             val fitsOneRow = toggleWidth + shuffleWidth + backspaceWidth + gapPx * 2 <= constraints.maxWidth
             if (fitsOneRow) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
