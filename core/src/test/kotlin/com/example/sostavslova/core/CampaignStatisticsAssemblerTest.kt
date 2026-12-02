@@ -115,6 +115,8 @@ class CampaignStatisticsAssemblerTest {
         assertEquals(0, empty.levels.first().found)
         assertEquals(1, played.levels.first().found)
         assertEquals(empty.levels.first().total, played.levels.first().total)
+        assertEquals(3, empty.levels.first().admissibleWordCount)
+        assertEquals(3, played.levels.first().admissibleWordCount)
     }
 
     @Test fun statisticsShowEarnedAndAvailableAchievementsPerLevel() {
@@ -134,6 +136,7 @@ class CampaignStatisticsAssemblerTest {
         val withoutWords = CampaignStatisticsAssembler.assemble(campaign, CampaignProgress(), WordIndex(emptyList()))
         assertEquals(0, withoutWords.achievementsTotal)
         assertEquals(0, withoutWords.achievementsEarned)
+        assertTrue(withoutWords.levels.all { it.admissibleWordCount == 0 })
     }
 
     @Test fun earnedButUnavailableAchievementIsVisibleAndCountedWithoutExceedingTotal() {

@@ -1,7 +1,9 @@
 package com.example.sostavslova.ui.components
 
+import com.example.sostavslova.ui.assertTextLayoutFits
 import com.example.sostavslova.ui.captureToImageCompat
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Surface
@@ -9,8 +11,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -68,18 +76,19 @@ class AchievementComponentsTest {
             }
         }
         assertTrue("Есть перенос", bounds.last().top > bounds.first().top)
-        icon(LevelAchievement.EXPERT).assertContentDescriptionEquals("Достижение «Знаток»: получено")
+        icon(LevelAchievement.EXPERT).assertContentDescriptionEquals(
+            "Достижение «Знаток»: получено. Текущее условие: Найти восьмую часть слов уровня")
         icon(LevelAchievement.COLLECTOR).assertContentDescriptionEquals(
             "Достижение «Эрудит»: не получено. Условие: Найти пятую часть слов уровня")
     }
 
     @Test fun compactStripPacksOneToSevenAvailableTargetsWithoutEmptyCells() {
         val available = mutableStateOf(emptySet<LevelAchievement>())
+        val earned = setOf(LevelAchievement.EXPERT, LevelAchievement.GIANT)
         val width = mutableStateOf(288)
         compose.setContent { WordsTheme { Surface {
             Box(Modifier.requiredWidth(width.value.dp)) {
-                AchievementStrip(setOf(LevelAchievement.EXPERT, LevelAchievement.GIANT),
-                    available.value, compact = true)
+                AchievementStrip(earned, available.value, compact = true)
             }
         } } }
         for (innerWidth in listOf(288, 328, 379, 384)) {
@@ -87,21 +96,21 @@ class AchievementComponentsTest {
                 // Обратный порядок и разреженное подмножество выявляют пустые ячейки и нарушение порядка.
                 val selected = LevelAchievement.active.reversed().take(count).toSet()
                 compose.runOnIdle { width.value = innerWidth; available.value = selected }
-                val bounds = LevelAchievement.active.filter { it in selected }.map { achievement ->
+                val visible = selected + earned
+                val bounds = LevelAchievement.active.filter { it in visible }.map { achievement ->
                     icon(achievement).assertHasClickAction().assertWidthIsEqualTo(48.dp)
                         .assertHeightIsEqualTo(48.dp).getUnclippedBoundsInRoot()
                 }
-                LevelAchievement.active.filter { it !in selected }.forEach { icon(it).assertDoesNotExist() }
+                LevelAchievement.active.filter { it !in visible }.forEach { icon(it).assertDoesNotExist() }
                 val columns = innerWidth / 48
-                assertEquals((count + columns - 1) / columns, bounds.map { it.top }.distinct().size)
+                assertEquals((visible.size + columns - 1) / columns, bounds.map { it.top }.distinct().size)
                 bounds.forEachIndexed { index, rect ->
                     assertEquals(bounds.first().left.value + (index % columns) * 48, rect.left.value, 1f)
                     assertEquals(bounds.first().top.value + (index / columns) * 48, rect.top.value, 1f)
                     assertTrue(rect.right <= bounds.first().left + innerWidth.dp)
                 }
-                if (LevelAchievement.EXPERT in selected) {
-                    icon(LevelAchievement.EXPERT).assertContentDescriptionEquals("Достижение «Знаток»: получено")
-                }
+                icon(LevelAchievement.EXPERT).assertContentDescriptionEquals(
+                    "Достижение «Знаток»: получено. Текущее условие: Найти восьмую часть слов уровня")
                 icon(LevelAchievement.STRAIGHT_A).assertDoesNotExist()
             }
         }
@@ -145,17 +154,116 @@ class AchievementComponentsTest {
         for ((index, achievement) in LevelAchievement.active.withIndex()) {
             for (isEarned in listOf(false, true)) {
                 compose.runOnIdle { current.value = achievement; earned.value = isEarned }
-                val description = if (isEarned) "Достижение «${titles[index]}»: получено"
-                    else "Достижение «${titles[index]}»: не получено. Условие: ${conditions[index]}"
+                val displayed = if (isEarned) "Текущее условие: ${conditions[index]}" else conditions[index]
+                val description = if (isEarned) "Достижение «${titles[index]}»: получено. $displayed"
+                    else "Достижение «${titles[index]}»: не получено. Условие: $displayed"
                 icon(achievement).assertContentDescriptionEquals(description)
                     .assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).performClick()
                 compose.onNodeWithTag("achievement_dialog").assertIsDisplayed()
                 compose.onNodeWithText(titles[index]).assertIsDisplayed()
-                compose.onNodeWithText(conditions[index]).assertIsDisplayed()
+                compose.onNodeWithText(displayed).assertIsDisplayed()
                 compose.onNodeWithText(if (isEarned) "Получено" else "Не получено").assertIsDisplayed()
                 compose.onNodeWithText("Закрыть").performClick()
                 compose.onNodeWithTag("achievement_dialog").assertDoesNotExist()
             }
+        }
+    }
+
+    @Test fun knownTotalUsesShareThresholdWithCorrectDeclension() {
+        val total = mutableStateOf<Int?>(111)
+        compose.setContent { WordsTheme {
+            AchievementIcon(LevelAchievement.EXPERT, earned = false, size = 24.dp, compact = true,
+                admissibleWordCount = total.value)
+        } }
+        fun assertCondition(condition: String) {
+            icon(LevelAchievement.EXPERT).assertContentDescriptionEquals(
+                "Достижение «Знаток»: не получено. Условие: $condition")
+        }
+        assertCondition("Найти 14 слов из 111")
+        // Границы склонения: 1 слово, 2–4 слова, 5+ слов.
+        for ((count, condition) in listOf(
+            8 to "Найти 1 слово из 8",
+            16 to "Найти 2 слова из 16",
+            32 to "Найти 4 слова из 32",
+            40 to "Найти 5 слов из 40",
+            88 to "Найти 11 слов из 88",
+            168 to "Найти 21 слово из 168",
+            176 to "Найти 22 слова из 176",
+            200 to "Найти 25 слов из 200",
+        )) {
+            compose.runOnIdle { total.value = count }
+            assertCondition(condition)
+        }
+    }
+
+    @Test fun unknownOrEmptyTotalKeepsTheShareWordingInsteadOfZeroOfZero() {
+        val total = mutableStateOf<Int?>(null)
+        compose.setContent { WordsTheme {
+            AchievementIcon(LevelAchievement.EXPLORER, earned = false, size = 24.dp, compact = true,
+                admissibleWordCount = total.value)
+        } }
+        val fallback = "Достижение «Энциклопедист»: не получено. Условие: Найти треть слов уровня"
+        icon(LevelAchievement.EXPLORER).assertContentDescriptionEquals(fallback)
+        for (empty in listOf(null, 0)) {
+            compose.runOnIdle { total.value = empty }
+            icon(LevelAchievement.EXPLORER).assertContentDescriptionEquals(fallback)
+        }
+        compose.onAllNodes(hasText("0 из 0", substring = true)).assertCountEquals(0)
+    }
+
+    @Test fun savedRewardStaysEarnedAndShowsCurrentThresholdWithoutNewRequirement() {
+        val total = mutableStateOf<Int?>(111)
+        compose.setContent { WordsTheme {
+            AchievementIcon(LevelAchievement.EXPERT, earned = true, size = 40.dp,
+                admissibleWordCount = total.value)
+        } }
+        icon(LevelAchievement.EXPERT)
+            .assertContentDescriptionEquals("Достижение «Знаток»: получено. Текущее условие: Найти 14 слов из 111")
+            .performClick()
+        compose.onNodeWithTag("achievement_dialog").assertIsDisplayed()
+        compose.onNodeWithText("Получено").assertIsDisplayed()
+        compose.onNodeWithText("Текущее условие: Найти 14 слов из 111").assertIsDisplayed()
+        compose.onNodeWithText("Не получено").assertDoesNotExist()
+        compose.onNodeWithText("Закрыть").performClick()
+        compose.onNodeWithTag("achievement_dialog").assertDoesNotExist()
+    }
+
+    @Test fun historicalStraightANeverRendersIconOrDialog() {
+        compose.setContent { WordsTheme {
+            Column {
+                AchievementIcon(LevelAchievement.STRAIGHT_A, earned = true, size = 24.dp)
+                AchievementDialog(LevelAchievement.STRAIGHT_A, earned = true, onDismiss = {})
+            }
+        } }
+        compose.onNodeWithTag("achievement_icon_straight_a").assertDoesNotExist()
+        compose.onNodeWithTag("achievement_dialog").assertDoesNotExist()
+    }
+
+    @Test fun thresholdDialogFitsNarrowScreenAtDoubleFontScale() {
+        compose.setContent {
+            val widthPx = LocalConfiguration.current.screenWidthDp * LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(widthPx / 320f, 2f)) {
+                WordsTheme {
+                    AchievementIcon(LevelAchievement.EXPLORER, earned = false, size = 32.dp,
+                        admissibleWordCount = 111)
+                }
+            }
+        }
+        icon(LevelAchievement.EXPLORER).performClick()
+        compose.onNodeWithTag("achievement_dialog").assertIsDisplayed()
+        compose.onNodeWithText("Найти 37 слов из 111").assertIsDisplayed()
+        val layouts = compose.onAllNodes(
+            hasAnyAncestor(hasTestTag("achievement_dialog")) and
+                SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),
+            useUnmergedTree = true,
+        ).fetchSemanticsNodes()
+        assertTrue(layouts.isNotEmpty())
+        layouts.forEach { node ->
+            val results = mutableListOf<TextLayoutResult>()
+            val action = requireNotNull(node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action)
+            assertTrue(action(results))
+            assertTrue(results.isNotEmpty())
+            results.forEach { assertTextLayoutFits(it, "Достижение: 320 dp, fontScale 2.0") }
         }
     }
 

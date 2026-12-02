@@ -40,6 +40,7 @@ class LevelCompleteSummaryTest {
         assertEquals(1, result.stars)
         assertEquals(1, result.foundWords)
         assertEquals(3, result.totalWords)
+        assertEquals(3, result.admissibleWordCount)
         assertEquals(3, result.hintsUsed)
         assertEquals(earned, result.achievements)
         assertEquals(setOf(LevelAchievement.EXPERT), result.newAchievements)

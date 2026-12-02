@@ -128,12 +128,23 @@ class AchievementRulesTest {
 
     @Test fun sharesAndAvailabilityUseUniqueNormalizedWordsOfAtLeastThreeLetters() {
         val state = game(listOf("ЁЖ", "еж", "кот", "КОТ", "рот", "торт"), listOf("КОТ", "кот", "еж"))
+        val availability = AchievementRules.levelAvailability(state)
+        assertEquals(3, availability.admissibleWordCount)
+        assertEquals(AchievementRules.available(state, 1, 1), availability.achievements)
         val earned = AchievementRules.evaluate(level(), state, CampaignLevelProgress())
         assertEquals(setOf(LevelAchievement.EXPERT, LevelAchievement.COLLECTOR,
             LevelAchievement.EXPLORER), earned)
         assertEquals(emptySet(), AchievementRules.available(game(listOf("я", "еж")), 1, 1))
         assertEquals(emptySet(), AchievementRules.evaluate(
             level(), game(listOf("я", "еж"), listOf("я", "еж")), CampaignLevelProgress()))
+    }
+
+    @Test fun levelShareThresholdsUseTheSameFractionsAsAwards() {
+        assertEquals(14, AchievementRules.shareThreshold(LevelAchievement.EXPERT, 111))
+        assertEquals(23, AchievementRules.shareThreshold(LevelAchievement.COLLECTOR, 111))
+        assertEquals(37, AchievementRules.shareThreshold(LevelAchievement.EXPLORER, 111))
+        assertNull(AchievementRules.shareThreshold(LevelAchievement.EXPERT, 0))
+        assertNull(AchievementRules.shareThreshold(LevelAchievement.GIANT, 111))
     }
 
     @Test fun lengthAchievementsUseSevenAndNineLettersWithSeparateAvailability() {

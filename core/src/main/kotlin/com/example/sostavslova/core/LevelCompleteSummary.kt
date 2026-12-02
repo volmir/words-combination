@@ -13,6 +13,7 @@ data class LevelCompleteSummary(
     val totalWords: Int,
     val hintsUsed: Int,
     val hasNextLevel: Boolean,
+    val admissibleWordCount: Int? = null,
 ) {
     val allStars: Boolean get() = stars == maxStars
 
@@ -28,6 +29,7 @@ data class LevelCompleteSummary(
             if (!levelPassedNow || current.level.number >= totalLevels) return null
             val level = current.level
             val earned = AchievementRules.active(saved.achievements)
+            val availability = AchievementRules.levelAvailability(current.game)
             return LevelCompleteSummary(
                 levelNumber = level.number,
                 word = level.word,
@@ -35,7 +37,7 @@ data class LevelCompleteSummary(
                 maxStars = level.maxStars,
                 achievements = earned,
                 availableAchievements = AchievementRules.visible(
-                    AchievementRules.available(current.game, level.requiredStars, level.maxStars),
+                    availability.achievements,
                     earned,
                 ),
                 newAchievements = newAchievements.intersect(earned),
@@ -43,6 +45,7 @@ data class LevelCompleteSummary(
                 totalWords = current.game.allWords.size,
                 hintsUsed = saved.hints.shownSteps,
                 hasNextLevel = level.number < totalLevels,
+                admissibleWordCount = availability.admissibleWordCount,
             )
         }
     }

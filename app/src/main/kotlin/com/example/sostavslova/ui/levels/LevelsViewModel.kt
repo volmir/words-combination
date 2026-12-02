@@ -30,6 +30,7 @@ data class LevelUiState(
     val recommended: Boolean = false, val crowned: Boolean = false,
     val achievements: Set<LevelAchievement> = emptySet(),
     val achievementsAvailable: Set<LevelAchievement> = emptySet(),
+    val admissibleWordCount: Int? = null,
 )
 
 data class LevelsUiState(
@@ -73,23 +74,24 @@ class LevelsViewModel(
                 val index = words.requireIndex()
                 progress.migrateCampaign(campaign, index)
                 // Один поиск на уровень при загрузке карты; обновления прогресса используют кэш.
-                val available = withContext(Dispatchers.Default) {
+                val availabilityByLevel = withContext(Dispatchers.Default) {
                     campaign.levels.associate { level ->
-                        level.number to AchievementRules.available(
-                            GameState.start(level.word, index), level.requiredStars, level.maxStars)
+                        level.number to AchievementRules.levelAvailability(GameState.start(level.word, index))
                     }
                 }
                 progress.observeCampaignProgress().collect { saved ->
                     val recommended = CampaignRules.continueLevel(campaign, saved).number
                     val items = campaign.levels.map { level ->
                         val earned = AchievementRules.active(saved.levels[level.word]?.achievements.orEmpty())
+                        val availability = availabilityByLevel.getValue(level.number)
                         LevelUiState(level.number, level.word, CampaignRules.stars(level, saved),
                             LevelRouteRules.isUnlocked(level.number, campaign, saved), level.maxStars,
                             level.requiredStars, level.stage, recommended == level.number,
                             saved.finaleReached && level.number == campaign.levels.last().number,
                             achievements = earned,
                             achievementsAvailable = AchievementRules.visible(
-                                available.getValue(level.number), earned))
+                                availability.achievements, earned),
+                            admissibleWordCount = availability.admissibleWordCount)
                     }
                     val showWelcome = if (items.isNotEmpty()) resolveWelcomeAfterReady() else false
                     mutableState.update { it.copy(loading = false, levels = items, stages = campaign.stages,

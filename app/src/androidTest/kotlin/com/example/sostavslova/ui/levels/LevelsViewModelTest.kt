@@ -91,9 +91,11 @@ class LevelsViewModelTest {
         val model = model(source = source)
         val initial = model.ready()
         for ((level, item) in campaign.levels.zip(initial.levels)) {
-            val expected = AchievementRules.available(GameState.start(level.word, words.requireIndex()),
-                level.requiredStars, level.maxStars)
+            val game = GameState.start(level.word, words.requireIndex())
+            val expected = AchievementRules.available(game, level.requiredStars, level.maxStars)
             assertEquals(expected, item.achievementsAvailable)
+            assertEquals(AchievementRules.levelAvailability(game).admissibleWordCount,
+                item.admissibleWordCount)
             assertTrue(item.achievements.isEmpty())
             assertFalse(LevelAchievement.LONG_WORD in item.achievementsAvailable)
         }

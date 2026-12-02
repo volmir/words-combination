@@ -1,6 +1,7 @@
 package com.example.sostavslova.ui.levels
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -42,6 +44,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
@@ -60,8 +63,12 @@ import com.example.sostavslova.R
 import com.example.sostavslova.di.appContainer
 import com.example.sostavslova.ui.components.AlertBanner
 import com.example.sostavslova.ui.components.AlertType
+import com.example.sostavslova.ui.components.AchievementDetails
+import com.example.sostavslova.ui.components.AchievementIcon
+import com.example.sostavslova.ui.components.achievementName
 import com.example.sostavslova.ui.components.StarsRow
 import com.example.sostavslova.ui.components.Well
+import com.example.sostavslova.ui.components.WordsDialog
 import com.example.sostavslova.ui.components.starsStateDescription
 import com.example.sostavslova.ui.theme.WordsCardShape
 import com.example.sostavslova.ui.theme.LocalWordsPalette
@@ -234,6 +241,7 @@ private fun stageName(number: Int): String = stringResource(when (number) {
 
 @Composable
 private fun LevelButton(item: LevelUiState, enabled: Boolean, onClick: () -> Unit) {
+    var showAchievements by rememberSaveable(item.index) { mutableStateOf(false) }
     val stars = starsStateDescription(item.stars, item.maxStars, item.requiredStars)
     val visibleAchievements = AchievementRules.visible(item.achievementsAvailable, item.achievements)
     val achievements = if (item.unlocked && visibleAchievements.isNotEmpty()) {
@@ -260,6 +268,10 @@ private fun LevelButton(item: LevelUiState, enabled: Boolean, onClick: () -> Uni
             }
             val starsLabel = stringResource(R.string.level_stars_label)
             if (achievements != null) {
+                val countModifier = Modifier.testTag("level_achievements_${item.index}")
+                    .clickable(enabled = enabled, role = Role.Button) { showAchievements = true }
+                    .heightIn(min = 48.dp)
+                    .wrapContentHeight()
                 val compactAchievements = stringResource(R.string.level_achievements_compact,
                     item.achievements.count { achievement -> achievement in visibleAchievements },
                     visibleAchievements.size)
@@ -281,20 +293,39 @@ private fun LevelButton(item: LevelUiState, enabled: Boolean, onClick: () -> Uni
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically) {
                             StarsRow(item.stars, item.maxStars, label = starsLabel, requiredStars = item.requiredStars)
-                            Text(compactAchievements, Modifier.testTag("level_achievements_${item.index}"),
+                            Text(compactAchievements, countModifier,
                                 style = MaterialTheme.typography.bodyMedium)
                         }
                     } else {
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             StarsRow(item.stars, item.maxStars, label = starsLabel, requiredStars = item.requiredStars)
-                            Text(compactAchievements, Modifier.fillMaxWidth()
-                                    .testTag("level_achievements_${item.index}"),
+                            Text(compactAchievements, Modifier.fillMaxWidth().then(countModifier),
                                 textAlign = TextAlign.End, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
             } else {
                 StarsRow(item.stars, item.maxStars, label = starsLabel, requiredStars = item.requiredStars)
+            }
+        }
+    }
+    if (showAchievements && achievements != null) {
+        val dismiss = { showAchievements = false }
+        WordsDialog(stringResource(R.string.level_achievements_dialog_title, item.index), dismiss,
+            Modifier.testTag("level_achievements_dialog")) {
+            visibleAchievements.forEach { achievement ->
+                val earned = achievement in item.achievements
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AchievementIcon(achievement, earned, size = 28.dp, interactive = false,
+                        testTag = "level_achievement_${item.index}_${achievement.name.lowercase(Locale.ROOT)}")
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(achievementName(achievement), style = MaterialTheme.typography.titleSmall)
+                        AchievementDetails(achievement, earned, item.admissibleWordCount)
+                    }
+                }
+            }
+            TextButton(dismiss, Modifier.align(Alignment.End).heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.close_dialog))
             }
         }
     }

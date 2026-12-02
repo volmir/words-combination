@@ -37,6 +37,12 @@ object AchievementRules {
     const val EXPLORER_NUMERATOR = 1
     const val EXPLORER_DENOMINATOR = 3
 
+    private val shares = mapOf(
+        LevelAchievement.EXPERT to (EXPERT_NUMERATOR to EXPERT_DENOMINATOR),
+        LevelAchievement.COLLECTOR to (COLLECTOR_NUMERATOR to COLLECTOR_DENOMINATOR),
+        LevelAchievement.EXPLORER to (EXPLORER_NUMERATOR to EXPLORER_DENOMINATOR),
+    )
+
     const val LONG_WORD_LENGTH = 7
 
     /** Получение «Длинного слова»: достаточно одного слова от [LONG_WORD_LENGTH]. */
@@ -78,6 +84,12 @@ object AchievementRules {
         return threshold.toInt()
     }
 
+    /** Порог долевого достижения; для остальных видов числовой доли нет. */
+    fun shareThreshold(achievement: LevelAchievement, admissibleWordCount: Int): Int? =
+        shares[achievement]?.let { (numerator, denominator) ->
+            shareThreshold(admissibleWordCount, numerator, denominator)
+        }
+
     /**
      * Множество активных достижений, которые уровень имеет после ответа. Ранее полученные
      * активные награды из [progress] сохраняются независимо от текущих условий; новые
@@ -97,12 +109,11 @@ object AchievementRules {
         val earned = mutableSetOf<LevelAchievement>()
         if (LevelAchievement.NO_HINTS in available &&
             stars >= level.requiredStars && !progress.hasPaidHints) earned += LevelAchievement.NO_HINTS
-        if (LevelAchievement.EXPERT in available &&
-            meetsShare(found.size, total, EXPERT_NUMERATOR, EXPERT_DENOMINATOR)) earned += LevelAchievement.EXPERT
-        if (LevelAchievement.COLLECTOR in available &&
-            meetsShare(found.size, total, COLLECTOR_NUMERATOR, COLLECTOR_DENOMINATOR)) earned += LevelAchievement.COLLECTOR
-        if (LevelAchievement.EXPLORER in available &&
-            meetsShare(found.size, total, EXPLORER_NUMERATOR, EXPLORER_DENOMINATOR)) earned += LevelAchievement.EXPLORER
+        for ((achievement, share) in shares) {
+            if (achievement in available && meetsShare(found.size, total, share.first, share.second)) {
+                earned += achievement
+            }
+        }
         val longWords = found.count { it.length >= LONG_WORD_LENGTH }
         if (LevelAchievement.LONG_WORD in available && longWords >= LONG_WORD_COUNT) earned += LevelAchievement.LONG_WORD
         if (LevelAchievement.LONG_WORD_MASTER in available &&
@@ -114,7 +125,14 @@ object AchievementRules {
 
     /** Достижения, достижимые на уровне по текущему словарю; устаревшие виды недоступны. */
     fun available(game: GameState, requiredStars: Int, maxStars: Int): Set<LevelAchievement> =
-        availability(admissibleWords(game))
+        levelAvailability(game).achievements
+
+    data class LevelAvailability(val admissibleWordCount: Int, val achievements: Set<LevelAchievement>)
+
+    fun levelAvailability(game: GameState): LevelAvailability {
+        val all = admissibleWords(game)
+        return LevelAvailability(all.size, availability(all))
+    }
 
     private fun availability(all: Set<String>): Set<LevelAchievement> {
         val result = mutableSetOf<LevelAchievement>()

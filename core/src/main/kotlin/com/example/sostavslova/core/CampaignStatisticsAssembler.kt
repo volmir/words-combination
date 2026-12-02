@@ -14,6 +14,7 @@ data class LevelStatsRow(
     /** Проекция интерфейса: доступные на текущем словаре и ранее полученные активные награды. */
     val achievements: Set<LevelAchievement> = emptySet(),
     val achievementsAvailable: Set<LevelAchievement> = emptySet(),
+    val admissibleWordCount: Int? = null,
 ) {
     val passed: Boolean get() = stars >= requiredStars
 
@@ -47,7 +48,12 @@ data class CampaignStatistics(
 class CampaignStatisticsBasis internal constructor(
     internal val levels: Map<Int, LevelWords>,
 ) {
-    internal data class LevelWords(val number: Int, val word: String, val allWords: List<String>)
+    internal data class LevelWords(
+        val number: Int,
+        val word: String,
+        val allWords: List<String>,
+        val achievementAvailability: AchievementRules.LevelAvailability,
+    )
 }
 
 /**
@@ -59,8 +65,10 @@ object CampaignStatisticsAssembler {
     fun prepare(campaign: Campaign, index: WordIndex): CampaignStatisticsBasis {
         validate(campaign)
         val levels = campaign.levels.associate { level ->
-            val words = GameState.start(level.word, index).allWords
-            level.number to CampaignStatisticsBasis.LevelWords(level.number, level.word, words)
+            val game = GameState.start(level.word, index)
+            level.number to CampaignStatisticsBasis.LevelWords(
+                level.number, level.word, game.allWords, AchievementRules.levelAvailability(game),
+            )
         }
         return CampaignStatisticsBasis(levels)
     }
@@ -101,9 +109,10 @@ object CampaignStatisticsAssembler {
                 byLength = statistics.rows,
                 achievements = AchievementRules.active(saved.achievements),
                 achievementsAvailable = AchievementRules.visible(
-                    AchievementRules.available(game, level.requiredStars, level.maxStars),
+                    words.achievementAvailability.achievements,
                     saved.achievements,
                 ),
+                admissibleWordCount = words.achievementAvailability.admissibleWordCount,
             )
         }
         val summary = CampaignRules.summary(campaign, progress)

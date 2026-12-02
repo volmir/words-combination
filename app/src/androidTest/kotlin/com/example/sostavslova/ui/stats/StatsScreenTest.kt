@@ -60,10 +60,12 @@ class StatsScreenTest {
         hints: Int = 0,
         byLength: List<LengthStat> = listOf(LengthStat(3, 0, 100), LengthStat(4, 0, 100),
             LengthStat(5, 0, total - 200)),
+        admissible: Int? = null,
     ) = LevelStatsRow(number, word, stageNames[stage - 1], stars, maxStars, requiredStars,
         found, total, hints, byLength,
         achievements = setOf(LevelAchievement.EXPERT),
-        achievementsAvailable = setOf(LevelAchievement.NO_HINTS, LevelAchievement.EXPERT))
+        achievementsAvailable = setOf(LevelAchievement.NO_HINTS, LevelAchievement.EXPERT),
+        admissibleWordCount = admissible)
 
     private val rows = listOf(
         row(1, "чемпионство", 1, maxStars = 1, requiredStars = 1),
@@ -73,7 +75,8 @@ class StatsScreenTest {
         row(5, "благоразумие", 2, stars = 1, maxStars = 3, requiredStars = 2, found = 70),
         row(6, "безрассудство", 3, stars = 3, maxStars = 3, requiredStars = 3, found = 100),
         row(7, "журналистика", 3, stars = 2, maxStars = 3, requiredStars = 3, found = 142,
-            hints = 4, byLength = listOf(LengthStat(3, 20, 100), LengthStat(5, 122, 225))),
+            hints = 4, byLength = listOf(LengthStat(3, 20, 100), LengthStat(5, 122, 225)),
+            admissible = 111),
         row(8, "поздравление", 3, stars = 3, maxStars = 3, requiredStars = 3, found = 110),
         row(9, "благодарность", 4, stars = 4, maxStars = 4, requiredStars = 3, found = 120),
         row(10, "пуэрториканец", 4, stars = 3, maxStars = 4, requiredStars = 3, found = 111),
@@ -175,14 +178,17 @@ class StatsScreenTest {
                 Triple("expert", "Знаток", true), Triple("no_hints", "Без подсказок", false),
             )) {
                 val icon = compose.onNodeWithTag("stats_achievement_7_$name")
-                if (earned) icon.assertContentDescriptionEquals("Достижение «$title»: получено")
+                val condition = if (name == "expert") "Текущее условие: Найти 14 слов из 111"
+                    else "Пройти уровень без платных подсказок"
+                if (earned) icon.assertContentDescriptionEquals("Достижение «$title»: получено. $condition")
                 else icon.assertContentDescriptionEquals(
-                    "Достижение «$title»: не получено. Условие: Пройти уровень без платных подсказок")
+                    "Достижение «$title»: не получено. Условие: $condition")
                 // Проверяем настоящий touch: семантический performClick не проверяет поглощение жеста ребёнком.
                 icon.performScrollTo().performTouchInput { click() }
                 compose.onNodeWithTag("achievement_dialog").assertIsDisplayed()
                 compose.onNodeWithText(title).assertIsDisplayed()
                 compose.onNodeWithText(if (earned) "Получено" else "Не получено").assertIsDisplayed()
+                compose.onNodeWithText(condition).assertIsDisplayed()
                 compose.onNodeWithText("Закрыть").performClick()
                 compose.onNodeWithTag("stats_row_7").assert(
                     SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, description))
@@ -204,6 +210,20 @@ class StatsScreenTest {
         compose.onNodeWithTag("stats_row_7").assert(
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "развёрнуто"))
         compose.onNodeWithTag("stats_table_7", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun unknownOrEmptyAdmissibleTotalKeepsShareWording() {
+        val unknown = row(1, "чемпионство", 1, found = 5).copy(
+            achievements = emptySet(), admissibleWordCount = null)
+        val empty = row(2, "вегетарианец", 1, found = 0).copy(
+            achievements = emptySet(), admissibleWordCount = 0)
+        show(listOf(unknown, empty))
+        compose.onNodeWithTag("stats_screen").performScrollToKey("stats_level_1")
+        val fallback = "Достижение «Знаток»: не получено. Условие: Найти восьмую часть слов уровня"
+        compose.onNodeWithTag("stats_achievement_1_expert").assertContentDescriptionEquals(fallback)
+        compose.onNodeWithTag("stats_screen").performScrollToKey("stats_level_2")
+        compose.onNodeWithTag("stats_achievement_2_expert").assertContentDescriptionEquals(fallback)
+        compose.onAllNodes(hasText("0 из 0", substring = true)).assertCountEquals(0)
     }
 
     @Test fun togglingOneCardKeepsNeighborExpansionAcrossScrolling() {

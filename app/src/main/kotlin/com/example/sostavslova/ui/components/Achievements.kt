@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.example.sostavslova.R
 import com.example.sostavslova.core.AchievementRules
 import com.example.sostavslova.core.LevelAchievement
+import com.example.sostavslova.core.RussianPlural
 import com.example.sostavslova.ui.theme.LocalWordsPalette
 import com.example.sostavslova.ui.theme.WordsPalette
 import java.util.Locale
@@ -65,16 +66,33 @@ internal fun achievementNameRes(achievement: LevelAchievement): Int = when (achi
 }
 
 @Composable
-internal fun achievementCondition(achievement: LevelAchievement): String = when (achievement) {
-    LevelAchievement.NO_HINTS -> stringResource(R.string.achievement_no_hints_condition)
-    LevelAchievement.EXPERT -> stringResource(R.string.achievement_expert_condition)
-    LevelAchievement.COLLECTOR -> stringResource(R.string.achievement_collector_condition)
-    LevelAchievement.EXPLORER -> stringResource(R.string.achievement_explorer_condition)
-    LevelAchievement.LONG_WORD -> stringResource(R.string.achievement_long_word_condition, AchievementRules.LONG_WORD_LENGTH)
-    LevelAchievement.LONG_WORD_MASTER -> stringResource(R.string.achievement_long_word_master_condition,
-        AchievementRules.LONG_WORD_MASTER_COUNT, AchievementRules.LONG_WORD_LENGTH)
-    LevelAchievement.GIANT -> stringResource(R.string.achievement_giant_condition, AchievementRules.GIANT_LENGTH)
-    LevelAchievement.STRAIGHT_A -> error("Устаревшее достижение не отображается")
+internal fun achievementCondition(achievement: LevelAchievement, admissibleWordCount: Int? = null): String {
+    val threshold = admissibleWordCount?.let { AchievementRules.shareThreshold(achievement, it) }
+    if (threshold != null) {
+        return stringResource(R.string.achievement_share_condition,
+            threshold, RussianPlural.words(threshold), admissibleWordCount)
+    }
+    return when (achievement) {
+        LevelAchievement.NO_HINTS -> stringResource(R.string.achievement_no_hints_condition)
+        LevelAchievement.EXPERT -> stringResource(R.string.achievement_expert_condition)
+        LevelAchievement.COLLECTOR -> stringResource(R.string.achievement_collector_condition)
+        LevelAchievement.EXPLORER -> stringResource(R.string.achievement_explorer_condition)
+        LevelAchievement.LONG_WORD -> stringResource(R.string.achievement_long_word_condition, AchievementRules.LONG_WORD_LENGTH)
+        LevelAchievement.LONG_WORD_MASTER -> stringResource(R.string.achievement_long_word_master_condition,
+            AchievementRules.LONG_WORD_MASTER_COUNT, AchievementRules.LONG_WORD_LENGTH)
+        LevelAchievement.GIANT -> stringResource(R.string.achievement_giant_condition, AchievementRules.GIANT_LENGTH)
+        LevelAchievement.STRAIGHT_A -> error("Устаревшее достижение не отображается")
+    }
+}
+
+@Composable
+private fun achievementDisplayedCondition(
+    achievement: LevelAchievement,
+    earned: Boolean,
+    admissibleWordCount: Int?,
+): String {
+    val condition = achievementCondition(achievement, admissibleWordCount)
+    return if (earned) stringResource(R.string.achievement_current_condition, condition) else condition
 }
 
 /** Рисунок занимает 28–40 dp (24–40 dp в компактном интерактивном варианте); в интерактивном режиме цель нажатия — минимум 48 dp. */
@@ -87,7 +105,9 @@ fun AchievementIcon(
     testTag: String = "achievement_icon_${achievement.name.lowercase(Locale.ROOT)}",
     interactive: Boolean = true,
     compact: Boolean = false,
+    admissibleWordCount: Int? = null,
 ) {
+    if (!achievement.isActive) return
     if (!interactive) {
         Box(modifier.testTag(testTag), contentAlignment = Alignment.Center) {
             AchievementGlyph(achievement, earned, size.coerceIn(28.dp, 40.dp))
@@ -96,8 +116,8 @@ fun AchievementIcon(
     }
     var expanded by rememberSaveable(achievement) { mutableStateOf(false) }
     val name = achievementName(achievement)
-    val condition = achievementCondition(achievement)
-    val description = if (earned) stringResource(R.string.achievement_earned_description, name)
+    val condition = achievementDisplayedCondition(achievement, earned, admissibleWordCount)
+    val description = if (earned) stringResource(R.string.achievement_earned_description, name, condition)
         else stringResource(R.string.achievement_not_earned_description, name, condition)
     Box(modifier
         .testTag(testTag)
@@ -107,7 +127,7 @@ fun AchievementIcon(
         .semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
         AchievementGlyph(achievement, earned, size.coerceIn(if (compact) 24.dp else 28.dp, 40.dp))
     }
-    if (expanded) AchievementDialog(achievement, earned) { expanded = false }
+    if (expanded) AchievementDialog(achievement, earned, admissibleWordCount) { expanded = false }
 }
 
 /** [availableAchievements] и ранее полученные награды объединяются; исторические виды не рисуются. */
@@ -119,6 +139,7 @@ fun AchievementStrip(
     iconTagPrefix: String = "achievement_icon",
     highlightedAchievements: Set<LevelAchievement> = emptySet(),
     compact: Boolean = false,
+    admissibleWordCount: Int? = null,
 ) {
     val visible = AchievementRules.visible(availableAchievements, achievements)
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 8.dp),
@@ -128,6 +149,7 @@ fun AchievementStrip(
             val freshDescription = stringResource(R.string.achievement_new)
             AchievementIcon(achievement, achievement in achievements,
                 size = if (compact) 24.dp else 32.dp, compact = compact,
+                admissibleWordCount = admissibleWordCount,
                 modifier = if (fresh) Modifier.border(2.dp, LocalWordsPalette.current.primary, RoundedCornerShape(8.dp))
                     .semantics { stateDescription = freshDescription } else Modifier,
                 testTag = "${iconTagPrefix}_${achievement.name.lowercase(Locale.ROOT)}")
@@ -136,16 +158,28 @@ fun AchievementStrip(
 }
 
 @Composable
-fun AchievementDialog(achievement: LevelAchievement, earned: Boolean, onDismiss: () -> Unit) {
+fun AchievementDialog(
+    achievement: LevelAchievement,
+    earned: Boolean,
+    admissibleWordCount: Int? = null,
+    onDismiss: () -> Unit,
+) {
+    if (!achievement.isActive) return
     WordsDialog(achievementName(achievement), onDismiss, Modifier.testTag("achievement_dialog")) {
         AchievementGlyph(achievement, earned, 40.dp)
-        Text(achievementCondition(achievement), style = MaterialTheme.typography.bodyLarge)
-        Text(stringResource(if (earned) R.string.achievement_earned else R.string.achievement_not_earned),
-            style = MaterialTheme.typography.bodyLarge)
+        AchievementDetails(achievement, earned, admissibleWordCount)
         TextButton(onDismiss, Modifier.align(Alignment.End).minimumInteractiveComponentSize()) {
             Text(stringResource(R.string.close_dialog))
         }
     }
+}
+
+@Composable
+internal fun AchievementDetails(achievement: LevelAchievement, earned: Boolean, admissibleWordCount: Int?) {
+    Text(stringResource(if (earned) R.string.achievement_earned else R.string.achievement_not_earned),
+        style = MaterialTheme.typography.bodyLarge)
+    Text(achievementDisplayedCondition(achievement, earned, admissibleWordCount),
+        style = MaterialTheme.typography.bodyLarge)
 }
 
 /** Без прозрачности: значимая форма сохраняет контраст и в неполученном состоянии. */

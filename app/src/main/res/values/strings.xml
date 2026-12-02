@@ -291,13 +291,16 @@
     <string name="achievement_expert_condition">Найти восьмую часть слов уровня</string>
     <string name="achievement_collector_condition">Найти пятую часть слов уровня</string>
     <string name="achievement_explorer_condition">Найти треть слов уровня</string>
+    <string name="achievement_share_condition">Найти %1$d %2$s из %3$d</string>
+    <string name="achievement_current_condition">Текущее условие: %1$s</string>
     <string name="achievement_long_word_condition">Найти слово от %1$d букв</string>
     <string name="achievement_long_word_master_condition">Найти слова от %2$d букв: %1$d шт.</string>
     <string name="achievement_giant_condition">Найти слово от %1$d букв</string>
     <string name="achievement_earned">Получено</string>
     <string name="achievement_not_earned">Не получено</string>
-    <string name="achievement_earned_description">Достижение «%1$s»: получено</string>
+    <string name="achievement_earned_description">Достижение «%1$s»: получено. %2$s</string>
     <string name="achievement_not_earned_description">Достижение «%1$s»: не получено. Условие: %2$s</string>
+    <string name="level_achievements_dialog_title">Достижения уровня %1$d</string>
     <string name="achievement_length_tile">%1$d+</string>
     <string name="achievement_count_length_tile">%1$d×%2$d+</string>
     <string name="level_achievements">Достижения: %1$d из %2$d</string>

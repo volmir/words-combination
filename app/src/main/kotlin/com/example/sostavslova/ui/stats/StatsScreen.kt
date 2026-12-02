@@ -271,7 +271,8 @@ private fun StatsLevelRow(row: LevelStatsRow) {
         Column(Modifier.fillMaxWidth().testTag("stats_achievements_${row.number}")) {
             Text(stringResource(R.string.stats_achievements_label), style = MaterialTheme.typography.bodyMedium)
             AchievementStrip(row.achievements, row.achievementsAvailable, Modifier.fillMaxWidth(),
-                iconTagPrefix = "stats_achievement_${row.number}", compact = true)
+                iconTagPrefix = "stats_achievement_${row.number}", compact = true,
+                admissibleWordCount = row.admissibleWordCount)
         }
         if (expanded) {
             Text(stringResource(R.string.stats_percent_value, row.percent),

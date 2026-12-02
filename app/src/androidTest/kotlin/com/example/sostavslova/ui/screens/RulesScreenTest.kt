@@ -68,6 +68,14 @@ class RulesScreenTest {
         // Правила и AchievementStrip используют один и тот же порядок активных видов.
         assertEquals(expected.map { it.first }, LevelAchievement.active)
         assertFalse(LevelAchievement.STRAIGHT_A in LevelAchievement.active)
+        // Общие правила показывают долю без числа уровня и без привязки к конкретному словарю.
+        for (achievement in listOf(LevelAchievement.EXPERT, LevelAchievement.COLLECTOR,
+            LevelAchievement.EXPLORER)) {
+            val condition = expected.first { it.first == achievement }.third
+            assertFalse("Правила не должны содержать число уровня: $condition",
+                condition.any { it.isDigit() })
+            assertFalse("Правила не должны содержать порог «из»: $condition", " из " in condition)
+        }
         var previousBottom = compose.onNodeWithTag("rules_item_8").getUnclippedBoundsInRoot().bottom
         val introBounds = compose.onNodeWithTag("rules_achievements_intro").getUnclippedBoundsInRoot()
         assertTrue(introBounds.top >= previousBottom)

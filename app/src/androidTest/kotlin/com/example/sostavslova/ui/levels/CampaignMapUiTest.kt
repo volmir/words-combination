@@ -135,6 +135,31 @@ class CampaignMapUiTest {
         }
     }
 
+    @Test fun levelAchievementCounterOpensDialogWithCoreThresholdAndDeclension() {
+        val item = level(1).copy(
+            achievementsAvailable = setOf(LevelAchievement.NO_HINTS, LevelAchievement.EXPERT),
+            achievements = setOf(LevelAchievement.NO_HINTS, LevelAchievement.STRAIGHT_A),
+            admissibleWordCount = 111)
+        var openedLevel: String? = null
+        compose.setContent { WordsTheme {
+            LevelsScreen(LevelsUiState(loading = false, levels = listOf(item)), { openedLevel = it }, {})
+        } }
+        compose.onNodeWithTag("level_achievements_1")
+            .assertTextEquals("Достижения: 1/2").assertHasClickAction().performTouchInput { click() }
+        compose.runOnIdle { assertNull(openedLevel) }
+        compose.onNodeWithTag("level_achievements_dialog").assertIsDisplayed()
+        compose.onNodeWithText("Достижения уровня 1").assertIsDisplayed()
+        compose.onNodeWithText("Знаток").assertIsDisplayed()
+        compose.onNodeWithText("Найти 14 слов из 111").assertIsDisplayed()
+        compose.onNodeWithText("Не получено").assertExists()
+        compose.onNodeWithText("Получено").assertExists()
+        compose.onNodeWithText("Отличник").assertDoesNotExist()
+        compose.onNodeWithText("Закрыть").performClick()
+        compose.onNodeWithTag("level_achievements_dialog").assertDoesNotExist()
+        compose.onNodeWithTag("level_card_1").performClick()
+        compose.runOnIdle { assertEquals(item.word, openedLevel) }
+    }
+
     @Test fun darkThemeLevelCardsRenderAdaptedStateColors() {
         val state = mutableStateOf(LevelsUiState(loading = false,
             levels = listOf(level(1), level(2).copy(unlocked = false), level(3, stars = 2), level(4, stars = 5)),
