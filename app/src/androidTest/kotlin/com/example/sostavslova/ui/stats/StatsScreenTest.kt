@@ -121,7 +121,7 @@ class StatsScreenTest {
         assertMetrics(7, "142 / 325", "2 / 3")
         compose.onNodeWithTag("stats_percent_7", useUnmergedTree = true).assertTextEquals("43%")
         compose.onNodeWithTag("stats_hints_7", useUnmergedTree = true).assertTextEquals("Подсказок использовано: 4")
-        compose.onNodeWithTag("stats_required_7", useUnmergedTree = true).assertTextEquals("для открытия: 3")
+        compose.onNodeWithTag("stats_required_7", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag("stats_progress_7", useUnmergedTree = true).assert(
             SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo,
                 androidx.compose.ui.semantics.ProgressBarRangeInfo(142f / 325, 0f..1f)))

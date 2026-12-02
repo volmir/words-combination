@@ -53,6 +53,23 @@ class CampaignGameUiTest {
         HintPanelModel.of(it, hintCost, hintRemaining, countMinLength)
     })
 
+    @Test fun strictLevelShowsStarProgressAndOnlyPromptsBeforeCompletion() {
+        val level = CampaignLevel(1, game.word, 1, 2, tasks.take(2))
+        val progress = mutableStateOf(emptySet<String>())
+        compose.setContent { WordsTheme {
+            GameScreen(initial.copy(campaignLevel = CurrentCampaignLevel(level, game, progress.value),
+                taskProgress = emptyList()), {}, {}, {}, {})
+        } }
+        compose.onNodeWithTag("game_stars_progress").assertTextEquals("Получено 0 из 2 звёзд")
+        compose.onNodeWithTag("level_difficulty").assertTextEquals("Чтобы открыть следующий уровень, выполните все задания")
+        compose.runOnIdle { progress.value = setOf("count") }
+        compose.onNodeWithTag("game_stars_progress").assertTextEquals("Получено 1 из 2 звёзд")
+        compose.onNodeWithTag("level_difficulty").assertExists()
+        compose.runOnIdle { progress.value = setOf("count", "initial") }
+        compose.onNodeWithTag("game_stars_progress").assertTextEquals("Получено 2 из 2 звёзд")
+        compose.onNodeWithTag("level_difficulty").assertDoesNotExist()
+    }
+
     @Test fun allSevenTasksRiddlesGroupsAndLengthTotalsAtNativeSize() {
         val state = mutableStateOf(initial)
         compose.setContent {
@@ -129,7 +146,7 @@ class CampaignGameUiTest {
         compose.runOnIdle { state.value = state.value.copy(nextLevelNumber = 31) }
         compose.onNodeWithTag("game_next_level").performScrollTo().assertHasNoClickAction()
         compose.onNodeWithText("Следующий уровень открыт!").assertExists()
-        compose.onNodeWithText("Вы можете перейти дальше или остаться здесь, чтобы находить слова и собирать оставшиеся звёзды.")
+        compose.onNodeWithText("Вы можете перейти дальше или остаться здесь, чтобы находить новые слова.")
             .assertExists()
         val button = compose.onNodeWithTag("game_next_level_button").performScrollTo()
         button.assertTextEquals("Перейти на уровень 31 →")
@@ -458,7 +475,7 @@ class CampaignGameUiTest {
     }
 
     @Test fun finaleSurvivesScreenRestorationAndBothActionsFit() {
-        val summary = CampaignSummary(99, 100, 30, 30, 321, 12, 8)
+        val summary = CampaignSummary(52, 52, 15, 15, 241, 12, 8)
         val achievement = AchievementNotice(1, setOf(LevelAchievement.EXPERT), 32)
         val state = mutableStateOf(initial.copy(finaleSummary = summary, finaleAchievements = 34,
             achievementNotice = achievement))
@@ -474,8 +491,8 @@ class CampaignGameUiTest {
         }
         compose.onNodeWithTag("level_finale_dialog").assertExists()
         compose.onNodeWithText("Игра пройдена").assertIsDisplayed()
-        compose.onNodeWithText("Звёзды: 99 из 100").assertExists()
-        compose.onNodeWithText("Найдено: 321 слово").assertExists()
+        compose.onNodeWithText("Звёзды: 52 из 52").assertExists()
+        compose.onNodeWithText("Найдено: 241 слово").assertExists()
         compose.onNodeWithText("Использовано подсказок: 12").assertExists()
         compose.onNodeWithText("Достижений получено: 34").assertExists()
         compose.onNodeWithTag("game_achievement_card").assertDoesNotExist()
@@ -668,7 +685,7 @@ class CampaignGameUiTest {
             explanations = listOf(TaskType.T1, TaskType.T2),
         )
         compose.setContent { WordsTheme { GameScreen(state.withHintPanel(), {}, {}, {}, {}) } }
-        compose.onNodeWithText("Набирайте слова от 5 букв. За каждое выполненное задание даётся звезда; сколько заданий нужно для следующего уровня, указано на экране уровня.")
+        compose.onNodeWithText("Набирайте слова от 5 букв. За каждое выполненное задание даётся звезда.")
             .performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("В задании «на букву» учитываются слова от 5 букв с заданной первой буквой.")
             .performScrollTo().assertIsDisplayed()

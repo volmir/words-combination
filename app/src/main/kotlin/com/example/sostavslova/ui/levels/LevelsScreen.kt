@@ -242,13 +242,18 @@ private fun stageName(number: Int): String = stringResource(when (number) {
 @Composable
 private fun LevelButton(item: LevelUiState, enabled: Boolean, onClick: () -> Unit) {
     var showAchievements by rememberSaveable(item.index) { mutableStateOf(false) }
-    val stars = starsStateDescription(item.stars, item.maxStars, item.requiredStars)
+    val stars = starsStateDescription(item.stars, item.maxStars)
     val visibleAchievements = AchievementRules.visible(item.achievementsAvailable, item.achievements)
     val achievements = if (item.unlocked && visibleAchievements.isNotEmpty()) {
         stringResource(R.string.level_achievements,
             item.achievements.count { it in visibleAchievements }, visibleAchievements.size)
     } else null
-    val description = achievements?.let { stringResource(R.string.level_progress_description, stars, it) } ?: stars
+    val status = when {
+        !item.unlocked -> null
+        item.stars >= item.requiredStars -> stringResource(R.string.level_passed)
+        else -> stringResource(R.string.stats_not_passed)
+    }
+    val description = listOfNotNull(stars, status, achievements).joinToString(". ")
     val palette = LocalWordsPalette.current
     val background = levelCardBackground(palette, item.unlocked, item.stars, item.maxStars, item.requiredStars)
     OutlinedButton(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("level_card_${item.index}")
@@ -266,7 +271,10 @@ private fun LevelButton(item: LevelUiState, enabled: Boolean, onClick: () -> Uni
                 if (!item.unlocked) LockIcon()
                 if (item.crowned) Icon(painterResource(R.drawable.ic_crown), stringResource(R.string.level_crown), Modifier.size(24.dp))
             }
-            val starsLabel = stringResource(R.string.level_stars_label)
+            val starsRow: @Composable () -> Unit = {
+                StarsRow(item.stars, item.maxStars, Modifier.testTag("level_stars_${item.index}"),
+                    announceProgress = false)
+            }
             if (achievements != null) {
                 val countModifier = Modifier.testTag("level_achievements_${item.index}")
                     .clickable(enabled = enabled, role = Role.Button) { showAchievements = true }
@@ -284,28 +292,26 @@ private fun LevelButton(item: LevelUiState, enabled: Boolean, onClick: () -> Uni
                         softWrap = false,
                     ).size.width.toDp()
                 }
-                val markerWidth = if (item.requiredStars > 0 &&
-                    item.requiredStars < item.maxStars) 5.dp else 0.dp
                 val starsWidth = if (item.maxStars == 0) 0.dp else
-                    24.dp * item.maxStars + 4.dp * (item.maxStars - 1) + markerWidth
+                    24.dp * item.maxStars + 4.dp * (item.maxStars - 1)
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     if (starsWidth + textWidth + 8.dp <= maxWidth) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically) {
-                            StarsRow(item.stars, item.maxStars, label = starsLabel, requiredStars = item.requiredStars)
+                            starsRow()
                             Text(compactAchievements, countModifier,
                                 style = MaterialTheme.typography.bodyMedium)
                         }
                     } else {
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            StarsRow(item.stars, item.maxStars, label = starsLabel, requiredStars = item.requiredStars)
+                            starsRow()
                             Text(compactAchievements, Modifier.fillMaxWidth().then(countModifier),
                                 textAlign = TextAlign.End, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
             } else {
-                StarsRow(item.stars, item.maxStars, label = starsLabel, requiredStars = item.requiredStars)
+                starsRow()
             }
         }
     }

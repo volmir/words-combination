@@ -3,7 +3,6 @@ package com.example.sostavslova.ui.theme
 import com.example.sostavslova.ui.components.AlertType
 import com.example.sostavslova.ui.components.alertColors
 import com.example.sostavslova.ui.components.starTint
-import com.example.sostavslova.ui.components.thresholdMarkerColor
 import com.example.sostavslova.ui.game.hintTaskOptionColors
 import com.example.sostavslova.ui.levels.levelCardBackground
 import org.junit.Assert.assertEquals
@@ -67,7 +66,6 @@ class PaletteApplicationTest {
         for ((theme, palette) in palettes()) {
             assertEquals("$theme done star", palette.starDone, starTint(palette, done = true))
             assertEquals("$theme empty star", palette.starEmpty, starTint(palette, done = false))
-            assertEquals("$theme threshold marker", palette.starEmpty.copy(alpha = 0.6f), thresholdMarkerColor(palette))
             assertNotEquals("$theme done and empty stars differ", starTint(palette, true), starTint(palette, false))
         }
     }

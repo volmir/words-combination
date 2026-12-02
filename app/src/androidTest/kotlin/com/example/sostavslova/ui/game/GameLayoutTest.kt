@@ -369,11 +369,12 @@ class GameLayoutTest {
         val games = campaign.levels.map { it to GameState.start(it.word, index) }
         val (level, initialGame) = games.maxBy { it.second.total }
         val game = initialGame.copy(found = initialGame.allWords)
-        assertEquals("Largest installed level", 631, game.foundCount)
+        assertEquals("Largest installed level", 571, game.foundCount)
+        val evaluated = TaskRules.evaluate(CurrentCampaignLevel(level, game), campaign.countMinLength)
         val snapshot = GameUiState(loading = false, game = game, statistics = game.statistics(),
-            countMinLength = campaign.countMinLength,
-            totalLevels = campaign.levels.size, campaignLevel = CurrentCampaignLevel(level, game),
-            hintPanel = HintPanelModel.of(CurrentCampaignLevel(level, game), null, 0, campaign.countMinLength))
+            countMinLength = campaign.countMinLength, totalLevels = campaign.levels.size,
+            campaignLevel = evaluated.state, taskProgress = evaluated.progress,
+            hintPanel = HintPanelModel.of(evaluated.state, null, 0, campaign.countMinLength))
         compose.setContent {
             val base = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(base.density, 2f)) {
@@ -384,6 +385,9 @@ class GameLayoutTest {
                 }
             }
         }
+        compose.onNodeWithTag("game_stars_progress").performScrollTo().assertTextEquals("Получено 5 из 5 звёзд")
+        compose.onNodeWithTag("level_difficulty").assertDoesNotExist()
+        checkLayout()
         val counted = game.countedFoundCount(campaign.countMinLength)
         compose.onNodeWithTag("game_found_counted").performScrollTo()
             .assertTextEquals("Учитывается в заданиях: $counted ${RussianPlural.words(counted)} (от ${campaign.countMinLength} букв)")

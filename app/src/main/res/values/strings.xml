@@ -11,6 +11,7 @@
     <string name="retry">Повторить</string>
     <string name="levels_title">Прохождение уровней игры</string>
     <string name="level_button">%1$d. %2$s</string>
+    <string name="level_passed">Уровень пройден</string>
     <string name="level_locked">Уровень недоступен</string>
     <string name="levels_load_error">Не удалось загрузить уровни. Попробуйте ещё раз.</string>
     <string name="welcome_message">Добро пожаловать в «Составь слова»! Составляйте слова из букв исходного слова, выполняйте задания, получайте звёзды и открывайте новые уровни. Выберите первый доступный уровень — прогресс сохраняется автоматически.</string>
@@ -88,7 +89,7 @@
     <string name="rules_item_1">1. Подходят слова из игрового словаря длиной не меньше трёх букв. В заданиях на число слов и на слова с заданной первой буквой учитываются слова не короче установленного минимума; у других заданий могут быть свои условия длины.</string>
     <string name="rules_item_2">2. Одно слово засчитывается один раз внутри уровня. На другом уровне его можно найти снова.</string>
     <string name="rules_item_3">3. Продуктивные уменьшительные вроде «котик» отсеяны, но закрепившиеся слова вроде «ручка» и «ножка» допустимы.</string>
-    <string name="rules_item_4">4. За каждое выполненное задание даётся звезда. Чтобы пройти уровень, выполните все его задания.</string>
+    <string name="rules_item_4">4. За каждое выполненное задание даётся звезда. Для прохождения уровня необходимо выполнить все задания и получить все звёзды.</string>
     <string name="rules_item_5">5. На пройденный уровень можно вернуться, чтобы найти больше слов и получить достижения.</string>
     <string name="rules_item_6">6. В игре 15 уровней, объединённых в шесть этапов. Финал и статус «Мастер» открываются за все звёзды игры.</string>
     <string name="rules_item_7">7. Подсказка открывает по одной букве слова из ещё не выполненного задания. На уровне есть запас подсказок (на ранних этапах больше), и ещё одна добавляется за каждые 4 найденных слова. Первая буква ответа в задании с описаниями бесплатна.</string>
@@ -101,7 +102,7 @@
     <string name="rules_color_locked">Серый — уровень пока закрыт.</string>
     <string name="rules_color_available">Белый — уровень доступен, но ещё не пройден.</string>
     <string name="rules_color_passed">Зелёный — уровень пройден.</string>
-    <string name="rules_color_all_stars">Золотистый — собраны все звёзды уровня.</string>
+    <string name="rules_color_all_stars">Золотистый — уровень пройден и все звёзды собраны.</string>
 
     <!-- Об игре -->
     <string name="about_description">«Составь слова» — офлайн-игра: составляйте слова из букв исходного слова и выполняйте задания. В ней 15 уровней и шесть этапов; новые задания открываются постепенно, а звёзды за задания открывают следующие уровни и достижение «Мастер».</string>
@@ -128,7 +129,7 @@
     <string name="stage_riddles">Загадки</string>
     <string name="stage_endings">Окончания</string>
     <string name="stage_master">Эксперт</string>
-    <string name="levels_finale">Финал кампании достигнут! Можно вернуться за оставшимися звёздами.</string>
+    <string name="levels_finale">Финал кампании достигнут!</string>
     <string name="levels_master">Мастер — все звёзды собраны!</string>
     <string name="level_crown">Корона: финал кампании достигнут</string>
     <string name="level_stars_label">Звёзды</string>
@@ -138,7 +139,7 @@
     <string name="game_level_header">%1$s · уровень %2$d из %3$d</string>
     <string name="game_level_threshold_all">Чтобы открыть следующий уровень, выполните все задания</string>
     <string name="game_level_threshold">Чтобы открыть следующий уровень, выполните %1$d из %2$d заданий</string>
-    <string name="game_level_final_threshold_all">Чтобы завершить игру, выполните все задания</string>
+    <string name="game_level_final_threshold_all">Для финала выполните все задания кампании</string>
     <string name="game_level_final_threshold">Чтобы завершить игру, выполните %1$d из %2$d заданий</string>
     <string name="game_task_progress">Выполнено: %1$d из %2$d</string>
     <string name="game_task_done">Выполнено</string>
@@ -170,7 +171,7 @@
     <string name="game_finale_continue">Продолжить поиск слов</string>
     <string name="game_finale_levels">К уровням</string>
     <string name="game_explanations">Новые задания этапа</string>
-    <string name="game_explain_t1">Набирайте слова от %1$d %2$s. За каждое выполненное задание даётся звезда; сколько заданий нужно для следующего уровня, указано на экране уровня.</string>
+    <string name="game_explain_t1">Набирайте слова от %1$d %2$s. За каждое выполненное задание даётся звезда.</string>
     <string name="game_explain_t2">В задании «на букву» учитываются слова от %1$d %2$s с заданной первой буквой.</string>
     <string name="game_explain_t3">Подойдёт любое слово не короче указанной длины.</string>
     <string name="game_explain_t4">Читайте загадки и вводите ответы в обычное поле. Для звезды разгадайте все загадки задания. Первая буква ответа открывается бесплатно.</string>
@@ -240,7 +241,7 @@
     <string name="hint_action_free">Подсказка · бесплатно</string>
     <string name="hint_action_paid">Подсказка (−%1$d, останется %2$d)</string>
     <string name="game_next_level_title">Следующий уровень открыт!</string>
-    <string name="game_next_level_message">Вы можете перейти дальше или остаться здесь, чтобы находить слова и собирать оставшиеся звёзды.</string>
+    <string name="game_next_level_message">Вы можете перейти дальше или остаться здесь, чтобы находить новые слова.</string>
     <string name="game_next_level_action">Перейти на уровень %1$d →</string>
     <string name="drawer_exit">Выход</string>
     <string name="exit_title">Выйти из игры?</string>

@@ -284,8 +284,6 @@ private fun StatsLevelRow(row: LevelStatsRow) {
                 Modifier.testTag("stats_hints_${row.number}"), style = MaterialTheme.typography.bodyMedium)
             StatsTable(Statistics(row.byLength), Modifier.testTag("stats_table_${row.number}"), showRemaining = true)
             if (!row.passed) {
-                Text(stringResource(R.string.stats_required, row.requiredStars),
-                    Modifier.testTag("stats_required_${row.number}"), style = MaterialTheme.typography.bodyMedium)
                 Text(stringResource(R.string.stats_not_passed),
                     Modifier.testTag("stats_not_passed_${row.number}"), style = MaterialTheme.typography.bodyMedium)
             }

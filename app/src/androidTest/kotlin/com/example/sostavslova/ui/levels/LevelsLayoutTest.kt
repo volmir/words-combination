@@ -54,10 +54,8 @@ class LevelsLayoutTest {
         }
         compose.onNodeWithTag("level_card_1").assertIsEnabled()
             .assert(hasContentDescription("Уровень недоступен").not())
-        val threshold = context.getString(R.string.level_stars_threshold, items.first().requiredStars)
-        assertStars(context.getString(R.string.level_stars_label),
-            context.resources.getQuantityString(R.plurals.level_stars_progress, items.first().maxStars,
-                0, items.first().maxStars) + " · " + threshold)
+        assertStars(context.resources.getQuantityString(R.plurals.level_stars_progress, items.first().maxStars,
+            0, items.first().maxStars) + ". Уровень ещё не пройден")
         compose.onNodeWithTag("level_card_2").assertIsEnabled()
             .assert(hasContentDescription("Уровень недоступен"))
         // Ряд звёзд на карте только показывает прогресс: «Задания» здесь вводит в заблуждение.
@@ -77,11 +75,8 @@ class LevelsLayoutTest {
             else if (i == 1) item.copy(unlocked = true) else item
         }) }
         val maxStars = items.first().maxStars
-        val starsDescription = context.resources.getQuantityString(R.plurals.level_stars_progress, maxStars, maxStars, maxStars) +
-            " · " + threshold
-        assertStars(context.getString(R.string.level_stars_label), starsDescription)
-        compose.onNodeWithTag("level_card_1")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, starsDescription))
+        assertStars(context.resources.getQuantityString(R.plurals.level_stars_progress, maxStars, maxStars, maxStars) +
+            ". Уровень пройден")
         compose.onNodeWithTag("level_card_2").assertIsEnabled()
             .assert(hasContentDescription("Уровень недоступен").not())
         compose.onNodeWithTag("levels_grid").performScrollToKey("stage_6")
@@ -99,20 +94,20 @@ class LevelsLayoutTest {
         compose.setContent { WordsTheme {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
-                Box(Modifier.width(280.dp)) {
+                Box(Modifier.width(320.dp)) {
                     LevelsScreen(LevelsUiState(loading = false, levels = listOf(item)), {}, {})
                 }
             }
         } }
         val line = compose.onNodeWithTag("level_achievements_1", useUnmergedTree = true)
             .assertIsDisplayed().assertTextEquals("Достижения: 7/7").fetchSemanticsNode().boundsInRoot
-        val stars = compose.onNodeWithContentDescription("Звёзды").fetchSemanticsNode().boundsInRoot
+        val stars = compose.onNodeWithTag("level_stars_1", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val card = compose.onNodeWithTag("level_card_1").assertHeightIsAtLeast(48.dp)
             .fetchSemanticsNode().boundsInRoot
         assertTrue(line.top >= stars.bottom)
         assertTrue(line.left >= card.left && line.right <= card.right && line.bottom <= card.bottom)
         compose.onNodeWithTag("level_card_1").assert(SemanticsMatcher.expectValue(
-            SemanticsProperties.StateDescription, "Получено 3 из 5 звёзд · для открытия нужно: 2. Достижения: 7 из 7"))
+            SemanticsProperties.StateDescription, "Получено 3 из 5 звёзд. Уровень пройден. Достижения: 7 из 7"))
         checkLayout()
     }
 
@@ -128,7 +123,7 @@ class LevelsLayoutTest {
                 LevelsScreen(LevelsUiState(loading = false, levels = listOf(item)), {}, {})
             }
         } }
-        val stars = compose.onNodeWithContentDescription("Звёзды", useUnmergedTree = true)
+        val stars = compose.onNodeWithTag("level_stars_1", useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot
         val achievements = compose.onNodeWithTag("level_achievements_1", useUnmergedTree = true)
             .assertTextEquals(context.getString(R.string.level_achievements_compact, 0, available.size))
@@ -137,31 +132,29 @@ class LevelsLayoutTest {
         assertEquals(stars.center.y, achievements.center.y, 1f)
     }
 
-    private fun assertStars(label: String, description: String) {
+    private fun assertStars(description: String) {
         val state = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, description)
         for (unmerged in listOf(false, true)) {
-            val card = compose.onNodeWithTag("level_card_1", useUnmergedTree = unmerged)
-            card.assert(state)
-            card.printToLog("G04_${if (unmerged) "unmerged" else "merged"}")
-            // StarsRow — самостоятельный merging-node внутри кнопки уровня.
-            compose.onNode(hasContentDescription(label) and hasAnyAncestor(hasTestTag("level_card_1")),
-                useUnmergedTree = unmerged).assert(state)
+            compose.onNodeWithTag("level_card_1", useUnmergedTree = unmerged).assert(state)
+            compose.onAllNodesWithContentDescription("Звёзды", useUnmergedTree = unmerged).assertCountEquals(0)
         }
-        // Проверяем и экспорт в Android accessibility tree, который читает TalkBack.
+        // Проверяем единственный экспорт прогресса первой карточки в Android accessibility tree.
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         automation.waitForIdle(100, 5_000)
-        fun exposesStars(node: AccessibilityNodeInfo, parentState: CharSequence? = null): Boolean {
-            val nodeState = AccessibilityNodeInfoCompat.wrap(node).stateDescription ?: parentState
-            // Android может экспортировать label в виртуальный дочерний узел узла со state.
-            if (node.isVisibleToUser && node.contentDescription?.toString() == label &&
-                nodeState?.toString() == description) return true
-            return (0 until node.childCount).any { index ->
-                node.getChild(index)?.let { exposesStars(it, nodeState) } == true
-            }
+        fun matchingNodes(node: AccessibilityNodeInfo): Int {
+            val matches = node.isVisibleToUser &&
+                AccessibilityNodeInfoCompat.wrap(node).stateDescription?.toString() == description
+            return (if (matches) 1 else 0) +
+                (0 until node.childCount).sumOf { index -> node.getChild(index)?.let(::matchingNodes) ?: 0 }
         }
-        val root = automation.rootInActiveWindow
-        val exposed = root?.packageName == InstrumentationRegistry.getInstrumentation().targetContext.packageName && exposesStars(root)
-        assertTrue("Android accessibility: $label, $description", exposed)
+        val packageName = InstrumentationRegistry.getInstrumentation().targetContext.packageName
+        var exportedCount = 0
+        compose.waitUntil(5_000) {
+            val root = automation.rootInActiveWindow
+            exportedCount = if (root?.packageName == packageName) matchingNodes(root) else 0
+            exportedCount > 0
+        }
+        assertEquals("Android accessibility: $description", 1, exportedCount)
     }
 
     private fun checkLayout() {

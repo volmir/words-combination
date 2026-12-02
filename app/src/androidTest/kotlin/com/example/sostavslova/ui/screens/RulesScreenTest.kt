@@ -116,15 +116,15 @@ class RulesScreenTest {
         }
     }
 
-    @Test fun colorLegendExplainsEveryLevelStateAndRemainsReachable() {
+    @Test fun colorLegendExplainsActiveLevelStatesAndRemainsReachable() {
         compose.setContent { WordsTheme { RulesScreen() } }
         compose.onNodeWithText("Цвета уровней").performScrollTo().assertIsDisplayed()
         val descriptions = listOf(
             "rules_level_color_locked" to "Серый — уровень пока закрыт.",
             "rules_level_color_available" to "Белый — уровень доступен, но ещё не пройден.",
-            "rules_level_color_passed" to "Зелёный — уровень пройден.",
-            "rules_level_color_all_stars" to "Золотистый — собраны все звёзды уровня.",
+            "rules_level_color_all_stars" to "Золотистый — уровень пройден и все звёзды собраны.",
         )
+        compose.onNodeWithTag("rules_level_color_passed").assertDoesNotExist()
         for ((tag, text) in descriptions) {
             compose.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().assertTextEquals(text)
         }
@@ -138,7 +138,7 @@ class RulesScreenTest {
         }
         compose.onNodeWithTag("rules_item_9").assertDoesNotExist()
         compose.onNodeWithTag("rules_item_4").performScrollTo().assertTextEquals(
-            "4. За каждое выполненное задание даётся звезда. Чтобы пройти уровень, выполните все его задания.",
+            "4. За каждое выполненное задание даётся звезда. Для прохождения уровня необходимо выполнить все задания и получить все звёзды.",
         )
         val item7 = "7. Подсказка открывает по одной букве слова из ещё не выполненного задания. " +
             "На уровне есть запас подсказок (на ранних этапах больше), и ещё одна добавляется за каждые 4 найденных слова. " +

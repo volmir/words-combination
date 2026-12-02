@@ -97,7 +97,7 @@ class CampaignMapUiTest {
         }) }
         assertBackground(WordsColors.levelAllStarsBackground, background(locked))
         locked.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,
-            "Получено 5 из 5 звёзд · для открытия нужно: 2"))
+            "Получено 5 из 5 звёзд. Уровень пройден"))
     }
 
     @Test fun achievementCountUsesVisibleUnionAndFollowsProgressAndUnlock() {
@@ -117,7 +117,7 @@ class CampaignMapUiTest {
         scroll(1)
         count(1, "Достижения: 7/7")
         compose.onNodeWithTag("level_card_1").assert(SemanticsMatcher.expectValue(
-            SemanticsProperties.StateDescription, "Получено 0 из 5 звёзд · для открытия нужно: 2. Достижения: 7 из 7"))
+            SemanticsProperties.StateDescription, "Получено 0 из 5 звёзд. Уровень ещё не пройден. Достижения: 7 из 7"))
         scroll(2)
         // Сохранённый GIANT сейчас недоступен, но входит в объединение доступных и полученных.
         count(2, "Достижения: 2/5")
@@ -212,19 +212,24 @@ class CampaignMapUiTest {
         compose.onAllNodesWithContentDescription("Звёзды").assertCountEquals(1)
     }
 
-    @Test fun requiredStarsAreMarkedByDividerAndAnnounced() {
-        compose.setContent { WordsTheme { StarsRow(3, 5, requiredStars = 3) } }
-        val divider = compose.onNodeWithTag("stars_threshold", useUnmergedTree = true).assertExists()
-            .fetchSemanticsNode().boundsInRoot
-        val required = compose.onNodeWithTag("stars_position_2", useUnmergedTree = true)
-            .fetchSemanticsNode().boundsInRoot
-        val next = compose.onNodeWithTag("stars_position_3", useUnmergedTree = true)
-            .fetchSemanticsNode().boundsInRoot
-        assertTrue(divider.left >= required.right)
-        assertTrue(divider.right <= next.left)
-        compose.onNodeWithContentDescription("Звёзды").assert(
+    @Test fun incompleteLevelShowsAllStarPositionsAndExplainsLockedNextLevel() {
+        val items = listOf(level(1, 4).copy(requiredStars = 5), level(2).copy(unlocked = false))
+        val state = mutableStateOf(LevelsUiState(loading = false, levels = items,
+            stages = listOf(Stage(1, 1, 2))))
+        compose.setContent { WordsTheme {
+            LevelsScreen(state.value, { state.value = state.value.copy(lockedRequirement = 1 to 5) }, {})
+        } }
+        compose.onNodeWithTag("level_card_1").assert(
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,
-                "Получено 3 из 5 звёзд · для открытия нужно: 3"))
+                "Получено 4 из 5 звёзд. Уровень ещё не пройден"))
+        for (index in 0..4) {
+            compose.onNode(hasTestTag("stars_position_$index") and hasAnyAncestor(hasTestTag("level_card_1")),
+                useUnmergedTree = true).assertExists()
+        }
+        compose.onNodeWithTag("stars_threshold", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("levels_grid").performScrollToKey("слово2")
+        compose.onNodeWithTag("level_card_2").performClick()
+        compose.onNodeWithText("Чтобы открыть этот уровень, выполните все задания на уровне 1.").assertIsDisplayed()
     }
 
     @Test fun summaryStageContinueLockedExplanationFinaleAndMaster() {
@@ -264,7 +269,7 @@ class CampaignMapUiTest {
         compose.onNodeWithTag("levels_grid").performScrollToKey("слово1")
         compose.onNodeWithTag("level_card_1").assert(
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,
-                "Получено 2 из 5 звёзд · для открытия нужно: 2"))
+                "Получено 2 из 5 звёзд. Уровень пройден"))
         compose.onNodeWithTag("level_card_1").performClick()
         compose.runOnIdle { assertEquals("слово1", selected) }
         compose.runOnIdle { state.value = state.value.copy(finaleReached = true,
@@ -275,14 +280,14 @@ class CampaignMapUiTest {
         compose.onNodeWithTag("levels_grid").performScrollToKey("слово2")
         compose.onNodeWithTag("level_card_2")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,
-                "Получено 2 из 5 звёзд · для открытия нужно: 2"))
+                "Получено 2 из 5 звёзд. Уровень пройден"))
             .assertTextEquals("2. СЛОВО2")
         compose.onAllNodesWithText("Рекомендуемый уровень", substring = true).assertCountEquals(0)
         compose.onNodeWithContentDescription("Корона: финал кампании достигнут").assertExists()
         compose.onNodeWithTag("levels_grid").performScrollToKey("слово1")
         compose.onNodeWithTag("level_card_1").assert(
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,
-                "Получено 5 из 5 звёзд · для открытия нужно: 2"))
+                "Получено 5 из 5 звёзд. Уровень пройден"))
         compose.onNodeWithTag("level_card_1").performClick()
         compose.runOnIdle {
             assertEquals("слово1", selected)

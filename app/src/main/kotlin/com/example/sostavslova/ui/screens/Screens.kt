@@ -122,7 +122,6 @@ fun RulesScreen() {
                 val colors = listOf(
                     Triple("rules_level_color_locked", LocalWordsPalette.current.levelLockedBackground, R.string.rules_color_locked),
                     Triple("rules_level_color_available", LocalWordsPalette.current.levelAvailableBackground, R.string.rules_color_available),
-                    Triple("rules_level_color_passed", LocalWordsPalette.current.levelPassedBackground, R.string.rules_color_passed),
                     Triple("rules_level_color_all_stars", LocalWordsPalette.current.levelAllStarsBackground, R.string.rules_color_all_stars),
                 )
                 for ((tag, color, label) in colors) {

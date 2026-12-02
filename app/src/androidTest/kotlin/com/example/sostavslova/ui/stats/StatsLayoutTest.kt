@@ -116,12 +116,12 @@ class StatsLayoutTest(private val widthDp: Int, private val fontScale: Float, pr
             if (expanded) {
                 val table = compose.onNodeWithTag("stats_table_1", useUnmergedTree = true)
                     .getUnclippedBoundsInRoot()
-                val required = compose.onNodeWithTag("stats_required_1", useUnmergedTree = true)
+                val status = compose.onNodeWithTag("stats_not_passed_1", useUnmergedTree = true)
                     .getUnclippedBoundsInRoot()
                 assertTrue("Таблица занимает ширину блока", table.right - table.left == achievements.right - achievements.left)
-                assertTrue("Подробности ниже компактной шапки", table.top >= achievements.bottom && required.top >= table.bottom)
+                assertTrue("Подробности ниже компактной шапки", table.top >= achievements.bottom && status.top >= table.bottom)
                 // Проверяем и при прокрутке нижней части высокой раскрытой строки.
-                compose.onNodeWithTag("stats_required_1", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+                compose.onNodeWithTag("stats_not_passed_1", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
                 checkTextLayout()
             } else {
                 compose.onNodeWithTag("stats_toggle_1").performScrollTo().performTouchInput { click() }

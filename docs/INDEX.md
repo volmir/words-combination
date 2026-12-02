@@ -17,6 +17,7 @@
 | `fdroiddata/FDROID_REVIEW_2026_11_25.md` | действует | — |
 | `PROJECT_STATUS.md` | действует | — |
 | `dictionary_campaign_review/INT-03.md` | установка и проверка текущего пакета | — |
+| `dictionary_campaign_review/BAL-08.md` | проверка полного маршрута и интерфейса установленной кампании | — |
 | `dictionary_campaign_review/INT-04.md` | воспроизводимость и регрессии текущего пакета | — |
 | `ACHIEVEMENT_CALIBRATION.md` | действует (воспроизводимая калибровка ACH-01; узнаваемость — диагностика) | `SPEC.md` §12 задаёт текущие правила |
 | `dictionary_campaign_review/INT-02-source-contract.json` | юридический (68 текстов CC0, решение и аудит) | — |

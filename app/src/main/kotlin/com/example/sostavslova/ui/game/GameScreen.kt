@@ -194,19 +194,23 @@ fun GameScreen(
                 LetterTiles(game.word, order = state.tileOrder, input = state.input,
                     enabled = state.canPlay, onTileTap = onTileTap)
                 if (current != null) {
-                    val starsDescription = pluralStringResource(R.plurals.level_stars_progress,
-                        current.level.maxStars, current.completedTaskIds.size, current.level.maxStars)
+                    val stars = current.completedTaskIds.size
                     val required = current.level.requiredStars
                     val maxStars = current.level.maxStars
-                    val thresholdText = when (CampaignRules.thresholdKind(current.level, state.totalLevels)) {
-                        LevelThresholdKind.ALL_FOR_NEXT -> stringResource(R.string.game_level_threshold_all)
-                        LevelThresholdKind.PARTIAL_FOR_NEXT -> stringResource(R.string.game_level_threshold, required, maxStars)
-                        LevelThresholdKind.ALL_FOR_FINAL -> stringResource(R.string.game_level_final_threshold_all)
-                        LevelThresholdKind.PARTIAL_FOR_FINAL -> stringResource(R.string.game_level_final_threshold, required, maxStars)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(pluralStringResource(R.plurals.level_stars_progress, maxStars, stars, maxStars),
+                            Modifier.testTag("game_stars_progress"), style = MaterialTheme.typography.bodyMedium)
+                        if (stars < required) {
+                            val thresholdText = when (CampaignRules.thresholdKind(current.level, state.totalLevels)) {
+                                LevelThresholdKind.ALL_FOR_NEXT -> stringResource(R.string.game_level_threshold_all)
+                                LevelThresholdKind.PARTIAL_FOR_NEXT -> stringResource(R.string.game_level_threshold, required, maxStars)
+                                LevelThresholdKind.ALL_FOR_FINAL -> stringResource(R.string.game_level_final_threshold_all)
+                                LevelThresholdKind.PARTIAL_FOR_FINAL -> stringResource(R.string.game_level_final_threshold, required, maxStars)
+                            }
+                            Text(thresholdText, Modifier.testTag("level_difficulty"),
+                                style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
-                    Text(thresholdText,
-                        Modifier.testTag("level_difficulty").semantics { stateDescription = starsDescription },
-                        style = MaterialTheme.typography.bodyMedium)
                 }
                 Well {
                     GameInput(state, onInputChanged, onSubmit, onToggleInputMode,
