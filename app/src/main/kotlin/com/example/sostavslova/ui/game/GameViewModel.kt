@@ -136,6 +136,7 @@ data class GameUiState(
     val busy: Boolean = false,
     val message: GameMessage? = null,
     val achievementNotice: AchievementNotice? = null,
+    val nextShareGoal: AchievementRules.ShareGoal? = null,
     val campaignHint: HintStep? = null,
     val campaignHints: List<HintStep> = emptyList(),
     val hintCost: Int? = null,
@@ -270,7 +271,8 @@ class GameViewModel(
                                 ?.let(AchievementRules::active)?.size ?: 0
                         }) }
                         publishSession(restored.game, restored,
-                            if (savedCampaign.finaleReached && !savedCampaign.finaleShown) {
+                            earnedAchievements = snapshot.achievements,
+                            finaleSummary = if (savedCampaign.finaleReached && !savedCampaign.finaleShown) {
                                 CampaignRules.summary(loadedCampaign, savedCampaign)
                             } else null,
                             nextLevelNumber = (requireNotNull(number) + 1).takeIf {
@@ -286,6 +288,7 @@ class GameViewModel(
     }
 
     private suspend fun publishSession(game: GameState, current: CurrentCampaignLevel,
+        earnedAchievements: Set<LevelAchievement>,
         finaleSummary: CampaignSummary? = null, nextLevelNumber: Int? = null) {
         val (shownHints, panel) = withContext(computationDispatcher) {
             val shown = current.takeIf { HintRules.currentStep(it) != null }?.hints?.ladder?.shown.orEmpty()
@@ -293,8 +296,9 @@ class GameViewModel(
             shown to HintPanelModel.of(current, HintRules.nextCost(current, countMinLength),
                 HintRules.budget(current).remaining, countMinLength)
         }
-        val (stats, tasks) = withContext(computationDispatcher) {
-            game.statistics() to TaskRules.evaluate(current, campaign?.countMinLength ?: 4).progress
+        val (stats, tasks, nextShareGoal) = withContext(computationDispatcher) {
+            Triple(game.statistics(), TaskRules.evaluate(current, campaign?.countMinLength ?: 4).progress,
+                AchievementRules.nextShareGoal(game, earnedAchievements))
         }
         val solved = current.level.tasks.filterIsInstance<CampaignTask.T4>().associate { task ->
             task.id to task.targets.map { it in game.found }
@@ -308,7 +312,7 @@ class GameViewModel(
             campaignLevel = current, campaignHint = shownHints.lastOrNull(), campaignHints = shownHints,
             countMinLength = campaign?.countMinLength ?: 4,
             hintCost = panel.cost, hintRemaining = panel.remaining, hintPanel = panel,
-            statistics = stats, taskProgress = tasks,
+            statistics = stats, taskProgress = tasks, nextShareGoal = nextShareGoal,
             riddles = it.riddles.mapValues { (id, items) -> items.mapIndexed { index, riddle ->
                 riddle.copy(solved = solved[id]?.getOrNull(index) == true)
             } }) }

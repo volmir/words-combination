@@ -57,6 +57,35 @@ class GameLayoutTest {
         override fun toString() = "${width}dp, fontScale=$fontScale, $mode, ${if (dark) "dark" else "light"}"
     }
 
+    @Test fun shareGoalWrapsBelowTheSummaryAt320DpWithLargeTextAndKeyboardInput() {
+        val game = GameState("картотека", listOf("карта", "крот", "кот", "торт", "рот", "арка", "рак"))
+        val goal = AchievementRules.nextShareGoal(game, setOf(LevelAchievement.EXPERT, LevelAchievement.COLLECTOR))
+        val state = GameUiState(loading = false, game = game, inputMode = InputMode.KEYBOARD, nextShareGoal = goal)
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
+                WordsTheme {
+                    Box(Modifier.width(320.dp)) { GameScreen(state, {}, {}, {}, {}) }
+                }
+            }
+        }
+        val field = compose.onNodeWithTag("game_input").performScrollTo().performClick().assertIsFocused()
+            .fetchSemanticsNode()
+        val goalNode = compose.onNodeWithTag("game_found_share_goal").performScrollTo().assertIsDisplayed()
+            .assertTextEquals("До «Энциклопедиста»: ещё 3 слова").fetchSemanticsNode()
+        val summary = compose.onNodeWithTag("game_found_summary").fetchSemanticsNode()
+        val input = compose.onNodeWithTag("game_input").fetchSemanticsNode()
+        assertTrue(goalNode.positionInRoot.y >= summary.positionInRoot.y + summary.size.height - 1f)
+        assertTrue(goalNode.positionInRoot.y >= input.positionInRoot.y + input.size.height - 1f)
+        val layouts = mutableListOf<TextLayoutResult>()
+        requireNotNull(goalNode.config[SemanticsActions.GetTextLayoutResult].action).invoke(layouts)
+        val layout = layouts.single()
+        assertTrue(layout.lineCount > 1)
+        assertTextLayoutFits(layout, "Цель при 320 dp и масштабе шрифта 200%")
+        val restoredField = compose.onNodeWithTag("game_input").performScrollTo().assertIsDisplayed().fetchSemanticsNode()
+        assertEquals(field.size, restoredField.size)
+    }
+
     @Test fun compactHintCaptionAndControlsFitNarrowScreensAtDoubleFontScale() {
         data class Case(val width: Int, val scale: Float, val open: Int)
         val cases = listOf(320, 360, 411).flatMap { width ->

@@ -147,6 +147,57 @@ class AchievementRulesTest {
         assertNull(AchievementRules.shareThreshold(LevelAchievement.GIANT, 111))
     }
 
+    @Test fun nextShareGoalFollowsAwardBoundariesAndWaitsForSavedAwards() {
+        val all = words(100)
+        var saved = emptySet<LevelAchievement>()
+        for ((achievement, threshold) in listOf(
+            LevelAchievement.EXPERT to 13,
+            LevelAchievement.COLLECTOR to 20,
+            LevelAchievement.EXPLORER to 34,
+        )) {
+            val before = game(all, all.take(threshold - 1))
+            assertEquals(AchievementRules.ShareGoal(achievement, 1),
+                AchievementRules.nextShareGoal(before, saved))
+            val atThreshold = game(all, all.take(threshold))
+            assertNull(AchievementRules.nextShareGoal(atThreshold, saved))
+            assertNull(AchievementRules.nextShareGoal(game(all, all.take(threshold + 1)), saved))
+            saved = AchievementRules.evaluate(level(), atThreshold, CampaignLevelProgress(achievements = saved))
+            assertTrue(achievement in saved)
+        }
+        assertNull(AchievementRules.nextShareGoal(game(all, all.take(34)), saved))
+    }
+
+    @Test fun nextShareGoalSkipsSavedAwardsEvenBelowTheirCurrentThresholds() {
+        val all = words(100)
+        val state = game(all, all.take(1))
+        val expert = LevelAchievement.EXPERT
+        val collector = LevelAchievement.COLLECTOR
+        val explorer = LevelAchievement.EXPLORER
+        assertEquals(AchievementRules.ShareGoal(collector, 19),
+            AchievementRules.nextShareGoal(state, setOf(expert)))
+        assertEquals(AchievementRules.ShareGoal(explorer, 33),
+            AchievementRules.nextShareGoal(state, setOf(expert, collector)))
+        assertEquals(AchievementRules.ShareGoal(expert, 12),
+            AchievementRules.nextShareGoal(state, setOf(collector)))
+        assertNull(AchievementRules.nextShareGoal(state, setOf(expert, collector, explorer)))
+    }
+
+    @Test fun nextShareGoalUsesTheSameNormalizedWordCountsAsAwards() {
+        assertNull(AchievementRules.nextShareGoal(game(emptyList()), emptySet()))
+        assertNull(AchievementRules.nextShareGoal(game(listOf("я", "ёж")), emptySet()))
+        val all = words(9)
+        val state = game(all + listOf(all.first().uppercase(), "ёж"),
+            listOf(all.first(), all.first().uppercase(), "ёж", "торт"))
+        assertEquals(AchievementRules.ShareGoal(LevelAchievement.EXPERT, 1),
+            AchievementRules.nextShareGoal(state, emptySet()))
+        val atThreshold = state.copy(found = state.found + all[1])
+        assertNull(AchievementRules.nextShareGoal(atThreshold, emptySet()))
+        val saved = AchievementRules.evaluate(level(), atThreshold, CampaignLevelProgress())
+        assertEquals(setOf(LevelAchievement.EXPERT, LevelAchievement.COLLECTOR), saved)
+        assertEquals(AchievementRules.ShareGoal(LevelAchievement.EXPLORER, 1),
+            AchievementRules.nextShareGoal(atThreshold, saved))
+    }
+
     @Test fun lengthAchievementsUseSevenAndNineLettersWithSeparateAvailability() {
         val six = "абвгде"
         assertFalse(LevelAchievement.LONG_WORD in evaluatePool(listOf(six)))

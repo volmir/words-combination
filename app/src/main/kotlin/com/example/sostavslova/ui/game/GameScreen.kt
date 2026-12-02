@@ -73,6 +73,7 @@ import com.example.sostavslova.core.CampaignTask
 import com.example.sostavslova.core.HintPanelLabel
 import com.example.sostavslova.core.HintPanelModel
 import com.example.sostavslova.core.HintPanelTask
+import com.example.sostavslova.core.LevelAchievement
 import com.example.sostavslova.core.LevelThresholdKind
 import com.example.sostavslova.core.RussianPlural
 import com.example.sostavslova.ui.components.AlertBanner
@@ -263,6 +264,18 @@ fun GameScreen(
                     Text(stringResource(R.string.game_found_summary, game.foundCount, game.total),
                         Modifier.testTag("game_found_summary").semantics { heading() },
                         style = MaterialTheme.typography.titleMedium)
+                    state.nextShareGoal?.let { goal ->
+                        val name = when (goal.achievement) {
+                            LevelAchievement.EXPERT -> R.string.achievement_expert_genitive
+                            LevelAchievement.COLLECTOR -> R.string.achievement_collector_genitive
+                            LevelAchievement.EXPLORER -> R.string.achievement_explorer_genitive
+                            else -> error("Expected a share achievement")
+                        }
+                        Text(stringResource(R.string.game_found_share_goal, stringResource(name),
+                            goal.remainingWords, RussianPlural.words(goal.remainingWords)),
+                            Modifier.fillMaxWidth().testTag("game_found_share_goal"),
+                            style = MaterialTheme.typography.bodyMedium)
+                    }
                     val countedFound = game.countedFoundCount(state.countMinLength)
                     Text(stringResource(R.string.game_found_counted, countedFound, RussianPlural.words(countedFound),
                         state.countMinLength, letterForm(state.countMinLength)),

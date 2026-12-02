@@ -5,6 +5,7 @@ import com.example.sostavslova.data.jsonstore.Preferences
 import com.example.sostavslova.ui.gameKeyboardInput
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -33,6 +34,104 @@ import org.junit.Test
 
 class GameSubmissionUiTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun shareGoalFollowsSavedUniqueAnswersAndTheOpenLevel() = runTest {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val directory = File(context.cacheDir, "share-goal-${UUID.randomUUID()}").apply { mkdirs() }
+        val file = File(directory, "progress.json")
+        var scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val owner = object : ViewModelStoreOwner { override val viewModelStore = ViewModelStore() }
+        try {
+            var repository = ProgressRepository(PreferenceDataStoreFactory.create(scope = scope) { file })
+            val words = WordRepository({ "карта\nкрот\nкот\nторт\nрот\nарка\nрак\nкара\nтара\nакт\nток" })
+            val levels = LevelsRepository(readCampaign = {
+                """{"version":2,"countMinLength":4,
+                    "stages":[{"number":1,"firstLevel":1,"lastLevel":2}],
+                    "levels":[
+                        {"number":1,"word":"картотека","stage":1,"requiredStars":1,
+                         "tasks":[{"id":"count-1","type":"T1","n":1}]},
+                        {"number":2,"word":"трактор","stage":1,"requiredStars":1,
+                         "tasks":[{"id":"count-2","type":"T1","n":1}]}]}"""
+            })
+            suspend fun openLevel(number: Int): GameViewModel {
+                val model = withContext(Dispatchers.Main) {
+                    ViewModelProvider(owner, viewModelFactory { initializer {
+                        GameViewModel(SavedStateHandle(mapOf("index" to number.toString())),
+                            words, levels, repository, RiddlesRepository { error("No riddle task") })
+                    } })[number.toString(), GameViewModel::class.java]
+                }
+                val loaded = withContext(Dispatchers.Default) {
+                    withTimeout(10_000) { model.uiState.first { it.canPlay || it.loadError || it.returnLevels } }
+                }
+                assertTrue("Не удалось открыть уровень $number", loaded.canPlay)
+                withContext(Dispatchers.Main) { model.onDismissExplanations() }
+                return model
+            }
+
+            val levelOne = openLevel(1)
+            val active = mutableStateOf(levelOne)
+            compose.setContent {
+                val model = active.value
+                key(model) {
+                    val state by model.uiState.collectAsState()
+                    WordsTheme {
+                        GameScreen(state, model::onInputChanged, model::onSubmit, {}, {},
+                            onNextLevel = model::onNextLevel,
+                            onToggleInputMode = model::onToggleInputMode,
+                            onCloseLevelComplete = model::onCloseLevelComplete)
+                    }
+                }
+            }
+            val goal = compose.onNodeWithTag("game_found_share_goal")
+            fun assertGoal(text: String) = goal.performScrollTo().assertIsDisplayed().assertTextEquals(text)
+            fun submit(word: String, foundCount: Int, message: Int? = R.string.correct_three_letter_answer) {
+                compose.gameKeyboardInput().performScrollTo().performTextReplacement(word)
+                compose.onNodeWithTag("game_submit").performScrollTo().performClick()
+                compose.waitUntil(10_000) {
+                    val state = levelOne.uiState.value
+                    !state.busy && state.game?.foundCount == foundCount && state.message?.text == message
+                }
+            }
+
+            assertGoal("До «Знатока»: ещё 2 слова")
+            submit("кот", 1)
+            assertGoal("До «Знатока»: ещё 1 слово")
+            submit("ыыы", 1, R.string.answer_unknown)
+            assertGoal("До «Знатока»: ещё 1 слово")
+            submit("кот", 1, R.string.answer_already_found)
+            assertGoal("До «Знатока»: ещё 1 слово")
+            submit("рот", 2)
+            assertGoal("До «Эрудита»: ещё 1 слово")
+            submit("рак", 3)
+            assertGoal("До «Энциклопедиста»: ещё 1 слово")
+            submit("акт", 4)
+            goal.assertDoesNotExist()
+
+            submit("карта", 5, message = null)
+            compose.onNodeWithTag("level_complete_stay").performScrollTo().performClick()
+            compose.onNodeWithTag("game_next_level_button").performScrollTo().performClick()
+            compose.waitUntil(10_000) { levelOne.uiState.value.nextLevelNavigation == 2 }
+            val levelTwo = openLevel(2)
+            compose.runOnIdle { active.value = levelTwo }
+            assertGoal("До «Знатока»: ещё 1 слово")
+
+            withContext(Dispatchers.Main) { owner.viewModelStore.clear() }
+            scope.cancel()
+            scope.coroutineContext.job.join()
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+            repository = ProgressRepository(PreferenceDataStoreFactory.create(scope = scope) { file })
+            val restored = openLevel(1)
+            compose.runOnIdle { active.value = restored }
+            compose.onNodeWithTag("game_found_summary").performScrollTo()
+                .assertTextEquals("Найденные слова · 5 из 11")
+            goal.assertDoesNotExist()
+        } finally {
+            withContext(Dispatchers.Main) { owner.viewModelStore.clear() }
+            scope.cancel()
+            scope.coroutineContext.job.join()
+            directory.deleteRecursively()
+        }
+    }
 
     @Test fun exactDictionaryRejectionTravelsThroughRepositoryAndViewModelToAccessibleBanner() = runTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

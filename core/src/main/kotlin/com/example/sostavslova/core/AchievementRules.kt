@@ -90,6 +90,18 @@ object AchievementRules {
             shareThreshold(admissibleWordCount, numerator, denominator)
         }
 
+    data class ShareGoal(val achievement: LevelAchievement, val remainingWords: Int)
+
+    /** Ближайшая доступная ступень, для которой ещё нужно найти слова. */
+    fun nextShareGoal(game: GameState, earned: Set<LevelAchievement>): ShareGoal? {
+        val achievement = shares.keys.firstOrNull { it !in earned } ?: return null
+        val all = admissibleWords(game)
+        val threshold = shareThreshold(achievement, all.size) ?: return null
+        val remaining = (threshold - admissibleFound(game, all).size).coerceAtLeast(0)
+        // Если порог уже достигнут, ждём сохранения награды перед переходом к следующей ступени.
+        return if (remaining > 0) ShareGoal(achievement, remaining) else null
+    }
+
     /**
      * Множество активных достижений, которые уровень имеет после ответа. Ранее полученные
      * активные награды из [progress] сохраняются независимо от текущих условий; новые
@@ -102,7 +114,7 @@ object AchievementRules {
         progress: CampaignLevelProgress,
     ): Set<LevelAchievement> {
         val all = admissibleWords(game)
-        val found = game.found.map(Alphabet::normalize).toSet().intersect(all)
+        val found = admissibleFound(game, all)
         val total = all.size
         val available = availability(all)
         val stars = level.tasks.count { it.id in progress.completedTaskIds }
@@ -136,10 +148,10 @@ object AchievementRules {
 
     private fun availability(all: Set<String>): Set<LevelAchievement> {
         val result = mutableSetOf<LevelAchievement>()
-        if (all.isNotEmpty()) result += setOf(
-            LevelAchievement.NO_HINTS, LevelAchievement.EXPERT,
-            LevelAchievement.COLLECTOR, LevelAchievement.EXPLORER,
-        )
+        if (all.isNotEmpty()) {
+            result += LevelAchievement.NO_HINTS
+            result += shares.keys
+        }
         val longWords = all.count { it.length >= LONG_WORD_LENGTH }
         if (longWords >= LONG_WORD_AVAILABLE_COUNT) result += LevelAchievement.LONG_WORD
         if (longWords >= LONG_WORD_MASTER_AVAILABLE_COUNT) result += LevelAchievement.LONG_WORD_MASTER
@@ -187,4 +199,7 @@ object AchievementRules {
 
     private fun admissibleWords(game: GameState): Set<String> = game.allWords
         .map(Alphabet::normalize).filter { it.length >= Alphabet.MIN_WORD_LENGTH }.toSet()
+
+    private fun admissibleFound(game: GameState, all: Set<String>): Set<String> =
+        game.found.map(Alphabet::normalize).toSet().intersect(all)
 }
