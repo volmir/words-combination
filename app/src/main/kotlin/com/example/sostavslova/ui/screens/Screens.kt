@@ -1,6 +1,7 @@
 package com.example.sostavslova.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +31,7 @@ import com.example.sostavslova.BuildConfig
 import com.example.sostavslova.R
 import com.example.sostavslova.di.appContainer
 import com.example.sostavslova.core.AchievementRules
+import com.example.sostavslova.core.HintEconomy
 import com.example.sostavslova.core.LevelAchievement
 import com.example.sostavslova.core.RussianPlural
 import com.example.sostavslova.data.LoadState
@@ -78,7 +80,8 @@ fun RulesScreen() {
                     stringResource(R.string.rules_item_4),
                     stringResource(R.string.rules_item_5),
                     stringResource(R.string.rules_item_6),
-                    stringResource(R.string.rules_item_7),
+                    stringResource(R.string.rules_item_7, HintEconomy.earnEvery,
+                        RussianPlural.words(HintEconomy.earnEvery)),
                     stringResource(R.string.rules_item_8),
                 )
 
@@ -119,33 +122,22 @@ fun RulesScreen() {
 
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.rules_colors_title), style = MaterialTheme.typography.titleMedium)
+                val palette = LocalWordsPalette.current
+                val dark = isSystemInDarkTheme()
                 val colors = listOf(
-                    Triple("rules_level_color_locked", LocalWordsPalette.current.levelLockedBackground, R.string.rules_color_locked),
-                    Triple("rules_level_color_available", LocalWordsPalette.current.levelAvailableBackground, R.string.rules_color_available),
-                    Triple("rules_level_color_all_stars", LocalWordsPalette.current.levelAllStarsBackground, R.string.rules_color_all_stars),
+                    Triple("rules_level_color_locked", palette.levelLockedBackground,
+                        if (dark) R.string.rules_color_locked_dark else R.string.rules_color_locked),
+                    Triple("rules_level_color_available", palette.levelAvailableBackground,
+                        if (dark) R.string.rules_color_available_dark else R.string.rules_color_available),
+                    Triple("rules_level_color_all_stars", palette.levelAllStarsBackground, R.string.rules_color_all_stars),
                 )
                 for ((tag, color, label) in colors) {
-                    // Белый фон доступного уровня сливается с экраном без рамки, как и у карточек на карте.
-                    Surface(Modifier.fillMaxWidth(), color = color, contentColor = LocalWordsPalette.current.text, shape = WordsCardShape,
-                        border = BorderStroke(1.dp, LocalWordsPalette.current.defaultButtonBorder)) {
+                    Surface(Modifier.fillMaxWidth(), color = color, contentColor = palette.text, shape = WordsCardShape,
+                        border = BorderStroke(1.dp, palette.defaultButtonBorder)) {
                         Text(stringResource(label), Modifier.padding(12.dp).testTag(tag),
                             style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-            }
-
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = LocalWordsPalette.current.alertInfoBackground,
-                contentColor = LocalWordsPalette.current.alertInfoText,
-                shape = WordsCardShape,
-                border = BorderStroke(1.dp, LocalWordsPalette.current.alertInfoBorder),
-            ) {
-                Text(
-                    stringResource(R.string.rules_footer),
-                    modifier = Modifier.padding(16.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
             }
         }
     }

@@ -1,9 +1,12 @@
 package com.example.sostavslova.ui.screens
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
@@ -16,6 +19,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -25,8 +29,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.sostavslova.R
 import com.example.sostavslova.core.AchievementRules
 import com.example.sostavslova.core.LevelAchievement
+import com.example.sostavslova.di.AppContainer
+import com.example.sostavslova.di.LocalAppContainer
 import com.example.sostavslova.ui.theme.WordsTheme
 import com.example.sostavslova.ui.assertTextLayoutFits
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -37,7 +44,7 @@ import java.util.Locale
 class RulesScreenTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun achievementsExplainPurposeConditionsAndAvailabilityAtLargeFontOnNarrowScreen() {
+    @Test fun rulesAndAchievementsFitAtLargeFontOnNarrowScreen() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         compose.setContent {
             val density = LocalDensity.current.density
@@ -52,6 +59,10 @@ class RulesScreenTest {
             .performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("rules_achievements_intro")
             .assertTextEquals(context.getString(R.string.rules_achievements_intro))
+            .assertTextContains("без платных подсказок", substring = true)
+            .assertTextContains("Бесплатная первая буква загадки не влияет", substring = true)
+        compose.onNodeWithTag("rules_achievement_no_hints_condition")
+            .assertTextEquals("Пройти уровень без платных подсказок")
         val expected = listOf(
             Triple(LevelAchievement.NO_HINTS, R.string.achievement_no_hints, context.getString(R.string.achievement_no_hints_condition)),
             Triple(LevelAchievement.EXPERT, R.string.achievement_expert, context.getString(R.string.achievement_expert_condition)),
@@ -101,53 +112,99 @@ class RulesScreenTest {
             compose.onNodeWithTag("${tag}_condition").performScrollTo().assertIsDisplayed()
         }
         legend.performScrollTo().assertIsDisplayed()
-        val layouts = compose.onAllNodes(
-            hasAnyAncestor(hasTestTag("rules_achievements")) and
-                SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),
-            useUnmergedTree = true,
-        ).fetchSemanticsNodes()
-        assertEquals("Заголовок, вступление, семь названий и условий, примечание", 17, layouts.size)
-        layouts.forEach { node ->
-            val results = mutableListOf<TextLayoutResult>()
-            val action = requireNotNull(node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action)
-            assertTrue(action(results))
-            assertTrue(results.isNotEmpty())
-            results.forEach { assertTextLayoutFits(it, "Правила: 320 dp, fontScale 2.0") }
+        for ((section, count) in listOf("rules_items" to 8, "rules_achievements" to 17)) {
+            val layouts = compose.onAllNodes(
+                hasAnyAncestor(hasTestTag(section)) and
+                    SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),
+                useUnmergedTree = true,
+            ).fetchSemanticsNodes()
+            assertEquals(section, count, layouts.size)
+            layouts.forEach { node ->
+                val results = mutableListOf<TextLayoutResult>()
+                val action = requireNotNull(node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action)
+                assertTrue(action(results))
+                assertTrue(results.isNotEmpty())
+                results.forEach { assertTextLayoutFits(it, "Правила: 320 dp, fontScale 2.0") }
+            }
         }
     }
 
     @Test fun colorLegendExplainsActiveLevelStatesAndRemainsReachable() {
-        compose.setContent { WordsTheme { RulesScreen() } }
-        compose.onNodeWithText("Цвета уровней").performScrollTo().assertIsDisplayed()
-        val descriptions = listOf(
-            "rules_level_color_locked" to "Серый — уровень пока закрыт.",
-            "rules_level_color_available" to "Белый — уровень доступен, но ещё не пройден.",
-            "rules_level_color_all_stars" to "Золотистый — уровень пройден и все звёзды собраны.",
-        )
-        compose.onNodeWithTag("rules_level_color_passed").assertDoesNotExist()
-        for ((tag, text) in descriptions) {
-            compose.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().assertTextEquals(text)
+        val nightMode = mutableStateOf(Configuration.UI_MODE_NIGHT_NO)
+        compose.setContent {
+            val configuration = Configuration(LocalConfiguration.current).apply {
+                uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or nightMode.value
+            }
+            CompositionLocalProvider(LocalConfiguration provides configuration) {
+                WordsTheme { RulesScreen() }
+            }
+        }
+        for ((mode, locked, available) in listOf(
+            Triple(Configuration.UI_MODE_NIGHT_NO, "Серый", "Белый"),
+            Triple(Configuration.UI_MODE_NIGHT_YES, "Почти чёрный", "Тёмно-серый"),
+        )) {
+            compose.runOnIdle { nightMode.value = mode }
+            compose.onNodeWithText("Цвета уровней").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("rules_level_color_passed").assertDoesNotExist()
+            val descriptions = listOf(
+                "rules_level_color_locked" to "$locked — уровень пока закрыт.",
+                "rules_level_color_available" to "$available — уровень доступен, но ещё не пройден.",
+                "rules_level_color_all_stars" to "Золотистый — уровень пройден и все звёзды собраны.",
+            )
+            for ((tag, text) in descriptions) {
+                compose.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().assertTextEquals(text)
+            }
         }
     }
 
-    @Test fun rulesListContainsEightItems() {
+    @Test fun rulesListContainsEightItemsWithoutCampaign() {
         compose.setContent { WordsTheme { RulesScreen() } }
-        // Exactly eight rule items are displayed: rules_item_1..rules_item_8, no rules_item_9.
         for (index in 1..8) {
             compose.onNodeWithTag("rules_item_$index").performScrollTo().assertIsDisplayed()
         }
         compose.onNodeWithTag("rules_item_9").assertDoesNotExist()
-        compose.onNodeWithTag("rules_item_4").performScrollTo().assertTextEquals(
-            "4. За каждое выполненное задание даётся звезда. Для прохождения уровня необходимо выполнить все задания и получить все звёзды.",
-        )
-        val item7 = "7. Подсказка открывает по одной букве слова из ещё не выполненного задания. " +
-            "На уровне есть запас подсказок (на ранних этапах больше), и ещё одна добавляется за каждые 4 найденных слова. " +
-            "Первая буква ответа на загадку бесплатна."
+        assertAllTasksRequired()
+        val item3 = "3. Не все уменьшительные и разговорные формы слов включены в игровой словарь. " +
+            "Некоторые слова, закрепившиеся в языке, принимаются."
+        compose.onNodeWithTag("rules_item_3").performScrollTo().assertTextEquals(item3)
+        val item7 = "7. Подсказки открывают буквы ответов из ещё не выполненных заданий и в конце показывают ответ целиком. " +
+            "На уровне есть запас подсказок (на ранних этапах больше). " +
+            "Платные подсказки расходуют этот запас, но не уменьшают число заработанных звёзд. " +
+            "За каждые 4 найденных слова добавляется одна подсказка. Первая буква ответа в загадке открывается бесплатно."
         compose.onNodeWithTag("rules_item_7").performScrollTo().assertTextEquals(item7)
-        val item8 = "8. В игре используются преимущественно существительные в начальной форме: «кошка», а не «кошки» или «кошку». " +
-            "Слова, существующие только во множественном числе (например, «ножницы», «часы»), также могут приниматься, " +
-            "если они есть в игровом словаре."
+        val item8 = "8. Игровой словарь содержит преимущественно существительные в начальной форме, " +
+            "а также некоторые слова других частей речи. Существительные, употребляемые только во множественном числе, " +
+            "например «ножницы» и «часы», также могут приниматься."
         compose.onNodeWithTag("rules_item_8").performScrollTo().assertTextEquals(item8)
-        compose.onNodeWithText("Подсказки не отнимают звёзд.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun passingRuleMatchesBundledCampaign() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val container = AppContainer(context)
+        val campaign = requireNotNull(runBlocking { container.levelsRepository.getCampaign() })
+        assertEquals(15, campaign.levels.size)
+        assertEquals(6, campaign.stages.size)
+        assertEquals(52, campaign.maxStars)
+        assertTrue(campaign.levels.all { it.requiredStars == it.maxStars })
+
+        compose.setContent {
+            CompositionLocalProvider(LocalAppContainer provides container) {
+                WordsTheme { RulesScreen() }
+            }
+        }
+        assertAllTasksRequired()
+        compose.onNodeWithTag("rules_item_6").performScrollTo().assertTextEquals(
+            "6. В игре ${campaign.levels.size} уровней, объединённых в шесть этапов. " +
+                "Финал и статус «Мастер» открываются за все звёзды игры.",
+        )
+    }
+
+    private fun assertAllTasksRequired() {
+        compose.onNodeWithTag("rules_item_4").performScrollTo().assertTextEquals(
+            "4. За каждое выполненное задание даётся звезда. " +
+                "Для прохождения уровня необходимо выполнить все задания и получить все звёзды.",
+        )
+        compose.onNodeWithText("заданий можно пропустить", substring = true, ignoreCase = true)
+            .assertDoesNotExist()
     }
 }
