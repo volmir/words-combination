@@ -507,7 +507,7 @@ class CampaignGameUiTest {
         compose.onNodeWithTag("level_finale_dialog").assertDoesNotExist()
         assertEquals(listOf(false), actions)
         compose.runOnIdle { state.value = state.value.copy(finaleSummary = summary) }
-        compose.onNodeWithText("К уровням").performScrollTo().performClick()
+        compose.onNodeWithText("К карте уровней").performScrollTo().performClick()
         assertEquals(listOf(false, true), actions)
         compose.onNodeWithTag("level_finale_dialog").assertDoesNotExist()
     }

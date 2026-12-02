@@ -206,7 +206,7 @@ class MainScenariosUiTest {
     }
 
     /**
-     * Сценарий 5: Прохождение: уровень 2 заблокирован на чистых данных.
+     * Сценарий 5: карта уровней: уровень 2 заблокирован на чистых данных.
      */
     @Test
     fun scenario5_levelsLevel2IsLockedOnCleanData() = runTest {
@@ -215,7 +215,7 @@ class MainScenariosUiTest {
         container.progressRepository.clearAll()
 
         compose.onNodeWithContentDescription("Открыть меню").performClick()
-        compose.onNodeWithText("Прохождение").performClick()
+        compose.onNodeWithText("Карта уровней").performClick()
 
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("level_card_1").fetchSemanticsNodes().isNotEmpty()

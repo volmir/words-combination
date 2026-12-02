@@ -30,7 +30,7 @@ class ComponentInteractionTest {
         compose.setContent { WordsTheme { WordsDrawer(Destination.Levels.route) { selected = it } } }
         compose.onNodeWithText("Каталог компонентов").assertDoesNotExist()
         compose.onNodeWithText("Сервисы").assertDoesNotExist()
-        compose.onNodeWithText("Прохождение").assertIsDisplayed()
+        compose.onNodeWithText("Карта уровней").assertIsDisplayed()
         compose.onNodeWithText("Правила").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(Destination.Rules, selected) }
         compose.onNode(hasText("Об игре") and hasClickAction()).performScrollTo().performClick()

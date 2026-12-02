@@ -82,7 +82,7 @@ fun WordsApp() {
                     launchSingleTop = true
                     restoreState = true
                 }
-                // Восстановленный стек «Прохождение → Игра» может содержать дочерний экран.
+                // Восстановленный стек «Карта уровней → Игра» может содержать дочерний экран.
                 // Выбор пункта меню должен показывать именно выбранный раздел.
                 navController.popBackStack(destination.route, inclusive = false)
                 scope.launch { drawerState.close() }
