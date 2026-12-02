@@ -40,6 +40,7 @@ fun WordsDialog(
     modifier: Modifier = Modifier,
     titleText: AnnotatedString? = null,
     titleTag: String? = null,
+    background: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val density = LocalDensity.current
@@ -47,6 +48,7 @@ fun WordsDialog(
         CompositionLocalProvider(LocalDensity provides density) {
             Box(Modifier.fillMaxSize().pointerInput(onDismiss) { detectTapGestures { onDismiss() } }.padding(24.dp),
                 contentAlignment = Alignment.Center) {
+                background()
                 Surface(
                     modifier.widthIn(max = 560.dp).fillMaxWidth()
                         .semantics { paneTitle = title }

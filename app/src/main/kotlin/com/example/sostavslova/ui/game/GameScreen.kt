@@ -141,7 +141,8 @@ fun GameRoute(
             model.onLeaveAchievementSession()
             onOpenStatistics()
         }, onAchievementBlocked = model::onLeaveAchievementSession,
-        achievementObscured = obscured || blockingDialog)
+        achievementObscured = obscured || blockingDialog,
+        onStartVictoryFireworks = model::takeVictoryFireworks)
 }
 
 @Composable
@@ -167,6 +168,7 @@ fun GameScreen(
     onAchievementStatistics: () -> Unit = {},
     onAchievementBlocked: () -> Unit = {},
     achievementObscured: Boolean = false,
+    onStartVictoryFireworks: () -> Boolean = { false },
 ) {
     var choosingHintTask by rememberSaveable(state.game?.word) { mutableStateOf(false) }
     val taskPickerPanel = state.hintPanel?.takeIf {
@@ -334,7 +336,10 @@ fun GameScreen(
         LevelCompleteDialog(event.summary, { onCloseLevelComplete(false) }, { onCloseLevelComplete(true) })
     }
     state.finaleSummary?.let { summary ->
-        WordsDialog(stringResource(R.string.game_finale_title), { onCloseFinale(false) }) {
+        WordsDialog(stringResource(R.string.game_finale_title), { onCloseFinale(false) },
+            background = {
+                if (!state.finaleClosing) VictoryFireworks(onStartVictoryFireworks)
+            }) {
             Column(Modifier.testTag("level_finale_dialog"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.game_finale_stars, summary.stars, summary.maxStars), style = MaterialTheme.typography.bodyLarge)
                 Text(stringResource(R.string.game_finale_words, summary.foundWords, RussianPlural.words(summary.foundWords)), style = MaterialTheme.typography.bodyLarge)

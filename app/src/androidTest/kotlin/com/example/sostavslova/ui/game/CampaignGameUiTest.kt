@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -25,8 +26,12 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 
+@OptIn(ExperimentalTestApi::class)
 class CampaignGameUiTest {
-    @get:Rule val compose = createComposeRule()
+    private var animationScale = 1f
+    @get:Rule val compose = createComposeRule(effectContext = object : MotionDurationScale {
+        override val scaleFactor: Float get() = animationScale
+    })
     // Собственный синтетический текст; статьи словарей в fixture не используются.
     private val maskedOwnDefinition = "Условный обитатель подземного мира для проверки экрана."
     private val tasks = listOf(
@@ -480,12 +485,20 @@ class CampaignGameUiTest {
         val state = mutableStateOf(initial.copy(finaleSummary = summary, finaleAchievements = 34,
             achievementNotice = achievement))
         val actions = mutableListOf<Boolean>()
+        var fireworksPending = false
+        var savingDismissal = false
+        val fireworks = compose.onNodeWithTag("game_victory_fireworks", useUnmergedTree = true)
         val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
         restoration.setContent {
             WordsTheme {
                 GameScreen(state.value.withHintPanel(), {}, {}, {}, {}, onCloseFinale = { toLevels ->
                     actions.add(toLevels)
-                    state.value = state.value.copy(finaleSummary = null, achievementNotice = null)
+                    state.value = if (savingDismissal) state.value.copy(finaleClosing = true)
+                    else state.value.copy(finaleSummary = null, achievementNotice = null)
+                }, onStartVictoryFireworks = {
+                    val pending = fireworksPending
+                    fireworksPending = false
+                    pending
                 })
             }
         }
@@ -498,6 +511,7 @@ class CampaignGameUiTest {
         compose.onNodeWithTag("game_achievement_card").assertDoesNotExist()
         restoration.emulateSavedInstanceStateRestore()
         compose.onNodeWithTag("level_finale_dialog").assertExists()
+        fireworks.assertDoesNotExist()
         compose.onNodeWithTag("game_achievement_card").assertDoesNotExist()
         compose.onNodeWithText("Продолжить поиск слов").performScrollTo().assertIsDisplayed()
         assertTextFits()
@@ -510,6 +524,58 @@ class CampaignGameUiTest {
         compose.onNodeWithText("К карте уровней").performScrollTo().performClick()
         assertEquals(listOf(false, true), actions)
         compose.onNodeWithTag("level_finale_dialog").assertDoesNotExist()
+
+        compose.mainClock.autoAdvance = false
+        fun showNewFinale(scale: Float = 1f) {
+            compose.runOnIdle {
+                animationScale = scale
+                fireworksPending = true
+                state.value = state.value.copy(finaleSummary = summary)
+            }
+            // Окно диалога подключается к Android отдельно от кадра экрана игры.
+            compose.waitUntil(5_000) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.runOnIdle { !fireworksPending }
+            }
+            compose.mainClock.advanceTimeByFrame()
+        }
+        fun closeFinale() {
+            compose.onNodeWithText("Продолжить поиск слов").performClick()
+            compose.mainClock.advanceTimeByFrame()
+        }
+
+        showNewFinale()
+        fireworks.assertExists()
+        compose.mainClock.advanceTimeBy(3_000)
+        fireworks.assertDoesNotExist()
+        compose.onNodeWithTag("level_finale_dialog").assertExists()
+        closeFinale()
+
+        showNewFinale()
+        fireworks.assertExists()
+        compose.runOnIdle { savingDismissal = true }
+        closeFinale()
+        compose.onNodeWithTag("level_finale_dialog").assertExists()
+        fireworks.assertDoesNotExist()
+        compose.runOnIdle {
+            savingDismissal = false
+            state.value = state.value.copy(finaleSummary = null, finaleClosing = false)
+        }
+        compose.mainClock.advanceTimeByFrame()
+
+        showNewFinale()
+        fireworks.assertExists()
+        compose.mainClock.autoAdvance = true
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithTag("level_finale_dialog").assertExists()
+        fireworks.assertDoesNotExist()
+        closeFinale()
+
+        compose.mainClock.autoAdvance = false
+        showNewFinale(scale = 0f)
+        compose.onNodeWithTag("level_finale_dialog").assertExists()
+        fireworks.assertDoesNotExist()
+        compose.runOnIdle { assertFalse(fireworksPending) }
     }
 
     @Test fun paidActionShowsBalanceAfterPurchase() {

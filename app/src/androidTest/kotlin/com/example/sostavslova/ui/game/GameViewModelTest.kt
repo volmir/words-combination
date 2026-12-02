@@ -906,6 +906,7 @@ class GameViewModelTest {
         assertEquals(2, finale.foundWords)
         assertEquals(1, finale.shownHintSteps)
         assertFalse(progress.observeCampaignProgress().first().finaleShown)
+        assertFalse(withContext(Dispatchers.Main) { model.takeVictoryFireworks() })
         withContext(Dispatchers.Main) { model.onGameOpened() }
         assertEquals(finale, model.uiState.value.finaleSummary)
         // Новая ViewModel и новый репозиторий читают только сохранённое событие.
@@ -928,34 +929,72 @@ class GameViewModelTest {
         assertEquals(4, summary.foundWords)
         assertTrue(summary.isMaster)
         assertNull(restarted.uiState.value.finaleSummary)
+        assertFalse(withContext(Dispatchers.Main) { restarted.takeVictoryFireworks() })
         assertNull(open().ready().finaleSummary)
     }
 
     @Test fun finaleLevelsActionAcknowledgesBeforeNavigationAndDoesNotRepeat() = runTest {
-        val campaignLevels = LevelsRepository(readCampaign = { miniCampaignJson })
-        val campaignWords = WordRepository({ "карта\nкрот\nкот\nторт\nрот" })
+        val campaignLevels = LevelsRepository(readCampaign = {
+            miniCampaignJson.replace("\"requiredStars\": 2", "\"requiredStars\": 5")
+                .replace("\"requiredStars\": 1", "\"requiredStars\": 2")
+        })
+        val campaignWords = WordRepository({ "карта\nкрот\nкот\nрека\nторт\nрот" })
         val campaign = requireNotNull(campaignLevels.getCampaign())
-        val index = campaignWords.requireIndex()
-        val migrated = progress.migrateCampaign(campaign, index)
+        val migrated = progress.migrateCampaign(campaign, campaignWords.requireIndex())
         assertEquals(CampaignIdentity.of(campaign), migrated.campaignId)
         assertFalse(migrated.finaleReached)
-        progress.submitCampaignAnswer(campaign, 1, "карта", index)
-        progress.submitCampaignAnswer(campaign, 2, "торт", index)
+        suspend fun open(number: String, repository: ProgressRepository = progress) =
+            model(SavedStateHandle(mapOf("index" to number)), repository = repository,
+                wordRepository = campaignWords, levelRepository = campaignLevels)
+        suspend fun GameViewModel.takeFireworks() = withContext(Dispatchers.Main) { takeVictoryFireworks() }
+        suspend fun finishCampaign(): GameViewModel {
+            val first = open("1")
+            first.ready()
+            first.answer("карта")
+            first.answer("река")
+            val partial = first.answer("кот")
+            assertNotNull(partial.levelComplete)
+            assertNull(partial.finaleSummary)
+            assertFalse(first.takeFireworks())
+
+            val last = open("2")
+            last.ready()
+            last.answer("торт")
+            assertTrue(last.await { it.finaleSummary != null }.finaleSummary?.isMaster == true)
+            return last
+        }
+
+        val winner = finishCampaign()
         val reached = progress.observeCampaignProgress().first()
         assertTrue(reached.finaleReached)
         assertFalse(reached.finaleShown)
-        val model = model(SavedStateHandle(mapOf("index" to "2")),
-            wordRepository = campaignWords, levelRepository = campaignLevels)
+        assertTrue(winner.takeFireworks())
+        assertFalse(winner.takeFireworks())
+        val model = open("2", ProgressRepository(store))
         model.await { it.finaleSummary != null }
+        assertFalse(model.takeFireworks())
         withContext(Dispatchers.Main) { model.onCloseFinale(true) }
         model.await { it.returnLevels }
         assertTrue(progress.observeCampaignProgress().first().finaleShown)
-        val reopened = model(SavedStateHandle(mapOf("index" to "1")),
-            wordRepository = campaignWords, levelRepository = campaignLevels)
+        val reopened = open("1")
         assertNull(reopened.ready().finaleSummary)
+        assertFalse(reopened.takeFireworks())
         val acknowledged = progress.observeCampaignProgress().first()
         assertTrue(acknowledged.finaleReached)
         assertTrue(acknowledged.finaleShown)
+        progress.resetCampaignProgress()
+        assertTrue(finishCampaign().takeFireworks())
+
+        // Миграция может пересчитать все звёзды без выставления флагов диалога.
+        val key = com.example.sostavslova.data.jsonstore.stringPreferencesKey("campaignProgressV2")
+        store.edit { preferences ->
+            preferences[key] = org.json.JSONObject(requireNotNull(preferences[key]))
+                .put("finaleReached", false).put("finaleShown", false).toString()
+        }
+        val recalculated = open("2")
+        recalculated.ready()
+        assertTrue(recalculated.answer("рот").finaleSummary?.isMaster == true)
+        assertFalse(recalculated.takeFireworks())
     }
 
     @Test fun v2ClosedRouteIsRejectedAndCorruptCampaignNeverFallsBack() = runTest {

@@ -38,6 +38,7 @@ import com.example.sostavslova.data.ProgressRepository
 import com.example.sostavslova.data.WordRepository
 import com.example.sostavslova.ui.components.AlertType
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -172,6 +173,8 @@ class GameViewModel(
     private var sessionJob: Job? = null
     private var operation: Job? = null
     private var hintJob: Job? = null
+    private var finaleTransition: CompletableDeferred<Boolean>? = null
+    private var victoryFireworksPending = false
 
     private var campaign: Campaign? = null
     // NavBackStackEntry сохраняет ViewModel при повороте. Очередь не пишется в снимок процесса.
@@ -304,6 +307,12 @@ class GameViewModel(
             task.id to task.targets.map { it in game.found }
         }
         currentCoroutineContext().ensureActive()
+        if (finaleSummary == null) {
+            victoryFireworksPending = false
+        } else if (uiState.value.finaleSummary == null && finaleSummary.isMaster) {
+            // Снимок DataStore может прийти раньше возврата из записи ответа.
+            victoryFireworksPending = finaleTransition?.await() == true
+        }
         if (finaleSummary != null) onLeaveAchievementSession()
         mutableState.update { it.copy(loading = false, loadError = false, game = game,
             tileOrder = if (it.game?.word == game.word) it.tileOrder else LetterOrder.natural(game.word),
@@ -319,7 +328,16 @@ class GameViewModel(
     }
 
     // Черновик живёт только пока открыт экран, даже если ViewModel пережила Activity.
-    fun onScreenClosed() { mutableState.update { it.copy(input = "") } }
+    fun onScreenClosed() {
+        victoryFireworksPending = false
+        mutableState.update { it.copy(input = "") }
+    }
+
+    internal fun takeVictoryFireworks(): Boolean {
+        val pending = victoryFireworksPending
+        victoryFireworksPending = false
+        return pending
+    }
 
     fun onCloseLevelComplete(openNext: Boolean) {
         val event = uiState.value.levelComplete ?: return
@@ -425,12 +443,16 @@ class GameViewModel(
             return
         }
         val noticeSession = achievementSession
+        val transition = CompletableDeferred<Boolean>()
+        finaleTransition = transition
         mutableState.update { it.copy(busy = true) }
         operation = viewModelScope.launch {
             try {
                 val activeCampaign = requireNotNull(campaign)
                 val submitted = progress.submitCampaignAnswerWithTransitions(
                     activeCampaign, requireNotNull(before.campaignLevel).level.number, raw, words.requireIndex())
+                // Миграция может восстановить все звёзды до того, как будет записан флаг финала.
+                transition.complete(submitted.reachedFinale && submitted.levelPassedNow)
                 val submission = Submission(submitted.submission.evaluation.state.game, submitted.submission.result,
                     submitted.submission.missingLetter, submitted.submission.probabilistic)
                 if (submission.result == AnswerResult.EMPTY) {
@@ -483,6 +505,8 @@ class GameViewModel(
             } catch (_: Exception) {
                 mutableState.update { it.copy(message = GameMessage(R.string.game_save_error, type = AlertType.Danger)) }
             } finally {
+                transition.complete(false)
+                finaleTransition = null
                 mutableState.update { it.copy(busy = false) }
             }
         }.also(progress::trackOperation)
@@ -555,6 +579,7 @@ class GameViewModel(
     // Подтверждаем только закрытие: до него событие восстанавливается из DataStore.
     fun onCloseFinale(toLevels: Boolean) {
         if (uiState.value.finaleSummary == null || uiState.value.finaleClosing) return
+        victoryFireworksPending = false
         mutableState.update { it.copy(finaleClosing = true) }
         viewModelScope.launch {
             try {
