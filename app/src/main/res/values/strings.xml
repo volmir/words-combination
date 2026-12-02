@@ -135,7 +135,6 @@
     <string name="levels_master">Мастер — все звёзды собраны!</string>
     <string name="level_crown">Корона: финал кампании достигнут</string>
     <string name="level_stars_label">Звёзды</string>
-    <string name="level_stars_threshold">для открытия нужно: %1$d</string>
     <string name="level_unlock_requirement_all">Чтобы открыть этот уровень, выполните все задания на уровне %1$d.</string>
     <string name="level_unlock_requirement">Чтобы открыть этот уровень, на уровне %1$d выполните %2$d из %3$d заданий.</string>
     <string name="game_level_header">%1$s · уровень %2$d из %3$d</string>
@@ -264,12 +263,10 @@
     <string name="stats_hints_total">Использовано подсказок: %1$d</string>
     <string name="stats_hints_note">Учитываются и бесплатные подсказки</string>
     <string name="stats_achievements_count">Достижения: %1$d из %2$d</string>
-    <string name="stats_achievements_total">Подсказок %1$d · Достижения %2$d из %3$d</string>
     <string name="stats_level_header">Уровень %1$d · %2$s</string>
     <string name="stats_metric_words_label">Найдено слов</string>
     <string name="stats_metric_stars_label">Звёзды</string>
     <string name="stats_achievements_label">Достижения</string>
-    <string name="stats_required">для открытия: %1$d</string>
     <string name="stats_percent_value">%1$d%%</string>
     <string name="stats_hints_value">Подсказок использовано: %1$d</string>
     <string name="stats_details">Подробнее ▾</string>
