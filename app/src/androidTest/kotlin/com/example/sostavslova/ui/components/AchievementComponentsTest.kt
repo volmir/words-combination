@@ -136,7 +136,7 @@ class AchievementComponentsTest {
         compose.setContent { WordsTheme { AchievementIcon(current.value, earned.value, size = 24.dp, compact = true) } }
         val titles = listOf("Без подсказок", "Знаток", "Эрудит", "Энциклопедист", "Длинное слово",
             "Мастер длинных слов", "Гигант мысли")
-        val conditions = listOf("Пройти уровень без подсказок", "Найти восьмую часть слов уровня",
+        val conditions = listOf("Пройти уровень без платных подсказок", "Найти восьмую часть слов уровня",
             "Найти пятую часть слов уровня", "Найти треть слов уровня",
             context.getString(R.string.achievement_long_word_condition, AchievementRules.LONG_WORD_LENGTH),
             context.getString(R.string.achievement_long_word_master_condition,

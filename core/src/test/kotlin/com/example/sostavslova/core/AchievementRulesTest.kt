@@ -34,11 +34,11 @@ class AchievementRulesTest {
         requiredStars: Int = 1,
         taskCount: Int = 2,
         completedTaskIds: Set<String> = emptySet(),
-        hintsUsed: Boolean = true,
+        paidHintsUsed: Boolean = true,
         alreadyEarned: Set<LevelAchievement> = emptySet(),
     ): Set<LevelAchievement> {
         val all = (found.distinct() + words(total)).distinct()
-        return evaluatePool(all, found, requiredStars, taskCount, completedTaskIds, hintsUsed, alreadyEarned)
+        return evaluatePool(all, found, requiredStars, taskCount, completedTaskIds, paidHintsUsed, alreadyEarned)
     }
 
     private fun evaluatePool(
@@ -47,15 +47,16 @@ class AchievementRulesTest {
         requiredStars: Int = 1,
         taskCount: Int = 2,
         completedTaskIds: Set<String> = emptySet(),
-        hintsUsed: Boolean = true,
+        paidHintsUsed: Boolean = true,
         alreadyEarned: Set<LevelAchievement> = emptySet(),
     ): Set<LevelAchievement> = AchievementRules.evaluate(
         level = level(requiredStars, taskCount),
         game = game(all, found),
-        completedTaskIds = completedTaskIds,
-        hints = HintState(),
-        alreadyEarned = alreadyEarned,
-        hintsUsed = hintsUsed,
+        progress = CampaignLevelProgress(
+            completedTaskIds = completedTaskIds,
+            achievements = alreadyEarned,
+            paidHintsUsed = paidHintsUsed,
+        ),
     )
 
     @Test fun shareThresholdRoundsUpUsesLongArithmeticAndRejectsInvalidArguments() {
@@ -127,12 +128,12 @@ class AchievementRulesTest {
 
     @Test fun sharesAndAvailabilityUseUniqueNormalizedWordsOfAtLeastThreeLetters() {
         val state = game(listOf("ЁЖ", "еж", "кот", "КОТ", "рот", "торт"), listOf("КОТ", "кот", "еж"))
-        val earned = AchievementRules.evaluate(level(), state, emptySet(), HintState(), emptySet())
+        val earned = AchievementRules.evaluate(level(), state, CampaignLevelProgress())
         assertEquals(setOf(LevelAchievement.EXPERT, LevelAchievement.COLLECTOR,
             LevelAchievement.EXPLORER), earned)
         assertEquals(emptySet(), AchievementRules.available(game(listOf("я", "еж")), 1, 1))
         assertEquals(emptySet(), AchievementRules.evaluate(
-            level(), game(listOf("я", "еж"), listOf("я", "еж")), emptySet(), HintState(), emptySet()))
+            level(), game(listOf("я", "еж"), listOf("я", "еж")), CampaignLevelProgress()))
     }
 
     @Test fun lengthAchievementsUseSevenAndNineLettersWithSeparateAvailability() {
@@ -200,8 +201,8 @@ class AchievementRulesTest {
             evaluated = setOf(LevelAchievement.EXPERT),
         )
         assertEquals(setOf(LevelAchievement.STRAIGHT_A, LevelAchievement.EXPERT), persisted)
-        val again = AchievementRules.evaluate(level(), game(words(1)), allTasks, HintState(),
-            persisted, hintsUsed = true)
+        val again = AchievementRules.evaluate(level(), game(words(1)), CampaignLevelProgress(
+            completedTaskIds = allTasks, achievements = persisted, paidHintsUsed = true))
         assertEquals(setOf(LevelAchievement.EXPERT), again)
         assertFalse(LevelAchievement.STRAIGHT_A in again)
     }
@@ -217,70 +218,73 @@ class AchievementRulesTest {
         assertEquals(2, visible.size)
     }
 
-    @Test fun noHintsRequiresPassedThresholdAndNoShownStep() {
+    @Test fun noHintsRequiresPassedThresholdAndNoPaidHints() {
         val already = setOf("t1")
         assertFalse(LevelAchievement.NO_HINTS in evaluate(emptyList(), total = 1,
-            completedTaskIds = emptySet(), hintsUsed = false))
+            completedTaskIds = emptySet(), paidHintsUsed = false))
         assertTrue(LevelAchievement.NO_HINTS in evaluate(emptyList(), total = 1,
-            completedTaskIds = already, hintsUsed = false))
+            completedTaskIds = already, paidHintsUsed = false))
         assertFalse(LevelAchievement.NO_HINTS in evaluate(emptyList(), total = 1,
-            completedTaskIds = already, hintsUsed = true))
+            completedTaskIds = already, paidHintsUsed = true))
         // Признак устойчив: старый снимок без поля всё равно трактуется как «подсказка была».
         assertEquals(emptySet(), AchievementRules.evaluate(
-            level(), game(words(1)), already, HintState(shownSteps = 0, paidUnits = 2), emptySet()))
+            level(), game(words(1)), CampaignLevelProgress(
+                completedTaskIds = already, hints = HintState(paidUnits = 2))))
     }
 
-    @Test fun freeFirstT4StepDropsNoHintsAndMarksUsage() {
+    @Test fun freeFirstT4StepStillAllowsNoHintsOnPassing() {
         val target = "торт"
-        val current = CurrentCampaignLevel(
-            level = CampaignLevel(1, "трактор", 1, 1, listOf(CampaignTask.T4("riddle", listOf(target)))),
-            game = GameState("трактор", listOf(target)),
-        )
-        val result = HintRules.next(current, mapOf(target to HintWordData()))
+        val level = CampaignLevel(1, "трактор", 1, 1, listOf(CampaignTask.T4("riddle", listOf(target))))
+        val campaign = Campaign(listOf(Stage(1, 1, 1)), listOf(level))
+        val index = WordIndex(listOf(target))
+        val initial = CampaignProgress()
+        val current = assertNotNull(CampaignRules.openLevel(campaign, initial, 1, index))
+        val result = HintRules.next(current)
         assertEquals(HintStatus.SHOWN, result.status)
         assertEquals(0, result.state.hints.paidUnits)
-        assertTrue(result.state.hints.shownSteps > 0)
-        assertTrue(result.state.hints.ladder.shown.first().stage != HintStage.ANSWER)
-        val solved = TaskRules.submit(result.state, target, countMinLength = 3).evaluation.state
-        assertEquals(setOf("riddle"), solved.completedTaskIds)
-        val earned = AchievementRules.evaluate(current.level, solved.game,
-            solved.completedTaskIds, solved.hints, emptySet(),
-            hintsUsed = result.state.hints.shownSteps > 0 || result.state.hints.paidUnits > 0)
-        assertFalse(LevelAchievement.NO_HINTS in earned)
+        assertEquals(HintRules.budget(current), HintRules.budget(result.state))
+        assertEquals(HintStage.FIRST_LETTER, result.step?.stage)
+        val withHint = CampaignRules.recordLevel(campaign, initial, result.state)
+        assertTrue(withHint.levels.getValue(level.word).hintsUsed)
+        val solved = TaskRules.submit(result.state, target, campaign.countMinLength, index).evaluation.state
+        val passed = CampaignRules.recordLevel(campaign, withHint, solved)
+        assertTrue(CampaignRules.isPassed(level, passed))
+        val reconciled = CampaignProgressReconciler.reconcile(passed, campaign, index).state
+        assertTrue(LevelAchievement.NO_HINTS in reconciled.levels.getValue(level.word).achievements)
     }
 
     @Test fun earnedAchievementsSurviveHintDictionaryAndThresholdChanges() {
         val earned = AchievementRules.evaluate(level(requiredStars = 1), game(words(10), words(10)),
-            setOf("t1", "t2"), HintState(), emptySet(), hintsUsed = false)
+            CampaignLevelProgress(completedTaskIds = setOf("t1", "t2"), paidHintsUsed = false))
         assertTrue(earned.containsAll(listOf(
             LevelAchievement.NO_HINTS, LevelAchievement.EXPERT, LevelAchievement.COLLECTOR,
             LevelAchievement.EXPLORER)))
 
         val after = AchievementRules.evaluate(level(requiredStars = 2), game(emptyList()),
-            emptySet(), HintState(shownSteps = 7, paidUnits = 3), earned, hintsUsed = true)
+            CampaignLevelProgress(hints = HintState(shownSteps = 7, paidUnits = 3),
+                achievements = earned, paidHintsUsed = true))
         assertEquals(earned, after)
         assertEquals(emptyList(), (after - earned).toList())
     }
 
     @Test fun repeatedEvaluationNeverGrantsTheSameAchievementTwice() {
-        val first = evaluate(words(10), total = 10, completedTaskIds = setOf("t1", "t2"), hintsUsed = false)
+        val first = evaluate(words(10), total = 10, completedTaskIds = setOf("t1", "t2"), paidHintsUsed = false)
         val second = evaluate(words(10), total = 10, completedTaskIds = setOf("t1", "t2"),
-            hintsUsed = false, alreadyEarned = first)
+            paidHintsUsed = false, alreadyEarned = first)
         assertEquals(first, second)
     }
 
     @Test fun severalAchievementsAreOrderedAndRepeatIndependentlyOnOtherLevels() {
         val all = (sevenLetterWords + nineLetterWords + words(10)).distinct()
-        val first = AchievementRules.evaluate(level(), game(all, all), setOf("t1", "t2"),
-            HintState(), emptySet(), hintsUsed = false)
+        val passed = CampaignLevelProgress(completedTaskIds = setOf("t1", "t2"), paidHintsUsed = false)
+        val first = AchievementRules.evaluate(level(), game(all, all), passed)
         assertEquals(
             listOf(LevelAchievement.NO_HINTS, LevelAchievement.EXPERT, LevelAchievement.COLLECTOR,
                 LevelAchievement.EXPLORER, LevelAchievement.LONG_WORD, LevelAchievement.LONG_WORD_MASTER,
                 LevelAchievement.GIANT),
             first.toList(),
         )
-        val other = AchievementRules.evaluate(level(), game(all, all), setOf("t1", "t2"),
-            HintState(), emptySet(), hintsUsed = false)
+        val other = AchievementRules.evaluate(level(), game(all, all), passed)
         assertEquals(first, other)
         assertEquals(emptySet(), other - first)
     }
@@ -346,10 +350,9 @@ class AchievementRulesTest {
         val beforeBudget = HintRules.budget(current)
         val beforeStars = CampaignRules.stars(campaign.levels[0], progress)
 
-        val earned = AchievementRules.evaluate(campaign.levels[0], current.game,
-            current.completedTaskIds, current.hints, emptySet(), hintsUsed = true)
-        val again = AchievementRules.evaluate(campaign.levels[0], current.game,
-            current.completedTaskIds, current.hints, earned, hintsUsed = true)
+        val saved = progress.levels.getValue("первый")
+        val earned = AchievementRules.evaluate(campaign.levels[0], current.game, saved)
+        val again = AchievementRules.evaluate(campaign.levels[0], current.game, saved.copy(achievements = earned))
 
         assertEquals(beforeProgress, progress)
         assertEquals(beforeBudget, HintRules.budget(current))

@@ -308,14 +308,7 @@ class ProgressRepository(
             val level = campaign.levels[levelNumber - 1]
             val before = saved.levels[level.word] ?: CampaignLevelProgress()
             val after = next.levels.getValue(level.word)
-            val earned = AchievementRules.evaluate(
-                level = level,
-                game = submitted.evaluation.state.game,
-                completedTaskIds = after.completedTaskIds,
-                hints = after.hints,
-                hintsUsed = after.hintsUsed,
-                alreadyEarned = before.achievements,
-            )
+            val earned = AchievementRules.evaluate(level, submitted.evaluation.state.game, after)
             val fresh = earned - AchievementRules.active(before.achievements)
             if (fresh.isNotEmpty()) {
                 finalState = next.copy(levels = next.levels + (level.word to after.copy(

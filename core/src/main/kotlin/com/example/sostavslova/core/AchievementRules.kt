@@ -80,28 +80,23 @@ object AchievementRules {
 
     /**
      * Множество активных достижений, которые уровень имеет после ответа. Ранее полученные
-     * [alreadyEarned] активные награды сохраняются независимо от текущих условий; новые
+     * активные награды из [progress] сохраняются независимо от текущих условий; новые
      * выдаются только если вид доступен на уровне и выполнено условие. Устаревшая запись
      * STRAIGHT_A не выдаётся и в результат не входит.
-     * [hintsUsed] — устойчивый признак показывавшейся ступени; по умолчанию выводится из
-     * старого снимка, где отдельного поля ещё не было.
      */
     fun evaluate(
         level: CampaignLevel,
         game: GameState,
-        completedTaskIds: Set<String>,
-        hints: HintState,
-        alreadyEarned: Set<LevelAchievement>,
-        hintsUsed: Boolean = hints.shownSteps > 0 || hints.paidUnits > 0,
+        progress: CampaignLevelProgress,
     ): Set<LevelAchievement> {
         val all = admissibleWords(game)
         val found = game.found.map(Alphabet::normalize).toSet().intersect(all)
         val total = all.size
         val available = availability(all)
-        val stars = level.tasks.count { it.id in completedTaskIds }
+        val stars = level.tasks.count { it.id in progress.completedTaskIds }
         val earned = mutableSetOf<LevelAchievement>()
         if (LevelAchievement.NO_HINTS in available &&
-            stars >= level.requiredStars && !hintsUsed) earned += LevelAchievement.NO_HINTS
+            stars >= level.requiredStars && !progress.hasPaidHints) earned += LevelAchievement.NO_HINTS
         if (LevelAchievement.EXPERT in available &&
             meetsShare(found.size, total, EXPERT_NUMERATOR, EXPERT_DENOMINATOR)) earned += LevelAchievement.EXPERT
         if (LevelAchievement.COLLECTOR in available &&
@@ -114,7 +109,7 @@ object AchievementRules {
             longWords >= LONG_WORD_MASTER_COUNT) earned += LevelAchievement.LONG_WORD_MASTER
         if (LevelAchievement.GIANT in available &&
             found.count { it.length >= GIANT_LENGTH } >= GIANT_COUNT) earned += LevelAchievement.GIANT
-        return LevelAchievement.active.filterTo(LinkedHashSet()) { it in earned || it in alreadyEarned }
+        return LevelAchievement.active.filterTo(LinkedHashSet()) { it in earned || it in progress.achievements }
     }
 
     /** Достижения, достижимые на уровне по текущему словарю; устаревшие виды недоступны. */

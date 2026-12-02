@@ -12,7 +12,13 @@ data class CampaignLevelProgress(
     val hintsUsed: Boolean = false,
     /** Номер для переноса только достижений при замене слова; ответы адресуются словом. */
     val achievementLevelNumber: Int? = null,
-)
+    /** Устойчивая история покупок. null — снимок до появления этого поля. */
+    val paidHintsUsed: Boolean? = null,
+) {
+    /** В старом снимке любой след подсказки мог остаться после сброса её счётчика. */
+    val hasPaidHints: Boolean
+        get() = hints.paidUnits > 0 || (paidHintsUsed ?: (hintsUsed || hints.shownSteps > 0))
+}
 
 /**
  * Сохраняемый снимок v2. Граница доступа и оба признака финала не выводятся заново
@@ -115,23 +121,26 @@ object CampaignRules {
         } else {
             progress.highestUnlockedLevel
         }
+        // Неполный/старый снимок игры не возвращает уже потраченный бюджет.
+        val hints = if (evaluated.hints.shownSteps > saved.hints.shownSteps ||
+            (evaluated.hints.shownSteps == saved.hints.shownSteps &&
+                (evaluated.hints.ladder.target != null || saved.hints.ladder.target?.word in evaluated.game.found ||
+                    evaluated.hints.preferredTaskId != saved.hints.preferredTaskId ||
+                    evaluated.hints.ladder.paidSteps != saved.hints.ladder.paidSteps))
+        ) evaluated.hints else saved.hints
         val recorded = progress.copy(
             levels = progress.levels + (level.word to CampaignLevelProgress(
                 found = evaluated.game.found,
                 completedTaskIds = evaluated.completedTaskIds,
                 solvedRiddleTargets = level.tasks.filterIsInstance<CampaignTask.T4>()
                     .flatMap { it.targets }.filter { it in evaluated.game.found }.toSet(),
-                // Неполный/старый снимок игры не возвращает уже потраченный бюджет.
-                hints = if (evaluated.hints.shownSteps > saved.hints.shownSteps ||
-                    (evaluated.hints.shownSteps == saved.hints.shownSteps &&
-                        (evaluated.hints.ladder.target != null || saved.hints.ladder.target?.word in evaluated.game.found ||
-                            evaluated.hints.preferredTaskId != saved.hints.preferredTaskId ||
-                            evaluated.hints.ladder.paidSteps != saved.hints.ladder.paidSteps))
-                ) evaluated.hints else saved.hints,
+                hints = hints,
                 // Признак выставляется в той же записи, что и первый показанный шаг,
                 // и не сбрасывается при смене лестницы, находке цели или пополнении запаса.
                 hintsUsed = saved.hintsUsed || saved.hints.shownSteps > 0 || saved.hints.paidUnits > 0 ||
                     evaluated.hints.shownSteps > 0 || evaluated.hints.paidUnits > 0,
+                // Только покупка увеличивает paidUnits. Сохраняем её вместе с бюджетом.
+                paidHintsUsed = saved.hasPaidHints || hints.paidUnits > saved.hints.paidUnits,
                 achievements = saved.achievements,
                 achievementLevelNumber = level.number.takeIf { saved.achievements.isNotEmpty() },
             )),

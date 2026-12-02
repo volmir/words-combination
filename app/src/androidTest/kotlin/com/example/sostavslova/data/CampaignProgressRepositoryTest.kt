@@ -284,29 +284,43 @@ class CampaignProgressRepositoryTest {
         assertEquals(expected, snapshot().levels.getValue("хлопкопункт").achievements)
     }
 
-    @Test fun freeT4HintUsageSurvivesSolvedTargetTaskSwitchRefillAndReset() = runTest {
-        repository.selectCampaignHintTask(campaign, 1, "riddle", index)
-        val hint = checkNotNull(repository.requestCampaignHint(campaign, 1, 0, index))
-        assertEquals(HintStatus.SHOWN, hint.status)
-        assertEquals(0, hint.state.hints.paidUnits)
-        assertTrue(snapshot().levels.getValue("картотека").hintsUsed)
-        val target = checkNotNull(hint.state.hints.ladder.target).word
-        val remaining = listOf("кот", "торт", "крот", "карта").filter { it != target }
-        for (word in listOf(target) + remaining) {
-            val update = repository.submitCampaignAnswerWithTransitions(campaign, 1, word, index)
+    @Test fun twoFreeT4HintsAllowNoHintsAfterRestartAndReconciliation() = runTest {
+        val level = campaign.levels.first().let { it.copy(requiredStars = it.maxStars) }
+        val strict = campaign.copy(stages = listOf(Stage(1, 1, 1)), levels = listOf(level))
+        repository.migrateCampaign(strict, index)
+        repeat(2) { step ->
+            val hint = checkNotNull(repository.requestCampaignHint(strict, 1, step, index))
+            assertEquals(HintStatus.SHOWN, hint.status)
+            assertEquals(0, hint.state.hints.paidUnits)
+            assertEquals(5, HintRules.budget(hint.state).remaining)
+            val target = checkNotNull(hint.state.hints.ladder.target).word
+            val update = repository.submitCampaignAnswerWithTransitions(strict, 1, target, index)
             assertFalse(update.newAchievements.any { it.second == LevelAchievement.NO_HINTS })
-            assertTrue(snapshot().levels.getValue("картотека").hintsUsed)
         }
-        val open = checkNotNull(CampaignRules.openLevel(campaign, snapshot(), 1, index))
-        assertEquals(1, HintRules.budget(open).earned)
-        repository.selectCampaignHintTask(campaign, 1, "initial", index)
+        val hinted = snapshot()
+        val saved = hinted.levels.getValue(level.word)
+        assertTrue(saved.hintsUsed)
+        assertEquals(false, saved.paidHintsUsed)
+        assertEquals(2, saved.hints.shownSteps)
         restart()
-        assertTrue(snapshot().levels.getValue("картотека").hintsUsed)
+        assertEquals(hinted, snapshot())
+        assertEquals(hinted, repository.migrateCampaign(strict, index))
+        val passed = repository.submitCampaignAnswerWithTransitions(strict, 1, "крот", index)
+        assertTrue(passed.levelPassedNow)
+        assertTrue(1 to LevelAchievement.NO_HINTS in passed.newAchievements)
+        repository.submitCampaignAnswerWithTransitions(strict, 1, "карта", index)
+        val open = checkNotNull(CampaignRules.openLevel(strict, snapshot(), 1, index))
+        assertEquals(1, HintRules.budget(open).earned)
+        assertEquals(6, HintRules.budget(open).remaining)
+        val completed = snapshot()
+        restart()
+        assertEquals(completed, repository.migrateCampaign(strict, index))
         repository.resetCampaignProgress()
         assertTrue(snapshot().levels.isEmpty())
         repository.submitCampaignAnswerWithTransitions(campaign, 1, "крот", index)
         val fresh = snapshot().levels.getValue("картотека")
         assertFalse(fresh.hintsUsed)
+        assertEquals(false, fresh.paidHintsUsed)
         assertEquals(setOf(LevelAchievement.NO_HINTS, LevelAchievement.EXPERT), fresh.achievements)
     }
 
@@ -478,6 +492,7 @@ class CampaignProgressRepositoryTest {
         assertEquals(1, results.count { it?.status == HintStatus.SHOWN })
         val once = snapshot()
         assertEquals(1, once.levels.getValue("картотека").hints.shownSteps)
+        assertEquals(false, once.levels.getValue("картотека").paidHintsUsed)
         restart()
         assertNull(repository.requestCampaignHint(campaign, 1, 0, index))
         assertEquals(once, snapshot())
@@ -485,8 +500,13 @@ class CampaignProgressRepositoryTest {
             List(20) { async(Dispatchers.Default) { repository.requestCampaignHint(campaign, 1, 1, index) } }.map { it.await() }
         }
         assertEquals(1, paidResults.count { it?.status == HintStatus.SHOWN })
-        assertEquals(2, snapshot().levels.getValue("картотека").hints.shownSteps)
-        assertEquals(1, snapshot().levels.getValue("картотека").hints.paidUnits)
+        val paid = snapshot().levels.getValue("картотека")
+        assertEquals(2, paid.hints.shownSteps)
+        assertEquals(1, paid.hints.paidUnits)
+        assertEquals(true, paid.paidHintsUsed)
+        assertTrue(LevelAchievement.NO_HINTS in paid.achievements)
+        restart()
+        assertEquals(paid, repository.migrateCampaign(campaign, index).levels.getValue("картотека"))
     }
 
     @Test fun writeFailureDoesNotPublishAnswerStarsUnlockOrHintCostAndRetrySucceeds() = runTest {
@@ -497,11 +517,33 @@ class CampaignProgressRepositoryTest {
         assertEquals(AnswerResult.CORRECT, answer("крот").result)
         repository.requestCampaignHint(campaign, 1, 0, index) // Бесплатная первая буква T4.
         val before = snapshot()
+        assertEquals(false, before.levels.getValue("картотека").paidHintsUsed)
         store.failNext.set(true)
         assertTrue(runCatching { repository.requestCampaignHint(campaign, 1, 1, index) }.exceptionOrNull() is IOException)
         assertEquals(before, snapshot())
         assertEquals(HintStatus.SHOWN, repository.requestCampaignHint(campaign, 1, 1, index)?.status)
         assertEquals(1, snapshot().levels.getValue("картотека").hints.paidUnits)
+        assertEquals(true, snapshot().levels.getValue("картотека").paidHintsUsed)
+    }
+
+    @Test fun hintRefusedForEmptyBudgetDoesNotRecordAnotherPayment() = runTest {
+        val target = "электрокарт"
+        val words = WordIndex(listOf(target))
+        val level = CampaignLevel(1, "электрокарта", 1, 1, listOf(CampaignTask.T4("riddle", listOf(target))))
+        val model = Campaign(listOf(Stage(1, 1, 1)), listOf(level))
+        repository.selectCampaignHintTask(model, 1, "riddle", words)
+        assertEquals(false, snapshot().levels.getValue(level.word).paidHintsUsed)
+        repeat(6) { step ->
+            val hint = checkNotNull(repository.requestCampaignHint(model, 1, step, words))
+            assertEquals(HintStatus.SHOWN, hint.status)
+            assertEquals(step, hint.state.hints.paidUnits)
+            assertEquals(5 - step, HintRules.budget(hint.state).remaining)
+        }
+        val before = snapshot()
+        val refused = checkNotNull(repository.requestCampaignHint(model, 1, 6, words))
+        assertEquals(HintStatus.BUDGET_EXHAUSTED, refused.status)
+        assertNull(refused.step)
+        assertEquals(before, snapshot())
     }
 
     @Test fun cancellationWhileAnswerWaitsForCommitCannotLoseAcceptedWrite() = runTest {
@@ -694,14 +736,25 @@ class CampaignProgressRepositoryTest {
         assertEquals(HintStatus.SHOWN, repository.requestCampaignHint(strict, 1, 1, words)?.status)
         val hinted = snapshot()
         val hints = hinted.levels.getValue("картотека").hints
+        assertEquals(true, hinted.levels.getValue("картотека").paidHintsUsed)
         assertEquals(2, hints.shownSteps)
         assertEquals(1, hints.paidUnits)
         restart()
         assertEquals(hinted, snapshot())
         assertNull(repository.requestCampaignHint(strict, 1, 1, words))
 
-        submit(1, "кот")
-        val firstPassed = submit(1, "торт")
+        val boughtTarget = checkNotNull(hints.ladder.target).word
+        submit(1, boughtTarget)
+        val otherRiddle = listOf("кот", "торт").single { it != boughtTarget }
+        val nextLadder = checkNotNull(repository.requestCampaignHint(strict, 1, 2, words))
+        assertEquals(HintStatus.SHOWN, nextLadder.status)
+        assertEquals(otherRiddle, nextLadder.state.hints.ladder.target?.word)
+        assertEquals(0, nextLadder.state.hints.ladder.paidSteps)
+        assertEquals(1, nextLadder.state.hints.paidUnits)
+        val switched = snapshot()
+        restart()
+        assertEquals(switched, repository.migrateCampaign(strict, words))
+        val firstPassed = submit(1, otherRiddle)
         assertTrue(firstPassed.levelPassedNow)
         assertTrue(firstPassed.openedNextLevel)
         assertFalse(firstPassed.reachedFinale)

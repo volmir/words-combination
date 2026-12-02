@@ -187,6 +187,7 @@ object CampaignProgressReconciler {
                 achievements = progress.achievements,
                 hintsUsed = progress.hintsUsed || progress.hints.shownSteps > 0 || progress.hints.paidUnits > 0,
                 achievementLevelNumber = number,
+                paidHintsUsed = progress.hasPaidHints,
             )
         }
         return result
@@ -247,30 +248,23 @@ object CampaignProgressReconciler {
         }
         val riddleTargets = level.tasks.filterIsInstance<CampaignTask.T4>()
             .flatMap { it.targets }.filter { it in evaluated.game.found }.toSet()
-        // Старые сохранения не различают потраченный бюджет и сброшенную лестницу,
-        // поэтому признак подсказки выводится из любого ненулевого счётчика.
-        val hintsUsed = old.hintsUsed || old.hints.shownSteps > 0 || old.hints.paidUnits > 0
-        val evaluatedAchievements = AchievementRules.evaluate(
-            level = level,
-            game = evaluated.game,
+        val progress = old.copy(
+            found = evaluated.game.found,
             completedTaskIds = evaluated.completedTaskIds,
             hints = evaluated.hints,
-            alreadyEarned = old.achievements,
-            hintsUsed = hintsUsed,
+            solvedRiddleTargets = riddleTargets,
+            hintsUsed = old.hintsUsed || old.hints.shownSteps > 0 || old.hints.paidUnits > 0,
+            paidHintsUsed = old.hasPaidHints,
         )
+        val evaluatedAchievements = AchievementRules.evaluate(level, evaluated.game, progress)
         val newAchievements = evaluatedAchievements - AchievementRules.active(old.achievements)
         val achievements = AchievementRules.stored(old.achievements, evaluatedAchievements)
         if (newAchievements.isNotEmpty()) {
             changes += ReconciliationChange(level.word, ReconciliationChangeKind.ACHIEVEMENTS_GRANTED,
                 newAchievements.joinToString(",") { it.name })
         }
-        return CampaignLevelProgress(
-            found = evaluated.game.found,
-            completedTaskIds = evaluated.completedTaskIds,
-            hints = evaluated.hints,
-            solvedRiddleTargets = riddleTargets,
+        return progress.copy(
             achievements = achievements,
-            hintsUsed = hintsUsed,
             achievementLevelNumber = level.number.takeIf { achievements.isNotEmpty() },
         )
     }

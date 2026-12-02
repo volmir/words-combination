@@ -2,6 +2,7 @@ package com.example.sostavslova.data
 
 import com.example.sostavslova.core.CampaignLevelProgress
 import com.example.sostavslova.core.CampaignProgress
+import com.example.sostavslova.core.HintState
 import com.example.sostavslova.core.LevelAchievement
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -42,6 +43,22 @@ class CampaignProgressDtoTest {
         assertTrue(decoded.levels.getValue("первый").hintsUsed)
         assertFalse(decoded.levels.getValue("второй").hintsUsed)
         assertEquals(core(), decoded)
+    }
+
+    @Test fun roundTripKeepsFreeAndPaidHintHistorySeparate() {
+        val original = CampaignProgress(levels = mapOf(
+            "первый" to CampaignLevelProgress(
+                hints = HintState(shownSteps = 2), hintsUsed = true, paidHintsUsed = false,
+            ),
+            "второй" to CampaignLevelProgress(
+                hints = HintState(shownSteps = 2, paidUnits = 1), hintsUsed = true, paidHintsUsed = true,
+            ),
+        ))
+        val raw = json.encodeToString(CampaignProgressDto.fromCore(original))
+        val decoded = json.decodeFromString<CampaignProgressDto>(raw).toCore()
+        assertEquals(original, decoded)
+        assertFalse(decoded.levels.getValue("первый").hasPaidHints)
+        assertTrue(decoded.levels.getValue("второй").hasPaidHints)
     }
 
     @Test fun unknownAchievementNamesAreIgnoredWithoutFailingRead() {

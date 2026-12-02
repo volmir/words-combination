@@ -368,18 +368,26 @@ class CampaignProgressReconcilerTest {
         fun reconciled(hints: HintState) = CampaignProgressReconciler.reconcile(
             CampaignProgress(levels = mapOf(source to levelProgress(listOf("каре"), emptySet(), hints))),
             campaign, index,
-        )
-        assertTrue(reconciled(HintState(shownSteps = 2)).state.levels.getValue(source).hintsUsed)
-        assertTrue(reconciled(HintState(paidUnits = 1)).state.levels.getValue(source).hintsUsed)
-        assertFalse(reconciled(HintState()).state.levels.getValue(source).hintsUsed)
+        ).state.levels.getValue(source)
+        val shown = reconciled(HintState(shownSteps = 2))
+        assertTrue(shown.hintsUsed)
+        assertEquals(true, shown.paidHintsUsed)
+        val paid = reconciled(HintState(paidUnits = 1))
+        assertTrue(paid.hintsUsed)
+        assertEquals(true, paid.paidHintsUsed)
+        val unused = reconciled(HintState())
+        assertFalse(unused.hintsUsed)
+        assertEquals(false, unused.paidHintsUsed)
     }
 
     @Test fun achievementsSurviveSourceReplacementAndRestartWithNoPreviousCampaign() {
         val old = campaign("рекуперация", "опровержение")
         val earned = setOf(LevelAchievement.EXPERT, LevelAchievement.GIANT)
         val seed = CampaignProgress(levels = mapOf(
-            "рекуперация" to CampaignLevelProgress(achievements = earned, hintsUsed = true),
-            "опровержение" to CampaignLevelProgress(achievements = setOf(LevelAchievement.COLLECTOR)),
+            "рекуперация" to CampaignLevelProgress(achievements = earned, hintsUsed = true, paidHintsUsed = true),
+            "опровержение" to CampaignLevelProgress(
+                achievements = setOf(LevelAchievement.COLLECTOR), hintsUsed = true, paidHintsUsed = false,
+            ),
         ), highestUnlockedLevel = 2)
         val saved = CampaignProgressReconciler.reconcile(seed, old, index).state
         val changed = campaign("хлопкопункт", "опровержение")
@@ -388,6 +396,7 @@ class CampaignProgressReconcilerTest {
         val replacement = first.state.levels.getValue("хлопкопункт")
         assertEquals(earned, replacement.achievements)
         assertTrue(replacement.hintsUsed)
+        assertEquals(true, replacement.paidHintsUsed)
         assertTrue(replacement.found.isEmpty())
         assertTrue(replacement.completedTaskIds.isEmpty())
         assertEquals(saved.levels.getValue("опровержение"), first.state.levels.getValue("опровержение"))
@@ -401,6 +410,7 @@ class CampaignProgressReconcilerTest {
         assertEquals(earned, fullReplacement.state.levels.getValue("хлопкопункт").achievements)
         assertEquals(setOf(LevelAchievement.COLLECTOR),
             fullReplacement.state.levels.getValue("селитроварня").achievements)
+        assertEquals(false, fullReplacement.state.levels.getValue("селитроварня").paidHintsUsed)
     }
 
     @Test fun sourceReplacementWithKnownHistoryRetainsAchievementsButNotAnswers() {
@@ -418,7 +428,9 @@ class CampaignProgressReconcilerTest {
 
     @Test fun unaddressableAchievementsRemainStoredWithoutAffectingOtherLevels() {
         val target = campaign("рекуперация")
-        val orphan = CampaignLevelProgress(achievements = setOf(LevelAchievement.GIANT), hintsUsed = true)
+        val orphan = CampaignLevelProgress(
+            achievements = setOf(LevelAchievement.GIANT), hintsUsed = true, paidHintsUsed = true,
+        )
         val result = CampaignProgressReconciler.reconcile(
             CampaignProgress(levels = mapOf("прежнее" to orphan.copy(found = listOf("кот")))), target, index)
         assertEquals(listOf("прежнее"), result.resetLevels.map { it.word })

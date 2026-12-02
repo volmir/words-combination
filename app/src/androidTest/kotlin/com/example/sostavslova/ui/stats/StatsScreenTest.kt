@@ -177,7 +177,7 @@ class StatsScreenTest {
                 val icon = compose.onNodeWithTag("stats_achievement_7_$name")
                 if (earned) icon.assertContentDescriptionEquals("Достижение «$title»: получено")
                 else icon.assertContentDescriptionEquals(
-                    "Достижение «$title»: не получено. Условие: Пройти уровень без подсказок")
+                    "Достижение «$title»: не получено. Условие: Пройти уровень без платных подсказок")
                 // Проверяем настоящий touch: семантический performClick не проверяет поглощение жеста ребёнком.
                 icon.performScrollTo().performTouchInput { click() }
                 compose.onNodeWithTag("achievement_dialog").assertIsDisplayed()

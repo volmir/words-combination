@@ -415,8 +415,25 @@ class CampaignRulesTest {
         val saved = CampaignRules.recordLevel(campaign, CampaignProgress(), free.state)
             .levels.getValue(level.word)
         assertTrue(saved.hintsUsed)
+        assertEquals(false, saved.paidHintsUsed)
         assertFalse(LevelAchievement.NO_HINTS in AchievementRules.evaluate(
-            level, free.state.game, saved.completedTaskIds, saved.hints,
-            emptySet(), hintsUsed = saved.hintsUsed))
+            level, free.state.game, saved))
+    }
+
+    @Test fun paidHistorySurvivesARecordedSnapshotWithoutHintCounters() {
+        val level = CampaignLevel(1, "крот", 1, 1, listOf(CampaignTask.T4("riddle", listOf("кот"))))
+        val campaign = Campaign(listOf(Stage(1, 1, 1)), listOf(level))
+        val progress = CampaignProgress(levels = mapOf(
+            level.word to CampaignLevelProgress(hintsUsed = true, paidHintsUsed = true),
+        ))
+        val current = assertNotNull(CampaignRules.openLevel(campaign, progress, 1, index))
+        val solved = TaskRules.submit(current, "кот", campaign.countMinLength, index).evaluation.state
+        val recorded = CampaignRules.recordLevel(campaign, progress, solved)
+        val reconciled = CampaignProgressReconciler.reconcile(recorded, campaign, index).state
+        val saved = reconciled.levels.getValue(level.word)
+        assertTrue(CampaignRules.isPassed(level, reconciled))
+        assertEquals(0, saved.hints.paidUnits)
+        assertEquals(true, saved.paidHintsUsed)
+        assertFalse(LevelAchievement.NO_HINTS in saved.achievements)
     }
 }

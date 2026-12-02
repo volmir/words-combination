@@ -68,6 +68,7 @@ internal data class CampaignLevelProgressDto(
     /** null — старое сохранение без поля; признак выводится из счётчиков подсказок. */
     val hintsUsed: Boolean? = null,
     val achievementLevelNumber: Int? = null,
+    val paidHintsUsed: Boolean? = null,
 ) {
     fun toCore(): CampaignLevelProgress {
         val restoredHints = hints.toCore()
@@ -81,6 +82,7 @@ internal data class CampaignLevelProgressDto(
             }.toSet(),
             hintsUsed = hintsUsed ?: (restoredHints.shownSteps > 0 || restoredHints.paidUnits > 0),
             achievementLevelNumber = achievementLevelNumber,
+            paidHintsUsed = paidHintsUsed,
         )
     }
 
@@ -93,6 +95,7 @@ internal data class CampaignLevelProgressDto(
             achievements = state.achievements.map { it.name }.toSet(),
             hintsUsed = state.hintsUsed,
             achievementLevelNumber = state.achievementLevelNumber,
+            paidHintsUsed = state.paidHintsUsed,
         )
     }
 }
