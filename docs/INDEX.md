@@ -17,6 +17,7 @@
 | `fdroiddata/FDROID_REVIEW_2026_11_25.md` | действует | — |
 | `PROJECT_STATUS.md` | действует | — |
 | `dictionary_campaign_review/INT-03.md` | установка и проверка текущего пакета | — |
+| `dictionary_campaign_review/INT-04.md` | воспроизводимость и регрессии текущего пакета | — |
 | `dictionary_campaign_review/INT-02-source-contract.json` | юридический (68 текстов CC0, решение и аудит) | — |
 | `RELEASE_PROCESS.md` | действует (подготовка, публикация, F-Droid MR) | — |
 | `FDROID_MAIN_INTEGRATION.md` | отчёт переноса проверенного процесса в main | — |
