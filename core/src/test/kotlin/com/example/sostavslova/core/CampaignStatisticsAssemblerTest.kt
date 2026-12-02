@@ -123,15 +123,33 @@ class CampaignStatisticsAssemblerTest {
             found = listOf("рот"), completedTaskIds = setOf("a", "b"), achievements = earned)))
         val row = result.levels.first()
         assertEquals(earned, row.achievements)
+        // Полученное «Длинное слово» остаётся видимым, хотя на этом словаре цель недоступна.
         assertEquals(setOf(LevelAchievement.NO_HINTS, LevelAchievement.EXPERT, LevelAchievement.COLLECTOR,
-            LevelAchievement.EXPLORER), row.achievementsAvailable)
+            LevelAchievement.EXPLORER, LevelAchievement.LONG_WORD), row.achievementsAvailable)
         assertEquals(2, result.achievementsEarned)
-        assertEquals(12, result.achievementsTotal)
+        assertEquals(13, result.achievementsTotal)
+        assertTrue(result.levels.all { it.achievements.size <= it.achievementsAvailable.size })
         assertEquals(emptySet<LevelAchievement>(), result.levels[1].achievements)
 
         val withoutWords = CampaignStatisticsAssembler.assemble(campaign, CampaignProgress(), WordIndex(emptyList()))
         assertEquals(0, withoutWords.achievementsTotal)
         assertEquals(0, withoutWords.achievementsEarned)
+    }
+
+    @Test fun earnedButUnavailableAchievementIsVisibleAndCountedWithoutExceedingTotal() {
+        val result = assemble(progress(
+            1 to CampaignLevelProgress(achievements = setOf(LevelAchievement.GIANT)),
+            2 to CampaignLevelProgress(achievements = setOf(LevelAchievement.LONG_WORD_MASTER)),
+        ))
+        val first = result.levels[0]
+        val second = result.levels[1]
+        assertTrue(LevelAchievement.GIANT in first.achievementsAvailable)
+        assertTrue(LevelAchievement.LONG_WORD_MASTER in second.achievementsAvailable)
+        assertEquals(first.achievements, first.achievements.intersect(first.achievementsAvailable))
+        assertEquals(second.achievements, second.achievements.intersect(second.achievementsAvailable))
+        assertEquals(2, result.achievementsEarned)
+        assertEquals(14, result.achievementsTotal)
+        assertTrue(result.achievementsEarned <= result.achievementsTotal)
     }
 
     @Test fun savedRetiredAchievementIsNotCountedShownOrAddedToAvailable() {

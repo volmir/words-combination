@@ -210,16 +210,18 @@ class CampaignProgressRepositoryTest {
     @Test fun achievementsAreGrantedInAnswerTransactionAndNeverRepeated() = runTest {
         val first = repository.submitCampaignAnswerWithTransitions(campaign, 1, "крот", index)
         assertEquals(AnswerResult.CORRECT, first.submission.result)
-        assertEquals(listOf(1 to LevelAchievement.NO_HINTS), first.newAchievements)
+        assertEquals(listOf(1 to LevelAchievement.NO_HINTS, 1 to LevelAchievement.EXPERT),
+            first.newAchievements)
         assertEquals(1, store.calls.get())
 
         val second = repository.submitCampaignAnswerWithTransitions(campaign, 1, "карта", index)
-        assertEquals(listOf(1 to LevelAchievement.EXPERT), second.newAchievements)
+        assertEquals(listOf(1 to LevelAchievement.COLLECTOR, 1 to LevelAchievement.EXPLORER),
+            second.newAchievements)
         val third = repository.submitCampaignAnswerWithTransitions(campaign, 1, "река", index)
-        assertEquals(listOf(1 to LevelAchievement.COLLECTOR), third.newAchievements)
+        assertTrue(third.newAchievements.isEmpty())
         val saved = snapshot().levels.getValue("картотека")
-        assertEquals(setOf(LevelAchievement.NO_HINTS, LevelAchievement.EXPERT, LevelAchievement.COLLECTOR),
-            saved.achievements)
+        assertEquals(setOf(LevelAchievement.NO_HINTS, LevelAchievement.EXPERT,
+            LevelAchievement.COLLECTOR, LevelAchievement.EXPLORER), saved.achievements)
         assertEquals(listOf("крот", "карта", "река"), saved.found)
         // Выдача только читает звёзды, доступ и бюджет подсказок.
         val after = snapshot()
@@ -234,9 +236,11 @@ class CampaignProgressRepositoryTest {
         assertEquals(saved, snapshot().levels.getValue("картотека"))
 
         val otherLevel = repository.submitCampaignAnswerWithTransitions(campaign, 2, "крот", index)
-        assertEquals(listOf(2 to LevelAchievement.NO_HINTS), otherLevel.newAchievements)
+        assertEquals(listOf(2 to LevelAchievement.NO_HINTS, 2 to LevelAchievement.EXPERT),
+            otherLevel.newAchievements)
         assertEquals(saved, snapshot().levels.getValue("картотека"))
-        assertEquals(setOf(LevelAchievement.NO_HINTS), snapshot().levels.getValue("электрокарта").achievements)
+        assertEquals(setOf(LevelAchievement.NO_HINTS, LevelAchievement.EXPERT),
+            snapshot().levels.getValue("электрокарта").achievements)
     }
 
     @Test fun firstHintStepSetsPersistentFlagInTheSameWrite() = runTest {
@@ -257,7 +261,7 @@ class CampaignProgressRepositoryTest {
             CampaignLevel(i + 1, word, 1, 1, listOf(CampaignTask.T1("count", 1)))
         })
         val expected = setOf(LevelAchievement.NO_HINTS, LevelAchievement.EXPERT,
-            LevelAchievement.COLLECTOR, LevelAchievement.LONG_WORD)
+            LevelAchievement.COLLECTOR, LevelAchievement.EXPLORER, LevelAchievement.LONG_WORD)
         for (number in 1..2) {
             val update = repository.submitCampaignAnswerWithTransitions(original, number, "абвгдеж", words)
             assertEquals(expected.map { number to it }, update.newAchievements)
@@ -276,7 +280,7 @@ class CampaignProgressRepositoryTest {
         restart()
         assertEquals(migrated, repository.migrateCampaign(replacement, words))
         val repeat = repository.submitCampaignAnswerWithTransitions(replacement, 2, "абв", words)
-        assertEquals(listOf(2 to LevelAchievement.EXPLORER), repeat.newAchievements)
+        assertTrue(repeat.newAchievements.isEmpty())
         assertEquals(expected, snapshot().levels.getValue("хлопкопункт").achievements)
     }
 
@@ -303,7 +307,7 @@ class CampaignProgressRepositoryTest {
         repository.submitCampaignAnswerWithTransitions(campaign, 1, "крот", index)
         val fresh = snapshot().levels.getValue("картотека")
         assertFalse(fresh.hintsUsed)
-        assertEquals(setOf(LevelAchievement.NO_HINTS), fresh.achievements)
+        assertEquals(setOf(LevelAchievement.NO_HINTS, LevelAchievement.EXPERT), fresh.achievements)
     }
 
     @Test fun repeatedMigrationOfUnaddressableAchievementsDoesNotCreateMoreArchives() = runTest {
@@ -673,7 +677,8 @@ class CampaignProgressRepositoryTest {
             stages = listOf(Stage(1, 1, 1), Stage(2, 2, 2)),
             levels = campaign.levels.map { it.copy(stage = it.number, requiredStars = it.maxStars) },
         )
-        val longAnswers = listOf("электрокарт", "электрокар", "электрокат")
+        val longAnswers = listOf("электрокарт", "электрокар", "электрокат",
+            "электрократ", "электрокатр", "электрокара")
         val words = WordIndex(listOf("крот", "кот", "торт", "карта", "река", "актер") + longAnswers)
         suspend fun submit(level: Int, word: String) =
             repository.submitCampaignAnswerWithTransitions(strict, level, word, words)

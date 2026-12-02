@@ -264,7 +264,8 @@ class CampaignProgressReconcilerTest {
 
     @Test fun retroactiveAchievementsAreGrantedByFoundWordsAndStarsDuringReconciliation() {
         val source = "абвгдежзий"
-        val richWords = listOf("абвгд", "бвгд", "абвгдеж", "бвгдежзи", "вгдежзий", "абвгдежзи")
+        val richWords = listOf("абвгд", "бвгд", "абвгдеж", "бвгдежзи", "вгдежзий", "абвгдежзи",
+            "абвгдежз", "бвгдежзий")
         val richIndex = WordIndex(richWords)
         val campaignWithOptionalTasks = Campaign(
             listOf(Stage(1, 1, 1)),
@@ -347,11 +348,13 @@ class CampaignProgressReconcilerTest {
         ), highestUnlockedLevel = 2, campaignId = CampaignIdentity.of(old))
         val result = CampaignProgressReconciler.reconcile(saved, new, index, previousCampaign = old)
         val firstLevel = result.state.levels.getValue(firstWord)
-        assertEquals(setOf(LevelAchievement.EXPERT, LevelAchievement.GIANT, LevelAchievement.NO_HINTS),
+        assertEquals(setOf(LevelAchievement.EXPERT, LevelAchievement.GIANT, LevelAchievement.NO_HINTS,
+            LevelAchievement.COLLECTOR),
             firstLevel.achievements)
         assertTrue(firstLevel.hintsUsed)
         assertFalse(result.changes.any {
-            it.kind == ReconciliationChangeKind.ACHIEVEMENTS_GRANTED && it.levelWord == firstWord
+            it.kind == ReconciliationChangeKind.ACHIEVEMENTS_GRANTED && it.levelWord == firstWord &&
+                it.detail?.contains(LevelAchievement.GIANT.name) == true
         })
         // Смена исходного слова другого уровня архивирует только его прогресс.
         assertEquals(listOf(secondWord), result.resetLevels.map { it.word })

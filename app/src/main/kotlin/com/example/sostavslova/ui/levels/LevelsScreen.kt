@@ -53,6 +53,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.sostavslova.core.AchievementRules
 import com.example.sostavslova.core.CampaignRules
 import com.example.sostavslova.core.LevelThresholdKind
 import com.example.sostavslova.R
@@ -234,9 +235,10 @@ private fun stageName(number: Int): String = stringResource(when (number) {
 @Composable
 private fun LevelButton(item: LevelUiState, enabled: Boolean, onClick: () -> Unit) {
     val stars = starsStateDescription(item.stars, item.maxStars, item.requiredStars)
-    val achievements = if (item.unlocked && item.achievementsAvailable.isNotEmpty()) {
+    val visibleAchievements = AchievementRules.visible(item.achievementsAvailable, item.achievements)
+    val achievements = if (item.unlocked && visibleAchievements.isNotEmpty()) {
         stringResource(R.string.level_achievements,
-            item.achievements.count { it in item.achievementsAvailable }, item.achievementsAvailable.size)
+            item.achievements.count { it in visibleAchievements }, visibleAchievements.size)
     } else null
     val description = achievements?.let { stringResource(R.string.level_progress_description, stars, it) } ?: stars
     val palette = LocalWordsPalette.current
@@ -259,8 +261,8 @@ private fun LevelButton(item: LevelUiState, enabled: Boolean, onClick: () -> Uni
             val starsLabel = stringResource(R.string.level_stars_label)
             if (achievements != null) {
                 val compactAchievements = stringResource(R.string.level_achievements_compact,
-                    item.achievements.count { achievement -> achievement in item.achievementsAvailable },
-                    item.achievementsAvailable.size)
+                    item.achievements.count { achievement -> achievement in visibleAchievements },
+                    visibleAchievements.size)
                 val textMeasurer = rememberTextMeasurer()
                 val density = LocalDensity.current
                 val textWidth = with(density) {

@@ -82,13 +82,14 @@ class LevelsViewModel(
                 progress.observeCampaignProgress().collect { saved ->
                     val recommended = CampaignRules.continueLevel(campaign, saved).number
                     val items = campaign.levels.map { level ->
+                        val earned = AchievementRules.active(saved.levels[level.word]?.achievements.orEmpty())
                         LevelUiState(level.number, level.word, CampaignRules.stars(level, saved),
                             LevelRouteRules.isUnlocked(level.number, campaign, saved), level.maxStars,
                             level.requiredStars, level.stage, recommended == level.number,
                             saved.finaleReached && level.number == campaign.levels.last().number,
-                            achievements = AchievementRules.active(
-                                saved.levels[level.word]?.achievements.orEmpty()),
-                            achievementsAvailable = available.getValue(level.number))
+                            achievements = earned,
+                            achievementsAvailable = AchievementRules.visible(
+                                available.getValue(level.number), earned))
                     }
                     val showWelcome = if (items.isNotEmpty()) resolveWelcomeAfterReady() else false
                     mutableState.update { it.copy(loading = false, levels = items, stages = campaign.stages,

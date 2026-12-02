@@ -390,7 +390,7 @@ class GameViewModelTest {
         assertEquals(listOf("карта"), progress.observeCampaignProgress().first().levels.getValue("картотека").found)
     }
 
-    @Test fun campaignAnswerWithoutNewStarsEmitsNoStarNotice() = runTest {
+    @Test fun campaignAnswerWithoutNewStarsStillEmitsAchievementNotice() = runTest {
         val campaignLevels = LevelsRepository(readCampaign = { miniCampaignJson })
         val campaignWords = WordRepository({ "карта\nкрот\nкот\nторт\nрот" })
         val model = model(wordRepository = campaignWords, levelRepository = campaignLevels)
@@ -398,6 +398,8 @@ class GameViewModelTest {
         val answered = model.answer("рот")
         assertEquals(listOf("рот"), answered.game?.found)
         assertEquals(0, answered.campaignLevel?.completedTaskIds?.size)
+        assertEquals(awardMessage(0, false, listOf(LevelAchievement.EXPERT,
+            LevelAchievement.COLLECTOR)), model.event())
         assertNull(withContext(Dispatchers.Default) { withTimeoutOrNull(200) { model.events.first() } })
     }
 
@@ -408,7 +410,8 @@ class GameViewModelTest {
         model.ready()
         val answered = model.answer("торт")
         assertEquals(setOf("long"), answered.campaignLevel?.completedTaskIds)
-        assertStarEvent(model.event(), 1)
+        assertStarEvent(model.event(), 1, achievements = listOf(LevelAchievement.EXPERT,
+            LevelAchievement.COLLECTOR))
         assertNull(withContext(Dispatchers.Default) { withTimeoutOrNull(200) { model.events.first() } })
     }
 
@@ -416,10 +419,11 @@ class GameViewModelTest {
         val model = model()
         model.ready()
         model.answer("торт")
-        assertStarEvent(model.event(), 1)
+        assertStarEvent(model.event(), 1, achievements = listOf(LevelAchievement.EXPERT,
+            LevelAchievement.COLLECTOR))
         val answered = model.answer("рот")
         assertEquals(setOf("long"), answered.campaignLevel?.completedTaskIds)
-        assertEquals(awardMessage(0, false, listOf(LevelAchievement.EXPERT)), model.event())
+        assertEquals(awardMessage(0, false, listOf(LevelAchievement.EXPLORER)), model.event())
         assertNull(withContext(Dispatchers.Default) { withTimeoutOrNull(200) { model.events.first() } })
         model.answer("рот")
         withContext(Dispatchers.Main) { model.onGameOpened() }
@@ -434,7 +438,8 @@ class GameViewModelTest {
         model.ready()
         val answered = model.answer("карта")
         assertEquals(setOf("initial", "long"), answered.campaignLevel?.completedTaskIds)
-        assertStarEvent(model.event(), 2)
+        assertStarEvent(model.event(), 2, achievements = listOf(LevelAchievement.EXPERT,
+            LevelAchievement.COLLECTOR))
         assertNull(withContext(Dispatchers.Default) { withTimeoutOrNull(200) { model.events.first() } })
     }
 
@@ -501,7 +506,8 @@ class GameViewModelTest {
         assertNull(answered.levelComplete)
         val finale = requireNotNull(answered.finaleSummary)
         assertEquals(15, finale.totalLevels)
-        assertStarEvent(model.event(), 2, achievements = listOf(LevelAchievement.NO_HINTS))
+        assertStarEvent(model.event(), 2, achievements = listOf(LevelAchievement.NO_HINTS,
+            LevelAchievement.EXPERT, LevelAchievement.COLLECTOR))
         assertNull(withContext(Dispatchers.Default) { withTimeoutOrNull(200) { model.events.first() } })
 
         // Поворот и повторный onGameOpened не открывают второй диалог и не выдают награды снова.
@@ -970,7 +976,8 @@ class GameViewModelTest {
         assertEquals(1, writes.get())
         assertEquals(2, state.campaignLevel?.completedTaskIds?.size)
         assertEquals(2, requireNotNull(state.levelComplete).summary.stars)
-        assertEquals(listOf(LevelAchievement.NO_HINTS),
+        assertEquals(listOf(LevelAchievement.NO_HINTS, LevelAchievement.EXPERT,
+            LevelAchievement.COLLECTOR),
             requireNotNull(state.levelComplete).summary.newAchievements.toList())
         // Подсказка во время busy не расходует бюджет и не открывает ступень.
         assertEquals(0, state.campaignLevel?.hints?.shownSteps)
@@ -979,7 +986,8 @@ class GameViewModelTest {
         val saved = repository.observeCampaignProgress().first().levels.getValue("картотека")
         assertEquals(listOf("карта"), saved.found)
         assertEquals(2, saved.completedTaskIds.size)
-        assertEquals(setOf(LevelAchievement.NO_HINTS), saved.achievements)
+        assertEquals(setOf(LevelAchievement.NO_HINTS, LevelAchievement.EXPERT,
+            LevelAchievement.COLLECTOR), saved.achievements)
 
         withContext(Dispatchers.Main) { model.onCloseLevelComplete(false) }
         val before = repository.observeCampaignProgress().first()

@@ -2,12 +2,17 @@ package com.example.sostavslova.core
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** Правила выдачи семи активных достижений за уровень; пороги берутся из AchievementRules. */
 class AchievementRulesTest {
+    private val sevenLetterWords = listOf("абвгдеж", "бвгдежз", "вгдежзи", "гдежзий", "дежзийк", "ежзийкл")
+    private val nineLetterWords = listOf("абвгдежзи", "бвгдежзий")
+
     private fun level(requiredStars: Int = 1, taskCount: Int = 2) = CampaignLevel(
         number = 1,
         word = "образец",
@@ -33,83 +38,145 @@ class AchievementRulesTest {
         alreadyEarned: Set<LevelAchievement> = emptySet(),
     ): Set<LevelAchievement> {
         val all = (found.distinct() + words(total)).distinct()
-        return AchievementRules.evaluate(
-            level = level(requiredStars, taskCount),
-            game = game(all, found),
-            completedTaskIds = completedTaskIds,
-            hints = HintState(),
-            alreadyEarned = alreadyEarned,
-            hintsUsed = hintsUsed,
-        )
+        return evaluatePool(all, found, requiredStars, taskCount, completedTaskIds, hintsUsed, alreadyEarned)
+    }
+
+    private fun evaluatePool(
+        all: List<String>,
+        found: List<String> = all,
+        requiredStars: Int = 1,
+        taskCount: Int = 2,
+        completedTaskIds: Set<String> = emptySet(),
+        hintsUsed: Boolean = true,
+        alreadyEarned: Set<LevelAchievement> = emptySet(),
+    ): Set<LevelAchievement> = AchievementRules.evaluate(
+        level = level(requiredStars, taskCount),
+        game = game(all, found),
+        completedTaskIds = completedTaskIds,
+        hints = HintState(),
+        alreadyEarned = alreadyEarned,
+        hintsUsed = hintsUsed,
+    )
+
+    @Test fun shareThresholdRoundsUpUsesLongArithmeticAndRejectsInvalidArguments() {
+        assertNull(AchievementRules.shareThreshold(0, 1, 8))
+        assertEquals(1, AchievementRules.shareThreshold(1, 1, 8))
+        assertEquals(1, AchievementRules.shareThreshold(8, 1, 8))
+        assertEquals(2, AchievementRules.shareThreshold(9, 1, 8))
+        assertEquals(14, AchievementRules.shareThreshold(111, 1, 8))
+        assertEquals(79, AchievementRules.shareThreshold(631, 1, 8))
+        assertEquals(1, AchievementRules.shareThreshold(1, 1, 5))
+        assertEquals(23, AchievementRules.shareThreshold(111, 1, 5))
+        assertEquals(127, AchievementRules.shareThreshold(631, 1, 5))
+        assertEquals(1, AchievementRules.shareThreshold(1, 1, 3))
+        assertEquals(37, AchievementRules.shareThreshold(111, 1, 3))
+        assertEquals(211, AchievementRules.shareThreshold(631, 1, 3))
+        assertEquals(Int.MAX_VALUE,
+            AchievementRules.shareThreshold(Int.MAX_VALUE, Int.MAX_VALUE, Int.MAX_VALUE))
+
+        for (args in listOf(
+            Triple(-1, 1, 3),
+            Triple(1, -1, 3),
+            Triple(1, 1, 0),
+            Triple(1, 1, -3),
+            Triple(1, 4, 3),
+        )) {
+            assertFailsWith<IllegalArgumentException>("$args") {
+                AchievementRules.shareThreshold(args.first, args.second, args.third)
+            }
+        }
     }
 
     @Test fun fractionalThresholdsAreCeilAndNeverFireOnEmptyDictionary() {
+        assertFalse(AchievementRules.meetsShare(12, 100, 1, 8))
+        assertTrue(AchievementRules.meetsShare(13, 100, 1, 8))
+        assertFalse(AchievementRules.meetsShare(19, 100, 1, 5))
+        assertTrue(AchievementRules.meetsShare(20, 100, 1, 5))
         assertFalse(AchievementRules.meetsShare(33, 100, 1, 3))
         assertTrue(AchievementRules.meetsShare(34, 100, 1, 3))
-        assertFalse(AchievementRules.meetsShare(49, 100, 1, 2))
-        assertTrue(AchievementRules.meetsShare(50, 100, 1, 2))
-        assertFalse(AchievementRules.meetsShare(66, 100, 2, 3))
-        assertTrue(AchievementRules.meetsShare(67, 100, 2, 3))
         assertTrue(AchievementRules.meetsShare(1, 3, 1, 3))
         assertFalse(AchievementRules.meetsShare(0, 3, 1, 3))
         assertFalse(AchievementRules.meetsShare(0, 0, 1, 3))
         assertFalse(AchievementRules.meetsShare(1, 0, 1, 3))
+        assertFalse(AchievementRules.meetsShare(-1, 100, 1, 3))
 
-        // total == 0 проверен отдельно: он не даёт долевых достижений ни при каком found.
-        for (total in 1..120) {
-            for ((numerator, denominator) in listOf(1 to 3, 1 to 2, 2 to 3, 3 to 3)) {
-                val ceil = (total * numerator + denominator - 1) / denominator
+        // Границы всех долей проверены на полном переборе: округление только вверх.
+        for (total in listOf(0, 1, 8, 111, 631) + (1..40)) {
+            for ((numerator, denominator) in listOf(1 to 8, 1 to 5, 1 to 3, 3 to 3)) {
+                val threshold = AchievementRules.shareThreshold(total, numerator, denominator)
                 for (found in 0..total) {
-                    assertEquals(found >= ceil, AchievementRules.meetsShare(found, total, numerator, denominator),
+                    assertEquals(threshold != null && found >= threshold,
+                        AchievementRules.meetsShare(found, total, numerator, denominator),
                         "found=$found total=$total share=$numerator/$denominator")
                 }
             }
         }
-
+        // total == 0 не даёт долевых достижений ни при каком found.
         assertEquals(emptySet(), evaluate(found = emptyList(), total = 0))
     }
 
     @Test fun expertCollectorAndExplorerUseExactFractionBoundaries() {
         val all = words(100)
-        assertFalse(LevelAchievement.EXPERT in evaluate(all.take(33), total = 100))
-        assertTrue(LevelAchievement.EXPERT in evaluate(all.take(34), total = 100))
-        assertFalse(LevelAchievement.COLLECTOR in evaluate(all.take(49), total = 100))
-        assertTrue(LevelAchievement.COLLECTOR in evaluate(all.take(50), total = 100))
-        assertFalse(LevelAchievement.EXPLORER in evaluate(all.take(66), total = 100))
-        assertTrue(LevelAchievement.EXPLORER in evaluate(all.take(67), total = 100))
+        assertFalse(LevelAchievement.EXPERT in evaluate(all.take(12), total = 100))
+        assertTrue(LevelAchievement.EXPERT in evaluate(all.take(13), total = 100))
+        assertFalse(LevelAchievement.COLLECTOR in evaluate(all.take(19), total = 100))
+        assertTrue(LevelAchievement.COLLECTOR in evaluate(all.take(20), total = 100))
+        assertFalse(LevelAchievement.EXPLORER in evaluate(all.take(33), total = 100))
+        assertTrue(LevelAchievement.EXPLORER in evaluate(all.take(34), total = 100))
     }
 
     @Test fun sharesAndAvailabilityUseUniqueNormalizedWordsOfAtLeastThreeLetters() {
         val state = game(listOf("ЁЖ", "еж", "кот", "КОТ", "рот", "торт"), listOf("КОТ", "кот", "еж"))
         val earned = AchievementRules.evaluate(level(), state, emptySet(), HintState(), emptySet())
-        assertEquals(setOf(LevelAchievement.EXPERT), earned)
+        assertEquals(setOf(LevelAchievement.EXPERT, LevelAchievement.COLLECTOR,
+            LevelAchievement.EXPLORER), earned)
         assertEquals(emptySet(), AchievementRules.available(game(listOf("я", "еж")), 1, 1))
         assertEquals(emptySet(), AchievementRules.evaluate(
             level(), game(listOf("я", "еж"), listOf("я", "еж")), emptySet(), HintState(), emptySet()))
     }
 
-    @Test fun lengthAchievementsUseSixSevenEightAndNineLetters() {
+    @Test fun lengthAchievementsUseSevenAndNineLettersWithSeparateAvailability() {
         val six = "абвгде"
-        val seven = "абвгдеж"
-        val sevenMore = listOf("бвгдежз", "вгдежзи")
-        val eight = "абвгдежз"
-        val nine = "абвгдежзи"
+        assertFalse(LevelAchievement.LONG_WORD in evaluatePool(listOf(six)))
+        assertTrue(LevelAchievement.LONG_WORD in evaluatePool(sevenLetterWords.take(1)))
 
-        assertFalse(LevelAchievement.LONG_WORD in evaluate(listOf(six), total = 1))
-        assertTrue(LevelAchievement.LONG_WORD in evaluate(listOf(seven), total = 1))
+        // Мастер: получение за три найденных слова, но цель доступна только с шести кандидатов.
+        assertFalse(LevelAchievement.LONG_WORD_MASTER in
+            evaluatePool(sevenLetterWords.take(5), sevenLetterWords.take(3)))
+        assertTrue(LevelAchievement.LONG_WORD_MASTER in
+            evaluatePool(sevenLetterWords, sevenLetterWords.take(3)))
 
-        val twoLong = listOf(seven, sevenMore[0])
-        assertTrue(LevelAchievement.LONG_WORD in evaluate(twoLong, total = 3))
-        assertFalse(LevelAchievement.LONG_WORD_MASTER in evaluate(twoLong, total = 3))
-        assertTrue(LevelAchievement.LONG_WORD_MASTER in evaluate(twoLong + sevenMore[1], total = 4))
-
-        assertFalse(LevelAchievement.GIANT in evaluate(listOf(eight), total = 1))
-        assertTrue(LevelAchievement.GIANT in evaluate(listOf(nine), total = 1))
+        // Гигант: получение за одно слово, но цель доступна только с двух кандидатов.
+        assertFalse(LevelAchievement.GIANT in
+            evaluatePool(nineLetterWords.take(1), nineLetterWords.take(1)))
+        assertTrue(LevelAchievement.GIANT in
+            evaluatePool(nineLetterWords, nineLetterWords.take(1)))
     }
 
-    @Test fun straightAIsNeverGrantedAvailableOrCounted() {
+    @Test fun foundNecessaryWordsWhileUnavailableDoNotGrantNewAchievement() {
+        // 5/6 кандидатов мастера: три найденных слова есть, но цель не показывается и не выдаётся.
+        assertEquals(emptySet(), evaluatePool(sevenLetterWords.take(5), sevenLetterWords.take(3))
+            .intersect(setOf(LevelAchievement.LONG_WORD_MASTER)))
+        // 1/2 кандидата гиганта: единственное девятибуквенное слово не делает цель доступной.
+        assertEquals(emptySet(), evaluatePool(nineLetterWords.take(1), nineLetterWords.take(1))
+            .intersect(setOf(LevelAchievement.GIANT)))
+    }
+
+    @Test fun previouslyEarnedActiveAchievementSurvivesUnavailability() {
+        val earned = evaluatePool(
+            all = nineLetterWords.take(1),
+            found = nineLetterWords.take(1),
+            alreadyEarned = setOf(LevelAchievement.GIANT, LevelAchievement.LONG_WORD_MASTER),
+        )
+        assertTrue(LevelAchievement.GIANT in earned)
+        assertTrue(LevelAchievement.LONG_WORD_MASTER in earned)
+        assertTrue(LevelAchievement.GIANT !in
+            AchievementRules.available(game(nineLetterWords.take(1)), 1, 2))
+    }
+
+    @Test fun straightAIsNeverGrantedAvailableOrCountedEvenWhenAllStarsAreEarned() {
         val allTasks = setOf("t1", "t2")
-        // Прежнее условие R < M и все звёзды больше не выдают устаревшее достижение.
+        // R=M и синтетическое R<M не выдают устаревшее достижение ни при каких звёздах.
         for ((requiredStars, tasks) in listOf(
             1 to allTasks, 2 to allTasks, 1 to setOf("t1"), 2 to setOf("t1"),
         )) {
@@ -137,6 +204,17 @@ class AchievementRulesTest {
             persisted, hintsUsed = true)
         assertEquals(setOf(LevelAchievement.EXPERT), again)
         assertFalse(LevelAchievement.STRAIGHT_A in again)
+    }
+
+    @Test fun visibleProjectionMergesAvailableAndEarnedWithoutRetiredOrUnavailableUnearned() {
+        val visible = AchievementRules.visible(
+            availableAchievements = setOf(LevelAchievement.EXPERT),
+            earnedAchievements = setOf(LevelAchievement.GIANT, LevelAchievement.STRAIGHT_A),
+        )
+        assertEquals(setOf(LevelAchievement.EXPERT, LevelAchievement.GIANT), visible)
+        assertFalse(LevelAchievement.LONG_WORD in visible)
+        assertFalse(LevelAchievement.STRAIGHT_A in visible)
+        assertEquals(2, visible.size)
     }
 
     @Test fun noHintsRequiresPassedThresholdAndNoShownStep() {
@@ -192,15 +270,17 @@ class AchievementRulesTest {
     }
 
     @Test fun severalAchievementsAreOrderedAndRepeatIndependentlyOnOtherLevels() {
-        val first = evaluate(words(10) + listOf("абвгдежзи"), total = 10,
-            completedTaskIds = setOf("t1", "t2"), hintsUsed = false)
+        val all = (sevenLetterWords + nineLetterWords + words(10)).distinct()
+        val first = AchievementRules.evaluate(level(), game(all, all), setOf("t1", "t2"),
+            HintState(), emptySet(), hintsUsed = false)
         assertEquals(
             listOf(LevelAchievement.NO_HINTS, LevelAchievement.EXPERT, LevelAchievement.COLLECTOR,
-                LevelAchievement.EXPLORER, LevelAchievement.LONG_WORD, LevelAchievement.GIANT),
+                LevelAchievement.EXPLORER, LevelAchievement.LONG_WORD, LevelAchievement.LONG_WORD_MASTER,
+                LevelAchievement.GIANT),
             first.toList(),
         )
-        val other = evaluate(words(10) + listOf("абвгдежзи"), total = 10,
-            completedTaskIds = setOf("t1", "t2"), hintsUsed = false)
+        val other = AchievementRules.evaluate(level(), game(all, all), setOf("t1", "t2"),
+            HintState(), emptySet(), hintsUsed = false)
         assertEquals(first, other)
         assertEquals(emptySet(), other - first)
     }
@@ -217,31 +297,35 @@ class AchievementRulesTest {
                 LevelAchievement.EXPLORER),
             available(words(3)),
         )
-        assertEquals(setOf(LevelAchievement.NO_HINTS, LevelAchievement.EXPERT,
-            LevelAchievement.COLLECTOR, LevelAchievement.EXPLORER),
-            available(words(3), requiredStars = 1, taskCount = 2))
         assertFalse(LevelAchievement.STRAIGHT_A in available(words(3), requiredStars = 1, taskCount = 2))
-        assertTrue(LevelAchievement.LONG_WORD in available(words(3) + listOf("абвгдеж")))
-        assertFalse(LevelAchievement.LONG_WORD_MASTER in available(words(3) + listOf("абвгдеж", "бвгдежз")))
-        assertTrue(LevelAchievement.LONG_WORD_MASTER in available(words(3) +
-            listOf("абвгдеж", "бвгдежз", "вгдежзи")))
-        assertFalse(LevelAchievement.GIANT in available(words(3) + listOf("абвгдежз")))
-        assertTrue(LevelAchievement.GIANT in available(words(3) + listOf("абвгдежзи")))
+        assertTrue(LevelAchievement.LONG_WORD in available(words(3) + sevenLetterWords.take(1)))
+        assertFalse(LevelAchievement.LONG_WORD_MASTER in
+            available(words(3) + sevenLetterWords.take(5)))
+        assertTrue(LevelAchievement.LONG_WORD_MASTER in
+            available(words(3) + sevenLetterWords))
+        assertFalse(LevelAchievement.GIANT in available(words(3) + nineLetterWords.take(1)))
+        assertTrue(LevelAchievement.GIANT in available(words(3) + nineLetterWords))
     }
 
-    @Test fun productionLevelsWithoutLongWordsHaveNoGiantAvailable() {
+    @Test fun productionAvailabilityUsesNamedConstantsOnCurrentCampaignData() {
         val campaign = assertNotNull(TestData.campaign)
         val index = TestData.index
-        for (number in listOf(1, 2, 3, 5, 6)) {
-            val level = campaign.levels[number - 1]
-            val game = GameState.start(level.word, index)
-            assertFalse(LevelAchievement.GIANT in AchievementRules.available(game, level.requiredStars, level.maxStars),
-                "level $number has a nine-letter word")
-        }
         for (level in campaign.levels) {
-            assertEquals(level.maxStars, level.requiredStars)
             val game = GameState.start(level.word, index)
-            assertFalse(LevelAchievement.STRAIGHT_A in AchievementRules.available(game, level.requiredStars, level.maxStars))
+            val all = game.allWords.map(Alphabet::normalize)
+                .filter { it.length >= Alphabet.MIN_WORD_LENGTH }.toSet()
+            val longWords = all.count { it.length >= AchievementRules.LONG_WORD_LENGTH }
+            val nineLetterWords = all.count { it.length >= AchievementRules.GIANT_LENGTH }
+            val available = AchievementRules.available(game, level.requiredStars, level.maxStars)
+            assertEquals(all.isNotEmpty(), LevelAchievement.EXPERT in available, "level ${level.number}")
+            assertEquals(longWords >= AchievementRules.LONG_WORD_AVAILABLE_COUNT,
+                LevelAchievement.LONG_WORD in available, "level ${level.number}")
+            assertEquals(longWords >= AchievementRules.LONG_WORD_MASTER_AVAILABLE_COUNT,
+                LevelAchievement.LONG_WORD_MASTER in available, "level ${level.number}")
+            assertEquals(nineLetterWords >= AchievementRules.GIANT_AVAILABLE_COUNT,
+                LevelAchievement.GIANT in available, "level ${level.number}")
+            assertFalse(LevelAchievement.STRAIGHT_A in available)
+            assertEquals(level.maxStars, level.requiredStars)
         }
     }
 

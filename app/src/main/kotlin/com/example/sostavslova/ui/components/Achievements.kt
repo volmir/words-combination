@@ -110,7 +110,7 @@ fun AchievementIcon(
     if (expanded) AchievementDialog(achievement, earned) { expanded = false }
 }
 
-/** [availableAchievements] берётся из AchievementRules.available; устаревшие виды не рисуются. */
+/** [availableAchievements] и ранее полученные награды объединяются; исторические виды не рисуются. */
 @Composable
 fun AchievementStrip(
     achievements: Set<LevelAchievement>,
@@ -120,14 +120,13 @@ fun AchievementStrip(
     highlightedAchievements: Set<LevelAchievement> = emptySet(),
     compact: Boolean = false,
 ) {
-    val earned = AchievementRules.active(achievements)
-    val available = AchievementRules.active(availableAchievements)
+    val visible = AchievementRules.visible(availableAchievements, achievements)
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 8.dp)) {
-        LevelAchievement.active.filter { it in available }.forEach { achievement ->
+        visible.forEach { achievement ->
             val fresh = achievement in highlightedAchievements
             val freshDescription = stringResource(R.string.achievement_new)
-            AchievementIcon(achievement, achievement in earned,
+            AchievementIcon(achievement, achievement in achievements,
                 size = if (compact) 24.dp else 32.dp, compact = compact,
                 modifier = if (fresh) Modifier.border(2.dp, LocalWordsPalette.current.primary, RoundedCornerShape(8.dp))
                     .semantics { stateDescription = freshDescription } else Modifier,

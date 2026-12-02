@@ -11,7 +11,7 @@ data class LevelStatsRow(
     val total: Int,
     val hintsShown: Int,
     val byLength: List<LengthStat>,
-    /** Уже полученные и достижимые на текущем словаре достижения этого уровня. */
+    /** Проекция интерфейса: доступные на текущем словаре и ранее полученные активные награды. */
     val achievements: Set<LevelAchievement> = emptySet(),
     val achievementsAvailable: Set<LevelAchievement> = emptySet(),
 ) {
@@ -100,7 +100,10 @@ object CampaignStatisticsAssembler {
                 hintsShown = saved.hints.shownSteps,
                 byLength = statistics.rows,
                 achievements = AchievementRules.active(saved.achievements),
-                achievementsAvailable = AchievementRules.available(game, level.requiredStars, level.maxStars),
+                achievementsAvailable = AchievementRules.visible(
+                    AchievementRules.available(game, level.requiredStars, level.maxStars),
+                    saved.achievements,
+                ),
             )
         }
         val summary = CampaignRules.summary(campaign, progress)

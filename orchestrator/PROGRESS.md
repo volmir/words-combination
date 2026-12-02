@@ -59,3 +59,6 @@
 
 - [ACH-01] ✓ 2026-12-02T08:57:34+00:00 — Калибровка достижений на окончательном словаре и кампании — ИТОГ: ACH-01 выполнено. Создан постоянный офлайн-инструмент [tools/achievement_calibration.py](/var/www/words-combination/tools/achievement_calibration.py), который читает установленные `data/words.txt`, `data/campaign.json`, `data/word_familiarity.txt`, `data/manifest.json`, проверяет R=M, SHA-256,
 <!-- orchestrator:v1 {"id": "ACH-01", "fingerprint": "8ce99027cd6f53a183b0c837ba44ec70502224b63a3f084c3ac02bd3df311ac2", "date": "2026-12-02T08:57:34+00:00", "gate": "passed", "manual": false, "summary": "ИТОГ: ACH-01 выполнено. Создан постоянный офлайн-инструмент [tools/achievement_calibration.py](/var/www/words-combination/tools/achievement_calibration.py), который читает установленные `data/words.txt`, `data/campaign.json`, `data/word_familiarity.txt`, `data/manifest.json`, проверяет R=M, SHA-256,", "model": "opencode/deepseek-v4.1-flash-free#high", "effort": "medium"} -->
+
+- [ACH-02] ✓ 2026-12-02T09:17:37+00:00 — Единые пороги и правила доступности достижений — ИТОГ
+<!-- orchestrator:v1 {"id": "ACH-02", "fingerprint": "d1e254414ac4df2582c8f2f4685f2798062831efb54bd058b28d0a565981be58", "date": "2026-12-02T09:17:37+00:00", "gate": "passed", "manual": false, "summary": "ИТОГ", "model": "opencode/deepseek-v4.1-flash-free#high", "effort": "medium"} -->

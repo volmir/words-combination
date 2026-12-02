@@ -41,7 +41,12 @@ class AchievementComponentsTest {
         val available = AchievementRules.available(GameState("исходник", listOf(
             "а".repeat(AchievementRules.LONG_WORD_LENGTH),
             "б".repeat(AchievementRules.LONG_WORD_LENGTH),
-            "в".repeat(AchievementRules.GIANT_LENGTH))), 1, 2)
+            "в".repeat(AchievementRules.LONG_WORD_LENGTH),
+            "г".repeat(AchievementRules.LONG_WORD_LENGTH),
+            "д".repeat(AchievementRules.LONG_WORD_LENGTH),
+            "е".repeat(AchievementRules.LONG_WORD_LENGTH),
+            "ж".repeat(AchievementRules.GIANT_LENGTH),
+            "з".repeat(AchievementRules.GIANT_LENGTH))), 1, 2)
         assertEquals(LevelAchievement.active.toSet(), available)
         compose.setContent { WordsTheme { Surface {
             Box(Modifier.width(112.dp)) {
@@ -65,7 +70,7 @@ class AchievementComponentsTest {
         assertTrue("Есть перенос", bounds.last().top > bounds.first().top)
         icon(LevelAchievement.EXPERT).assertContentDescriptionEquals("Достижение «Знаток»: получено")
         icon(LevelAchievement.COLLECTOR).assertContentDescriptionEquals(
-            "Достижение «Коллекционер»: не получено. Условие: Найти половину слов уровня")
+            "Достижение «Эрудит»: не получено. Условие: Найти пятую часть слов уровня")
     }
 
     @Test fun compactStripPacksOneToSevenAvailableTargetsWithoutEmptyCells() {
@@ -102,26 +107,37 @@ class AchievementComponentsTest {
         }
     }
 
-    @Test fun stripHidesUnavailableEvenIfPreviouslyEarnedAndHandlesEmptySet() {
+    @Test fun stripShowsEarnedUnavailableButNotUnearnedUnavailableAndHandlesEmptySet() {
         val available = mutableStateOf(AchievementRules.available(GameState("слово", listOf("лов")), 1, 1))
-        compose.setContent { WordsTheme { AchievementStrip(LevelAchievement.entries.toSet(), available.value) } }
+        val earned = mutableStateOf(setOf(LevelAchievement.EXPERT, LevelAchievement.GIANT,
+            LevelAchievement.STRAIGHT_A))
+        compose.setContent { WordsTheme {
+            AchievementStrip(earned.value, available.value)
+        } }
         for (achievement in listOf(LevelAchievement.NO_HINTS, LevelAchievement.EXPERT,
-            LevelAchievement.COLLECTOR, LevelAchievement.EXPLORER)) icon(achievement).assertExists()
+            LevelAchievement.COLLECTOR, LevelAchievement.EXPLORER, LevelAchievement.GIANT)) icon(achievement).assertExists()
+        // Недоступные и неполученные цели скрыты; исторический STRAIGHT_A скрыт всегда.
         for (achievement in listOf(LevelAchievement.LONG_WORD, LevelAchievement.LONG_WORD_MASTER,
-            LevelAchievement.GIANT, LevelAchievement.STRAIGHT_A)) icon(achievement).assertDoesNotExist()
+            LevelAchievement.STRAIGHT_A)) icon(achievement).assertDoesNotExist()
         compose.runOnIdle {
-            available.value = AchievementRules.available(GameState("слово", emptyList()), 1, 1)
+            available.value = emptySet()
+            earned.value = emptySet()
         }
         for (achievement in LevelAchievement.entries) icon(achievement).assertDoesNotExist()
+
+        // Если цель недоступна, но была получена раньше, она остаётся видимой.
+        compose.runOnIdle { earned.value = LevelAchievement.entries.toSet() }
+        for (achievement in LevelAchievement.active) icon(achievement).assertExists()
+        icon(LevelAchievement.STRAIGHT_A).assertDoesNotExist()
     }
     @Test fun everyIconOpensNamedDialogWithConditionStateAndCloses() {
         val current = mutableStateOf(LevelAchievement.NO_HINTS)
         val earned = mutableStateOf(false)
         compose.setContent { WordsTheme { AchievementIcon(current.value, earned.value, size = 24.dp, compact = true) } }
-        val titles = listOf("Без подсказок", "Знаток", "Коллекционер", "Исследователь", "Длинное слово",
+        val titles = listOf("Без подсказок", "Знаток", "Эрудит", "Энциклопедист", "Длинное слово",
             "Мастер длинных слов", "Гигант мысли")
-        val conditions = listOf("Пройти уровень без подсказок", "Найти треть слов уровня",
-            "Найти половину слов уровня", "Найти две трети слов уровня",
+        val conditions = listOf("Пройти уровень без подсказок", "Найти восьмую часть слов уровня",
+            "Найти пятую часть слов уровня", "Найти треть слов уровня",
             context.getString(R.string.achievement_long_word_condition, AchievementRules.LONG_WORD_LENGTH),
             context.getString(R.string.achievement_long_word_master_condition,
                 AchievementRules.LONG_WORD_MASTER_COUNT, AchievementRules.LONG_WORD_LENGTH),

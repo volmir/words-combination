@@ -34,7 +34,10 @@ data class LevelCompleteSummary(
                 stars = level.tasks.count { it.id in saved.completedTaskIds },
                 maxStars = level.maxStars,
                 achievements = earned,
-                availableAchievements = AchievementRules.available(current.game, level.requiredStars, level.maxStars) + earned,
+                availableAchievements = AchievementRules.visible(
+                    AchievementRules.available(current.game, level.requiredStars, level.maxStars),
+                    earned,
+                ),
                 newAchievements = newAchievements.intersect(earned),
                 foundWords = current.game.found.size,
                 totalWords = current.game.allWords.size,

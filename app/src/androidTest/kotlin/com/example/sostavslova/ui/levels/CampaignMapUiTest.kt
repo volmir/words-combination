@@ -100,7 +100,7 @@ class CampaignMapUiTest {
             "Получено 5 из 5 звёзд · для открытия нужно: 2"))
     }
 
-    @Test fun achievementCountUsesAvailableIntersectionAndFollowsProgressAndUnlock() {
+    @Test fun achievementCountUsesVisibleUnionAndFollowsProgressAndUnlock() {
         val all = LevelAchievement.active.toSet()
         val basic = AchievementRules.available(GameState("слово", listOf("лов")), 1, 1)
         val state = mutableStateOf(LevelsUiState(loading = false, levels = listOf(
@@ -119,9 +119,11 @@ class CampaignMapUiTest {
         compose.onNodeWithTag("level_card_1").assert(SemanticsMatcher.expectValue(
             SemanticsProperties.StateDescription, "Получено 0 из 5 звёзд · для открытия нужно: 2. Достижения: 7 из 7"))
         scroll(2)
-        count(2, "Достижения: 1/4") // Сохранённый GIANT сейчас недоступен и не входит в числитель.
+        // Сохранённый GIANT сейчас недоступен, но входит в объединение доступных и полученных.
+        count(2, "Достижения: 2/5")
         scroll(3)
-        compose.onNodeWithTag("level_achievements_3", useUnmergedTree = true).assertDoesNotExist()
+        // Даже при пустом текущем наборе полученные активные награды остаются видимыми.
+        count(3, "Достижения: 7/7")
         scroll(4)
         compose.onNodeWithTag("level_achievements_4", useUnmergedTree = true).assertDoesNotExist()
         compose.runOnIdle { state.value = state.value.copy(levels = state.value.levels.map {

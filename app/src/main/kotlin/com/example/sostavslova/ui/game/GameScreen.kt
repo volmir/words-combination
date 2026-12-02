@@ -308,7 +308,7 @@ internal fun LevelCompleteDialog(summary: LevelCompleteSummary, onStay: () -> Un
             Modifier.testTag("level_complete_stars"), style = MaterialTheme.typography.bodyLarge)
         LevelCompleteStars(summary.stars, summary.maxStars)
         if (summary.allStars) Text(stringResource(R.string.level_complete_all_stars), style = MaterialTheme.typography.bodyLarge)
-        AchievementStrip(summary.achievements, summary.achievements, Modifier.fillMaxWidth(),
+        AchievementStrip(summary.achievements, summary.availableAchievements, Modifier.fillMaxWidth(),
             iconTagPrefix = "level_complete_achievement", highlightedAchievements = summary.newAchievements)
         Text(stringResource(R.string.level_complete_achievements, summary.achievements.size, summary.availableAchievements.size),
             Modifier.testTag("level_complete_achievements"), style = MaterialTheme.typography.bodyLarge)

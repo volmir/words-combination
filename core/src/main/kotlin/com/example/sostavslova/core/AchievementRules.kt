@@ -31,21 +31,58 @@ enum class LevelAchievement {
  */
 object AchievementRules {
     const val EXPERT_NUMERATOR = 1
-    const val EXPERT_DENOMINATOR = 3
+    const val EXPERT_DENOMINATOR = 8
     const val COLLECTOR_NUMERATOR = 1
-    const val COLLECTOR_DENOMINATOR = 2
-    const val EXPLORER_NUMERATOR = 2
+    const val COLLECTOR_DENOMINATOR = 5
+    const val EXPLORER_NUMERATOR = 1
     const val EXPLORER_DENOMINATOR = 3
+
     const val LONG_WORD_LENGTH = 7
+
+    /** Получение «Длинного слова»: достаточно одного слова от [LONG_WORD_LENGTH]. */
     const val LONG_WORD_COUNT = 1
+
+    /** Доступность «Длинного слова» на уровне. */
+    const val LONG_WORD_AVAILABLE_COUNT = 1
+
+    /** Получение «Мастера длинных слов»: нужно найти три слова от [LONG_WORD_LENGTH]. */
     const val LONG_WORD_MASTER_COUNT = 3
+
+    /** Доступность «Мастера длинных слов»: на уровне должно быть не меньше шести кандидатов. */
+    const val LONG_WORD_MASTER_AVAILABLE_COUNT = 6
+
     const val GIANT_LENGTH = 9
+
+    /** Получение «Гиганта мысли»: достаточно одного слова от [GIANT_LENGTH]. */
     const val GIANT_COUNT = 1
+
+    /** Доступность «Гиганта мысли»: на уровне должно быть не меньше двух кандидатов. */
+    const val GIANT_AVAILABLE_COUNT = 2
+
+    /**
+     * Целочисленный порог доли: `ceil(total * numerator / denominator)`.
+     * Промежуточное произведение считается через [Long]. Пустой набор не имеет цели,
+     * поэтому при `total == 0` возвращается `null`.
+     *
+     * Неверные аргументы — отрицательный `total`/`numerator`, нулевой или
+     * отрицательный `denominator`, `numerator > denominator` — дают
+     * [IllegalArgumentException], а не тихое искажение правила.
+     */
+    fun shareThreshold(total: Int, numerator: Int, denominator: Int): Int? {
+        require(total >= 0) { "total must be non-negative" }
+        require(numerator >= 0) { "numerator must be non-negative" }
+        require(denominator > 0) { "denominator must be positive" }
+        require(numerator <= denominator) { "numerator must not exceed denominator" }
+        if (total == 0) return null
+        val threshold = (total.toLong() * numerator + denominator - 1) / denominator
+        return threshold.toInt()
+    }
 
     /**
      * Множество активных достижений, которые уровень имеет после ответа. Ранее полученные
      * [alreadyEarned] активные награды сохраняются независимо от текущих условий; новые
-     * выдаются по правилам. Устаревшая запись STRAIGHT_A не выдаётся и в результат не входит.
+     * выдаются только если вид доступен на уровне и выполнено условие. Устаревшая запись
+     * STRAIGHT_A не выдаётся и в результат не входит.
      * [hintsUsed] — устойчивый признак показывавшейся ступени; по умолчанию выводится из
      * старого снимка, где отдельного поля ещё не было.
      */
@@ -60,31 +97,40 @@ object AchievementRules {
         val all = admissibleWords(game)
         val found = game.found.map(Alphabet::normalize).toSet().intersect(all)
         val total = all.size
+        val available = availability(all)
         val stars = level.tasks.count { it.id in completedTaskIds }
         val earned = mutableSetOf<LevelAchievement>()
-        if (total > 0 && stars >= level.requiredStars && !hintsUsed) earned += LevelAchievement.NO_HINTS
-        if (meetsShare(found.size, total, EXPERT_NUMERATOR, EXPERT_DENOMINATOR)) earned += LevelAchievement.EXPERT
-        if (meetsShare(found.size, total, COLLECTOR_NUMERATOR, COLLECTOR_DENOMINATOR)) earned += LevelAchievement.COLLECTOR
-        if (meetsShare(found.size, total, EXPLORER_NUMERATOR, EXPLORER_DENOMINATOR)) earned += LevelAchievement.EXPLORER
+        if (LevelAchievement.NO_HINTS in available &&
+            stars >= level.requiredStars && !hintsUsed) earned += LevelAchievement.NO_HINTS
+        if (LevelAchievement.EXPERT in available &&
+            meetsShare(found.size, total, EXPERT_NUMERATOR, EXPERT_DENOMINATOR)) earned += LevelAchievement.EXPERT
+        if (LevelAchievement.COLLECTOR in available &&
+            meetsShare(found.size, total, COLLECTOR_NUMERATOR, COLLECTOR_DENOMINATOR)) earned += LevelAchievement.COLLECTOR
+        if (LevelAchievement.EXPLORER in available &&
+            meetsShare(found.size, total, EXPLORER_NUMERATOR, EXPLORER_DENOMINATOR)) earned += LevelAchievement.EXPLORER
         val longWords = found.count { it.length >= LONG_WORD_LENGTH }
-        if (longWords >= LONG_WORD_COUNT) earned += LevelAchievement.LONG_WORD
-        if (longWords >= LONG_WORD_MASTER_COUNT) earned += LevelAchievement.LONG_WORD_MASTER
-        if (found.count { it.length >= GIANT_LENGTH } >= GIANT_COUNT) earned += LevelAchievement.GIANT
+        if (LevelAchievement.LONG_WORD in available && longWords >= LONG_WORD_COUNT) earned += LevelAchievement.LONG_WORD
+        if (LevelAchievement.LONG_WORD_MASTER in available &&
+            longWords >= LONG_WORD_MASTER_COUNT) earned += LevelAchievement.LONG_WORD_MASTER
+        if (LevelAchievement.GIANT in available &&
+            found.count { it.length >= GIANT_LENGTH } >= GIANT_COUNT) earned += LevelAchievement.GIANT
         return LevelAchievement.active.filterTo(LinkedHashSet()) { it in earned || it in alreadyEarned }
     }
 
     /** Достижения, достижимые на уровне по текущему словарю; устаревшие виды недоступны. */
-    fun available(game: GameState, requiredStars: Int, maxStars: Int): Set<LevelAchievement> {
-        val all = admissibleWords(game)
+    fun available(game: GameState, requiredStars: Int, maxStars: Int): Set<LevelAchievement> =
+        availability(admissibleWords(game))
+
+    private fun availability(all: Set<String>): Set<LevelAchievement> {
         val result = mutableSetOf<LevelAchievement>()
         if (all.isNotEmpty()) result += setOf(
             LevelAchievement.NO_HINTS, LevelAchievement.EXPERT,
             LevelAchievement.COLLECTOR, LevelAchievement.EXPLORER,
         )
         val longWords = all.count { it.length >= LONG_WORD_LENGTH }
-        if (longWords >= LONG_WORD_COUNT) result += LevelAchievement.LONG_WORD
-        if (longWords >= LONG_WORD_MASTER_COUNT) result += LevelAchievement.LONG_WORD_MASTER
-        if (all.count { it.length >= GIANT_LENGTH } >= GIANT_COUNT) result += LevelAchievement.GIANT
+        if (longWords >= LONG_WORD_AVAILABLE_COUNT) result += LevelAchievement.LONG_WORD
+        if (longWords >= LONG_WORD_MASTER_AVAILABLE_COUNT) result += LevelAchievement.LONG_WORD_MASTER
+        if (all.count { it.length >= GIANT_LENGTH } >= GIANT_AVAILABLE_COUNT) result += LevelAchievement.GIANT
         return LevelAchievement.active.filterTo(LinkedHashSet()) { it in result }
     }
 
@@ -98,6 +144,19 @@ object AchievementRules {
     }
 
     /**
+     * Общая проекция интерфейса: доступные на уровне и фактически полученные активные
+     * награды. Недоступные неполученные виды не показываются; исторический STRAIGHT_A
+     * исключается даже при наличии сохранённой записи.
+     */
+    fun visible(
+        availableAchievements: Iterable<LevelAchievement>,
+        earnedAchievements: Iterable<LevelAchievement>,
+    ): Set<LevelAchievement> {
+        val visible = availableAchievements.toSet() + earnedAchievements.toSet()
+        return LevelAchievement.active.filterTo(LinkedHashSet()) { it in visible }
+    }
+
+    /**
      * Слияние для записи: новые активные награды плюс прежние устаревшие записи.
      * Исторический STRAIGHT_A сохраняется для совместимости, но повторно не выдаётся.
      */
@@ -106,9 +165,12 @@ object AchievementRules {
             it in evaluated || (!it.isActive && it in previous)
         }
 
-    /** found * denominator >= total * numerator, включая total == 0 => false. */
-    internal fun meetsShare(found: Int, total: Int, numerator: Int, denominator: Int): Boolean =
-        denominator > 0 && total > 0 && found.toLong() * denominator >= total.toLong() * numerator
+    /** found >= ceil(total * numerator / denominator); пустой набор целей не даёт. */
+    internal fun meetsShare(found: Int, total: Int, numerator: Int, denominator: Int): Boolean {
+        if (found < 0) return false
+        val threshold = shareThreshold(total, numerator, denominator) ?: return false
+        return found >= threshold
+    }
 
     private fun admissibleWords(game: GameState): Set<String> = game.allWords
         .map(Alphabet::normalize).filter { it.length >= Alphabet.MIN_WORD_LENGTH }.toSet()
