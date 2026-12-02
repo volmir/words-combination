@@ -36,13 +36,13 @@ import com.example.sostavslova.data.RiddlesRepository
 import com.example.sostavslova.data.LevelsRepository
 import com.example.sostavslova.data.ProgressRepository
 import com.example.sostavslova.data.WordRepository
-import com.example.sostavslova.ui.components.achievementNameRes
 import com.example.sostavslova.ui.components.AlertType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,37 +53,34 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.random.Random
+import kotlin.time.TimeSource
 
 data class GameMessage(@param:StringRes val text: Int, val word: String? = null,
     val missingLetter: com.example.sostavslova.core.MissingLetter? = null,
     val type: AlertType = AlertType.Info,
     @param:PluralsRes val pluralText: Int? = null,
     val count: Int = 0,
-    @param:StringRes val argumentText: Int? = null,
     val additionalLines: List<GameMessage> = emptyList(),
     val animateReward: Boolean = false)
 
-/** Только представление наград: правила выдачи и порядок достижений задаёт core. */
-internal fun awardMessage(
-    stars: Int,
-    openedNextLevel: Boolean,
-    achievements: List<LevelAchievement>,
-): GameMessage? {
-    val ordered = LevelAchievement.active.filter { it in achievements }
+/** Баннер звёзд и открытия уровня сохраняет прежнюю анимацию. */
+internal fun awardMessage(stars: Int, openedNextLevel: Boolean): GameMessage? {
     val lines = buildList {
         if (stars > 0) add(GameMessage(R.string.star_received, type = AlertType.Success,
             pluralText = R.plurals.stars_received, count = stars))
         if (openedNextLevel) add(GameMessage(R.string.game_next_opened, type = AlertType.Success))
-        ordered.take(3).forEach { achievement ->
-            add(GameMessage(R.string.achievement_received, type = AlertType.Success,
-                argumentText = achievementNameRes(achievement)))
-        }
-        if (ordered.size > 3) add(GameMessage(R.string.achievement_more, type = AlertType.Success,
-            pluralText = R.plurals.achievements_more, count = ordered.size - 3))
     }
     return lines.firstOrNull()?.copy(additionalLines = lines.drop(1),
-        animateReward = rewardAnimation(stars, openedNextLevel, achievements))
+        animateReward = rewardAnimation(stars, openedNextLevel, emptyList()))
 }
+
+data class AchievementNotice(
+    val id: Long,
+    val achievements: Set<LevelAchievement>,
+    val admissibleWordCount: Int,
+)
+
+private const val ACHIEVEMENT_DISPLAY_MILLIS = 5_000L
 
 /** Формулировка отказа сохраняет различие точного словаря и вероятного совпадения. */
 internal fun submissionMessage(submission: Submission, answer: String, threeLetterCampaignAnswer: Boolean = false): GameMessage? {
@@ -138,6 +135,7 @@ data class GameUiState(
     val inputModeSaving: Boolean = false,
     val busy: Boolean = false,
     val message: GameMessage? = null,
+    val achievementNotice: AchievementNotice? = null,
     val campaignHint: HintStep? = null,
     val campaignHints: List<HintStep> = emptyList(),
     val hintCost: Int? = null,
@@ -161,6 +159,7 @@ class GameViewModel(
     private val riddles: RiddlesRepository,
     private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val shuffleSeed: () -> Long = { Random.nextLong() },
+    private val achievementClock: TimeSource = TimeSource.Monotonic,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(GameUiState())
     val uiState = mutableState.asStateFlow()
@@ -174,6 +173,38 @@ class GameViewModel(
     private var hintJob: Job? = null
 
     private var campaign: Campaign? = null
+    // NavBackStackEntry сохраняет ViewModel при повороте. Очередь не пишется в снимок процесса.
+    private val achievementQueue = ArrayDeque<AchievementNotice>()
+    private var nextAchievementId = 0L
+    private var achievementSession = 0L
+    private var achievementRemaining = ACHIEVEMENT_DISPLAY_MILLIS
+
+    suspend fun showAchievement(id: Long) {
+        if (achievementQueue.firstOrNull()?.id != id) return
+        val started = achievementClock.markNow()
+        try {
+            delay(achievementRemaining)
+            dismissAchievement(id)
+        } finally {
+            if (achievementQueue.firstOrNull()?.id == id) {
+                achievementRemaining = (achievementRemaining - started.elapsedNow().inWholeMilliseconds)
+                    .coerceAtLeast(0)
+            }
+        }
+    }
+
+    fun dismissAchievement(id: Long) {
+        if (achievementQueue.firstOrNull()?.id != id) return
+        achievementQueue.removeFirst()
+        achievementRemaining = ACHIEVEMENT_DISPLAY_MILLIS
+        mutableState.update { it.copy(achievementNotice = achievementQueue.firstOrNull()) }
+    }
+
+    fun onLeaveAchievementSession() {
+        achievementSession++
+        achievementQueue.clear()
+        mutableState.update { it.copy(achievementNotice = null) }
+    }
 
     init { onGameOpened() }
 
@@ -269,6 +300,7 @@ class GameViewModel(
             task.id to task.targets.map { it in game.found }
         }
         currentCoroutineContext().ensureActive()
+        if (finaleSummary != null) onLeaveAchievementSession()
         mutableState.update { it.copy(loading = false, loadError = false, game = game,
             tileOrder = if (it.game?.word == game.word) it.tileOrder else LetterOrder.natural(game.word),
             nextLevelNumber = nextLevelNumber,
@@ -305,6 +337,7 @@ class GameViewModel(
                 val activeCampaign = requireNotNull(campaign)
                 val saved = progress.observeCampaignProgress().first()
                 if (LevelRouteRules.isUnlocked(target, activeCampaign, saved)) {
+                    onLeaveAchievementSession()
                     mutableState.update { it.copy(input = "", nextLevelNavigation = target) }
                 } else mutableState.update { it.copy(navigatingNext = false, nextLevelNumber = null) }
             } catch (cancelled: CancellationException) {
@@ -387,6 +420,7 @@ class GameViewModel(
             mutableState.update { it.copy(message = GameMessage(R.string.answer_empty, type = AlertType.Danger)) }
             return
         }
+        val noticeSession = achievementSession
         mutableState.update { it.copy(busy = true) }
         operation = viewModelScope.launch {
             try {
@@ -417,12 +451,27 @@ class GameViewModel(
                         submitted.levelProgress, activeCampaign.levels.size, submitted.levelPassedNow,
                         submitted.newAchievements.map { it.second }.toSet())
                 }
+                val dialog = complete != null || submitted.reachedFinale
+                if (dialog) onLeaveAchievementSession()
+                if (!dialog && noticeSession == achievementSession && submission.result == AnswerResult.CORRECT &&
+                    uiState.value.finaleSummary == null) {
+                    val earned = AchievementRules.active(submitted.newAchievements
+                        .filter { it.first == levelNumber }.map { it.second })
+                    if (earned.isNotEmpty()) {
+                        val count = withContext(computationDispatcher) {
+                            AchievementRules.levelAvailability(next).admissibleWordCount
+                        }
+                        if (noticeSession == achievementSession) {
+                            if (achievementQueue.isEmpty()) achievementRemaining = ACHIEVEMENT_DISPLAY_MILLIS
+                            achievementQueue.addLast(AchievementNotice(nextAchievementId++, earned, count))
+                        }
+                    }
+                }
                 mutableState.update { it.copy(message = if (complete == null) message else null,
-                    levelComplete = complete?.let(::LevelComplete)) }
+                    levelComplete = complete?.let(::LevelComplete), achievementNotice = achievementQueue.firstOrNull()) }
                 if (complete == null) awardMessage(
                     stars = submitted.submission.evaluation.newlyCompletedTaskIds.size,
                     openedNextLevel = submitted.openedNextLevel,
-                    achievements = submitted.newAchievements.map { it.second },
                 )?.let { notices.send(it) }
                 if (!game.isFinished && next.isFinished) notices.send(GameMessage(R.string.all_words_found, type = AlertType.Success))
             } catch (cancelled: CancellationException) {
@@ -521,6 +570,7 @@ class GameViewModel(
     fun onDismissExplanations() { mutableState.update { it.copy(explanations = emptyList()) } }
 
     private fun leave(@StringRes message: Int = 0) {
+        onLeaveAchievementSession()
         mutableState.update { it.copy(loading = false, returnLevels = true, levelsMessage = message) }
     }
 }

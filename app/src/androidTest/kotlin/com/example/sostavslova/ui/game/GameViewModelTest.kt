@@ -24,8 +24,13 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.CoroutineContext
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
+import kotlin.time.TimeSource
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.*
@@ -62,11 +67,13 @@ class GameViewModelTest {
     private suspend fun model(handle: SavedStateHandle = SavedStateHandle(mapOf("index" to route)),
         repository: ProgressRepository = progress, meanings: RiddlesRepository = noDefinitions,
         wordRepository: WordRepository = words, levelRepository: LevelsRepository = levels,
-        retainedOwner: ViewModelStoreOwner? = null, shuffleSeed: () -> Long = { 17L }): GameViewModel = withContext(Dispatchers.Main) {
+        retainedOwner: ViewModelStoreOwner? = null, shuffleSeed: () -> Long = { 17L },
+        achievementClock: TimeSource = TimeSource.Monotonic): GameViewModel = withContext(Dispatchers.Main) {
         val owner = retainedOwner ?: object : ViewModelStoreOwner { override val viewModelStore = ViewModelStore() }
         if (owner !in owners) owners.add(owner)
         ViewModelProvider(owner, viewModelFactory { initializer {
-            GameViewModel(handle, wordRepository, levelRepository, repository, meanings, shuffleSeed = shuffleSeed)
+            GameViewModel(handle, wordRepository, levelRepository, repository, meanings, shuffleSeed = shuffleSeed,
+                achievementClock = achievementClock)
         } })[GameViewModel::class.java]
     }
 
@@ -80,10 +87,8 @@ class GameViewModelTest {
     private suspend fun GameViewModel.event() = withContext(Dispatchers.Default) {
         withTimeout(10_000) { events.first() }
     }
-    private fun assertStarEvent(message: GameMessage, count: Int, nextLevel: Boolean = false,
-        achievements: List<LevelAchievement> = emptyList()) {
-        // UX-08: отдельные баннеры наград заменены одним сообщением со всеми строками.
-        assertEquals(awardMessage(count, nextLevel, achievements), message)
+    private fun assertStarEvent(message: GameMessage, count: Int) {
+        assertEquals(awardMessage(count, false), message)
     }
 
     @Test fun levelCompleteIsRetainedUntilDismissedAndDoesNotRepeatOrDuplicateBanner() = runTest {
@@ -96,6 +101,7 @@ class GameViewModelTest {
         assertEquals(2, event.summary.stars)
         assertTrue(LevelAchievement.NO_HINTS in event.summary.newAchievements)
         assertFalse(completed.canPlay)
+        assertNull(completed.achievementNotice)
         assertNull(completed.message)
         assertNull(withContext(Dispatchers.Default) { withTimeoutOrNull(200) { model.events.first() } })
         // Тот же ViewModelStore, как при повороте Activity.
@@ -390,44 +396,77 @@ class GameViewModelTest {
         assertEquals(listOf("карта"), progress.observeCampaignProgress().first().levels.getValue("картотека").found)
     }
 
-    @Test fun campaignAnswerWithoutNewStarsStillEmitsAchievementNotice() = runTest {
-        val campaignLevels = LevelsRepository(readCampaign = { miniCampaignJson })
-        val campaignWords = WordRepository({ "карта\nкрот\nкот\nторт\nрот" })
-        val model = model(wordRepository = campaignWords, levelRepository = campaignLevels)
+    @Test fun campaignAnswerWithoutNewStarsGroupsAchievementsInOneCard() = runTest {
+        val model = model()
         model.ready()
         val answered = model.answer("рот")
         assertEquals(listOf("рот"), answered.game?.found)
         assertEquals(0, answered.campaignLevel?.completedTaskIds?.size)
-        assertEquals(awardMessage(0, false, listOf(LevelAchievement.EXPERT,
-            LevelAchievement.COLLECTOR)), model.event())
+        val card = requireNotNull(answered.achievementNotice)
+        assertEquals(listOf(LevelAchievement.EXPERT, LevelAchievement.COLLECTOR), card.achievements.toList())
+        assertEquals(5, card.admissibleWordCount)
         assertNull(withContext(Dispatchers.Default) { withTimeoutOrNull(200) { model.events.first() } })
     }
 
-    @Test fun campaignAnswerWithOneStarEmitsOnePluralNotice() = runTest {
-        val campaignLevels = LevelsRepository(readCampaign = { miniCampaignJson })
-        val campaignWords = WordRepository({ "карта\nкрот\nкот\nторт\nрот" })
-        val model = model(wordRepository = campaignWords, levelRepository = campaignLevels)
+    @Test fun campaignAnswerWithOneStarEmitsOnePluralNoticeAlongsideTheCard() = runTest {
+        val model = model()
         model.ready()
         val answered = model.answer("торт")
         assertEquals(setOf("long"), answered.campaignLevel?.completedTaskIds)
-        assertStarEvent(model.event(), 1, achievements = listOf(LevelAchievement.EXPERT,
-            LevelAchievement.COLLECTOR))
+        assertNotNull(answered.achievementNotice)
+        assertStarEvent(model.event(), 1)
         assertNull(withContext(Dispatchers.Default) { withTimeoutOrNull(200) { model.events.first() } })
     }
 
-    @Test fun achievementWithoutNewStarsEmitsExactlyOneNoticeAndDoesNotRepeat() = runTest {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun achievementCardsWaitInOrderAndKeepRemainingTimeAcrossRecreation() = runTest {
+        val clock = TestTimeSource()
+        val model = model(achievementClock = clock)
+        val owner = owners.last()
+        model.ready()
+        val first = requireNotNull(model.answer("торт").achievementNotice)
+        assertStarEvent(model.event(), 1)
+        assertEquals(first, model.answer("рот").achievementNotice)
+        assertEquals(first, model.answer("рот").achievementNotice)
+        // Ожидание свободного места не расходует время показа.
+        advanceTimeBy(10_000)
+        assertEquals(first, model.uiState.value.achievementNotice)
+        val showing = launch { model.showAchievement(first.id) }
+        advanceTimeBy(2_000)
+        clock += 2.seconds
+        showing.cancelAndJoin()
+        withContext(Dispatchers.Main) { model.onScreenClosed() }
+        val retained = model(retainedOwner = owner)
+        assertSame(model, retained)
+        assertEquals(first, retained.uiState.value.achievementNotice)
+        launch { retained.showAchievement(first.id) }
+        advanceTimeBy(2_999)
+        assertEquals(first, retained.uiState.value.achievementNotice)
+        advanceTimeBy(1)
+        runCurrent()
+        val second = requireNotNull(retained.uiState.value.achievementNotice)
+        assertEquals(setOf(LevelAchievement.EXPLORER), second.achievements)
+        withContext(Dispatchers.Main) {
+            retained.dismissAchievement(first.id)
+            assertEquals(second, retained.uiState.value.achievementNotice)
+            retained.dismissAchievement(second.id)
+            retained.onGameOpened()
+        }
+        assertNull(retained.uiState.value.achievementNotice)
+        assertNull(model().ready().achievementNotice)
+    }
+
+    @Test fun completionClearsQueuedCardsAndKeepsRewardsInTheSummary() = runTest {
         val model = model()
         model.ready()
-        model.answer("торт")
-        assertStarEvent(model.event(), 1, achievements = listOf(LevelAchievement.EXPERT,
-            LevelAchievement.COLLECTOR))
-        val answered = model.answer("рот")
-        assertEquals(setOf("long"), answered.campaignLevel?.completedTaskIds)
-        assertEquals(awardMessage(0, false, listOf(LevelAchievement.EXPLORER)), model.event())
-        assertNull(withContext(Dispatchers.Default) { withTimeoutOrNull(200) { model.events.first() } })
-        model.answer("рот")
-        withContext(Dispatchers.Main) { model.onGameOpened() }
-        assertNull(withContext(Dispatchers.Default) { withTimeoutOrNull(200) { model.events.first() } })
+        assertNotNull(model.answer("торт").achievementNotice)
+        val completed = model.answer("карта")
+        assertNull(completed.achievementNotice)
+        val summary = requireNotNull(completed.levelComplete).summary
+        assertTrue(LevelAchievement.NO_HINTS in summary.newAchievements)
+        assertTrue(LevelAchievement.EXPERT in summary.achievements)
+        withContext(Dispatchers.Main) { model.onCloseLevelComplete(false) }
+        assertNull(model.ready().achievementNotice)
     }
 
     @Test fun campaignAnswerWithTwoStarsEmitsOnePluralNotice() = runTest {
@@ -438,8 +477,7 @@ class GameViewModelTest {
         model.ready()
         val answered = model.answer("карта")
         assertEquals(setOf("initial", "long"), answered.campaignLevel?.completedTaskIds)
-        assertStarEvent(model.event(), 2, achievements = listOf(LevelAchievement.EXPERT,
-            LevelAchievement.COLLECTOR))
+        assertStarEvent(model.event(), 2)
         assertNull(withContext(Dispatchers.Default) { withTimeoutOrNull(200) { model.events.first() } })
     }
 
@@ -468,13 +506,13 @@ class GameViewModelTest {
         val model = model(wordRepository = campaignWords, levelRepository = campaignLevels)
         model.ready()
         model.answer("ток")
-        assertStarEvent(model.event(), 1, achievements = listOf(LevelAchievement.NO_HINTS,
-            LevelAchievement.EXPERT, LevelAchievement.COLLECTOR, LevelAchievement.EXPLORER))
+        assertStarEvent(model.event(), 1)
         assertEquals(R.string.all_words_found, model.event().text)
         assertTrue(checkNotNull(model.uiState.value.game).isFinished)
         assertNotNull(model.uiState.value.finaleSummary)
         assertNull(model.uiState.value.levelComplete)
         assertEquals(4, model.uiState.value.finaleAchievements)
+        assertNull(model.uiState.value.achievementNotice)
         assertNull(withContext(Dispatchers.Default) { withTimeoutOrNull(200) { model.events.first() } })
     }
 
@@ -506,8 +544,8 @@ class GameViewModelTest {
         assertNull(answered.levelComplete)
         val finale = requireNotNull(answered.finaleSummary)
         assertEquals(15, finale.totalLevels)
-        assertStarEvent(model.event(), 2, achievements = listOf(LevelAchievement.NO_HINTS,
-            LevelAchievement.EXPERT, LevelAchievement.COLLECTOR))
+        assertNull(answered.achievementNotice)
+        assertStarEvent(model.event(), 2)
         assertNull(withContext(Dispatchers.Default) { withTimeoutOrNull(200) { model.events.first() } })
 
         // Поворот и повторный onGameOpened не открывают второй диалог и не выдают награды снова.

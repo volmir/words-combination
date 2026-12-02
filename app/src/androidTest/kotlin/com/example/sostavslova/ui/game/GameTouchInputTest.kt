@@ -1,8 +1,12 @@
 package com.example.sostavslova.ui.game
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -58,10 +62,13 @@ class GameTouchInputTest {
                 val currentView = LocalView.current
                 SideEffect { view = currentView }
                 WordsTheme {
-                    GameScreen(state, model::onInputChanged, model::onSubmit, {}, {},
-                        onTileTap = model::onTileTap, onBackspace = model::onBackspace,
-                        onClearInput = model::onClearInput, onShuffle = model::onShuffle,
-                        onToggleInputMode = model::onToggleInputMode)
+                    Box(Modifier.width(320.dp)) {
+                        GameScreen(state, model::onInputChanged, model::onSubmit, {}, {},
+                            onTileTap = model::onTileTap, onBackspace = model::onBackspace,
+                            onClearInput = model::onClearInput, onShuffle = model::onShuffle,
+                            onToggleInputMode = model::onToggleInputMode,
+                            onAchievementBlocked = model::onLeaveAchievementSession)
+                    }
                 }
             }
             compose.onNodeWithTag("game_input_display").assertExists()
@@ -92,12 +99,27 @@ class GameTouchInputTest {
             compose.runOnIdle {
                 assertFalse(ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true)
             }
+            val card = compose.onNodeWithTag("game_achievement_card")
+            compose.onNodeWithTag("game_tasks_summary").performScrollTo()
+            card.assertIsDisplayed()
+            fun assertCardClearsInput(fieldTag: String) {
+                if (!card.isDisplayed()) return
+                val bounds = card.fetchSemanticsNode().boundsInRoot
+                for (tag in listOf(fieldTag, "game_submit", "game_input_mode_toggle", "game_banner",
+                    "source_word_tiles", "game_shuffle", "game_backspace")) {
+                    val node = compose.onNodeWithTag(tag)
+                    if (node.isDisplayed()) assertTrue("$tag overlaps the achievement card",
+                        !bounds.overlaps(node.fetchSemanticsNode().boundsInRoot))
+                }
+            }
+            assertCardClearsInput("game_input_display")
             compose.gameKeyboardInput().assertIsFocused().performTextReplacement("ко")
             compose.waitUntil(10_000) {
                 var shown = false
                 compose.runOnIdle { shown = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true }
                 shown
             }
+            assertCardClearsInput("game_input")
             // Плитки также активны в KEYBOARD.
             tap(4)
             compose.gameKeyboardInput().assertTextEquals("кот")
@@ -109,6 +131,14 @@ class GameTouchInputTest {
                 compose.runOnIdle { hidden = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) != true }
                 hidden
             }
+            compose.onNodeWithTag("game_tasks_summary").performScrollTo()
+            card.assertIsDisplayed()
+            compose.onNodeWithTag("game_hint_task_change").performScrollTo().performClick()
+            compose.onNodeWithTag("game_hint_task_dialog").assertIsDisplayed()
+            compose.onNodeWithTag("game_hint_task_option_auto").performScrollTo().performClick()
+            compose.onNodeWithTag("game_tasks_summary").performScrollTo()
+            card.assertDoesNotExist()
+            assertTrue(progress.observeCampaignProgress().first().levels.getValue("картотека").achievements.isNotEmpty())
         } finally {
             withContext(Dispatchers.Main) { owner.viewModelStore.clear() }
             progressBarrier(scope)

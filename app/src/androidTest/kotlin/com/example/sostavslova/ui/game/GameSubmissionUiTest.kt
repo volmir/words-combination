@@ -157,7 +157,7 @@ class GameSubmissionUiTest {
         }
     }
 
-    @Test fun awardNoticeUsesPluralAndKeepsAllAwardsInOneBanner() {
+    @Test fun awardNoticeUsesPluralAndKeepsStarsAndOpeningInOneBanner() {
         val game = GameState("блокти", listOf("кот"))
         val initial = GameUiState(loading = false, game = game, statistics = game.statistics(),
             message = GameMessage(R.string.correct_answer))
@@ -170,25 +170,14 @@ class GameSubmissionUiTest {
             compose.runOnIdle { notice.value = message }
             compose.onNodeWithText(expected).performScrollTo().assertIsDisplayed()
         }
-        show(requireNotNull(awardMessage(1, false, emptyList())),
+        show(requireNotNull(awardMessage(1, false)),
             resources.getQuantityString(R.plurals.stars_received, 1, 1))
-        show(requireNotNull(awardMessage(2, false, emptyList())),
+        show(requireNotNull(awardMessage(2, false)),
             resources.getQuantityString(R.plurals.stars_received, 2, 2))
-        show(requireNotNull(awardMessage(2, true, listOf(LevelAchievement.EXPERT, LevelAchievement.NO_HINTS))),
+        show(requireNotNull(awardMessage(2, true)),
             listOf(resources.getQuantityString(R.plurals.stars_received, 2, 2),
-                resources.getString(R.string.game_next_opened),
-                resources.getString(R.string.achievement_received, resources.getString(R.string.achievement_no_hints)),
-                resources.getString(R.string.achievement_received, resources.getString(R.string.achievement_expert)))
-                .joinToString("\n"))
+                resources.getString(R.string.game_next_opened)).joinToString("\n"))
         compose.onNodeWithText(resources.getString(R.string.correct_answer)).assertDoesNotExist()
-        val earned = LevelAchievement.active.take(5)
-        show(requireNotNull(awardMessage(0, false, earned)),
-            (earned.take(3).map {
-                resources.getString(R.string.achievement_received,
-                    resources.getString(com.example.sostavslova.ui.components.achievementNameRes(it)))
-            } + resources.getQuantityString(R.plurals.achievements_more, 2, 2)).joinToString("\n"))
-        assertEquals("Ещё достижений: 2", resources.getQuantityString(R.plurals.achievements_more, 2, 2))
-
     }
 
     @Test fun rejectionMessagesKeepCategoriesCountsAndSafeFallback() {

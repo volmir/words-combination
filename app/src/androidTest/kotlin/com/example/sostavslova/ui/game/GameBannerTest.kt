@@ -48,7 +48,7 @@ class GameBannerTest {
     }
 
     @Test fun rewardFadesInAndFinishesWithin300ms() {
-        show(requireNotNull(awardMessage(1, false, emptyList())))
+        show(requireNotNull(awardMessage(1, false)))
         assertEquals(Color.White, center("game_banner"))
         compose.mainClock.advanceTimeBy(300)
         compose.waitForIdle()
@@ -74,7 +74,7 @@ class GameBannerTest {
         compose.setContent {
             WordsTheme {
                 Column(Modifier.background(Color.White).padding(8.dp)) {
-                    GameBanner(requireNotNull(awardMessage(1, false, emptyList())))
+                    GameBanner(requireNotNull(awardMessage(1, false)))
                     LevelCompleteStars(6, 6)
                 }
             }
@@ -120,7 +120,7 @@ class GameBannerTest {
     }
 
     @Test fun disablingAnimationsDuringRevealShowsFinalFrame() {
-        show(requireNotNull(awardMessage(1, false, emptyList())))
+        show(requireNotNull(awardMessage(1, false)))
         compose.runOnUiThread { scale.floatValue = 0f }
         compose.mainClock.advanceTimeByFrame()
         compose.waitForIdle()

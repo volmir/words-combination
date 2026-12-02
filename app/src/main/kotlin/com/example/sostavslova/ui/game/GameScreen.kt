@@ -90,8 +90,13 @@ import com.example.sostavslova.ui.theme.WordsPalette
 import kotlinx.coroutines.delay
 
 @Composable
-fun GameRoute(onOpenLevel: (Int) -> Unit, onReturnLevels: (Int) -> Unit) {
-    BackHandler { onReturnLevels(0) }
+fun GameRoute(
+    onOpenLevel: (Int) -> Unit,
+    onOpenStatistics: () -> Unit,
+    obscured: Boolean,
+    blockingDialog: Boolean,
+    onReturnLevels: (Int) -> Unit,
+) {
     val container = appContainer()
     val factory = remember(container) {
         viewModelFactory { initializer {
@@ -100,8 +105,15 @@ fun GameRoute(onOpenLevel: (Int) -> Unit, onReturnLevels: (Int) -> Unit) {
         } }
     }
     val model: GameViewModel = viewModel(factory = factory)
+    BackHandler {
+        model.onLeaveAchievementSession()
+        onReturnLevels(0)
+    }
     DisposableEffect(model) {
         onDispose { model.onScreenClosed() }
+    }
+    LaunchedEffect(blockingDialog) {
+        if (blockingDialog) model.onLeaveAchievementSession()
     }
     val state by model.uiState.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -122,7 +134,13 @@ fun GameRoute(onOpenLevel: (Int) -> Unit, onReturnLevels: (Int) -> Unit) {
     GameScreen(state, model::onInputChanged, model::onSubmit, model::onHint,
         model::onRetry, notice, model::onDismissExplanations,
         model::onCloseFinale, model::onNextLevel, model::onHintTask,
-        model::onTileTap, model::onBackspace, model::onClearInput, model::onShuffle, model::onToggleInputMode, model::onCloseLevelComplete)
+        model::onTileTap, model::onBackspace, model::onClearInput, model::onShuffle, model::onToggleInputMode,
+        model::onCloseLevelComplete, model::showAchievement, model::dismissAchievement,
+        onAchievementStatistics = {
+            model.onLeaveAchievementSession()
+            onOpenStatistics()
+        }, onAchievementBlocked = model::onLeaveAchievementSession,
+        achievementObscured = obscured || blockingDialog)
 }
 
 @Composable
@@ -143,7 +161,16 @@ fun GameScreen(
     onShuffle: () -> Unit = {},
     onToggleInputMode: () -> Unit = {},
     onCloseLevelComplete: (Boolean) -> Unit = {},
+    onAchievementVisible: suspend (Long) -> Unit = {},
+    onAchievementDismiss: (Long) -> Unit = {},
+    onAchievementStatistics: () -> Unit = {},
+    onAchievementBlocked: () -> Unit = {},
+    achievementObscured: Boolean = false,
 ) {
+    var choosingHintTask by rememberSaveable(state.game?.word) { mutableStateOf(false) }
+    val taskPickerPanel = state.hintPanel?.takeIf {
+        choosingHintTask && it.options.isNotEmpty() && !it.selectionLocked
+    }
     Column(
         Modifier.fillMaxSize().testTag("game_screen")
             .imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -206,8 +233,29 @@ fun GameScreen(
                     }
                 }
                 if (current != null) {
-                    CampaignTasks(state)
-                    CampaignHint(state, onHint, onHintTask)
+                    Box(Modifier.fillMaxWidth()) {
+                        CampaignTasks(state)
+                        val achievement = state.achievementNotice
+                        if (achievement != null && state.levelComplete == null && state.finaleSummary == null &&
+                            state.explanations.isEmpty() && !state.returnLevels && !state.navigatingNext &&
+                            !achievementObscured && taskPickerPanel == null) {
+                            key(achievement.id) {
+                                AchievementNoticeOverlay(achievement, Modifier.matchParentSize(),
+                                    onAchievementVisible, onAchievementDismiss, onAchievementStatistics)
+                            }
+                        }
+                    }
+                    CampaignHint(state, onHint, onChooseTask = {
+                        onAchievementBlocked()
+                        choosingHintTask = true
+                    })
+                    taskPickerPanel?.let { panel ->
+                        HintTaskDialog(panel, enabled = !state.hintLoading,
+                            onDismiss = { choosingHintTask = false }) { taskId ->
+                            onHintTask(taskId)
+                            choosingHintTask = false
+                        }
+                    }
                 }
                 Column(Modifier.fillMaxWidth().testTag("game_found_words"),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -327,10 +375,9 @@ internal fun LevelCompleteDialog(summary: LevelCompleteSummary, onStay: () -> Un
 
 /** Композиция отображает снимок панели, подготовленный ViewModel. */
 @Composable
-private fun CampaignHint(state: GameUiState, onHint: () -> Unit, onHintTask: (String?) -> Unit) {
+private fun CampaignHint(state: GameUiState, onHint: () -> Unit, onChooseTask: () -> Unit) {
     val panel = state.hintPanel ?: return
     val cost = panel.cost
-    var choosingTask by rememberSaveable(state.game?.word) { mutableStateOf(false) }
     val changeEnabled = !panel.selectionLocked && !state.hintLoading
     Well(Modifier.testTag("game_hint").semantics { liveRegion = LiveRegionMode.Polite }) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -342,7 +389,7 @@ private fun CampaignHint(state: GameUiState, onHint: () -> Unit, onHintTask: (St
             val change: @Composable () -> Unit = {
                 if (panel.options.isNotEmpty()) {
                     val description = stringResource(R.string.hint_task_change_description)
-                    TextButton(onClick = { choosingTask = true }, enabled = changeEnabled,
+                    TextButton(onClick = onChooseTask, enabled = changeEnabled,
                         modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp)
                             .testTag("game_hint_task_change").semantics { contentDescription = description }) {
                         Text(stringResource(R.string.hint_task_change))
@@ -396,12 +443,6 @@ private fun CampaignHint(state: GameUiState, onHint: () -> Unit, onHintTask: (St
             ),
         ) {
             Text(action, style = MaterialTheme.typography.bodyLarge)
-        }
-    }
-    if (choosingTask && panel.options.isNotEmpty() && !panel.selectionLocked) {
-        HintTaskDialog(panel, enabled = changeEnabled, onDismiss = { choosingTask = false }) { taskId ->
-            onHintTask(taskId)
-            choosingTask = false
         }
     }
 }
@@ -503,7 +544,6 @@ private fun gameMessageLine(message: GameMessage, countMinLength: Int? = null): 
         pluralText != null -> pluralStringResource(pluralText, message.count, message.count)
         missing != null -> stringResource(message.text, message.word.orEmpty(),
             missing.letter.uppercaseChar().toString(), missing.available, missing.required)
-        message.argumentText != null -> stringResource(message.text, stringResource(message.argumentText))
         message.word != null -> stringResource(message.text, message.word)
         message.text == R.string.correct_three_letter_answer && countMinLength != null ->
             stringResource(message.text, countMinLength, letterForm(countMinLength))

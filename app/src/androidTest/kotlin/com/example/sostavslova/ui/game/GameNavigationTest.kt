@@ -131,6 +131,34 @@ class GameNavigationTest {
         compose.onNodeWithText(valid).assertDoesNotExist()
     }
 
+    @Test fun earnedCardSurvivesRecreationAndOpensStatisticsWithoutRepeatingOnReturn() = runTest {
+        val source = source()
+        val answer = container.wordRepository.startGame(source).allWords.first { it.length == 7 }
+        start()
+        val used = mutableSetOf<Int>()
+        answer.forEach { letter ->
+            val index = source.indices.first { it !in used && source[it] == letter }
+            used += index
+            compose.onNodeWithTag("source_word_tile_${index + 1}").performScrollTo().performClick()
+        }
+        compose.onNodeWithTag("game_submit").performScrollTo().performClick()
+        awaitCorrectAnswer(answer)
+        compose.onNodeWithTag("game_tasks_summary").performScrollTo()
+        val card = compose.onNodeWithTag("game_achievement_card")
+        compose.waitUntil(5_000) { card.isDisplayed() }
+        compose.activityRule.scenario.recreate()
+        compose.waitUntil(5_000) { card.isDisplayed() }
+        val saved = container.progressRepository.observeCampaignProgress().first()
+        compose.onNodeWithTag("game_achievement_statistics").performClick()
+        compose.waitUntil(5_000) { compose.onNodeWithTag("stats_title").isDisplayed() }
+        assertEquals(listOf(answer), foundAnswers(source))
+        card.assertDoesNotExist()
+        back()
+        compose.onNodeWithTag("game_tasks_summary").performScrollTo().assertIsDisplayed()
+        card.assertDoesNotExist()
+        assertEquals(saved, container.progressRepository.observeCampaignProgress().first())
+    }
+
     @Test fun hintAndBackKeepSavedAnswers() = runTest {
         val source = source()
         val valid = validAnswer(source)

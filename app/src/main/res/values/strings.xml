@@ -62,14 +62,9 @@
         <item quantity="many">Получено звёзд: %1$d</item>
         <item quantity="other">Получено звёзд: %1$d</item>
     </plurals>
-    <string name="achievement_received">Достижение «%1$s»!</string>
-    <string name="achievement_more">Ещё достижений: %1$d</string>
-    <plurals name="achievements_more">
-        <item quantity="one">Ещё достижений: %1$d</item>
-        <item quantity="few">Ещё достижений: %1$d</item>
-        <item quantity="many">Ещё достижений: %1$d</item>
-        <item quantity="other">Ещё достижений: %1$d</item>
-    </plurals>
+    <string name="game_achievement_batch">Новые достижения · %1$d</string>
+    <string name="game_achievement_close">Закрыть уведомление о достижениях</string>
+    <string name="game_achievement_open_stats">Открыть статистику</string>
     <string name="hint_word_length">Слово из %1$d %2$s.</string>
     <string name="hint_slots_opened_list">Открыто: %1$s.</string>
     <string name="hint_slots_none">Открытых букв пока нет</string>

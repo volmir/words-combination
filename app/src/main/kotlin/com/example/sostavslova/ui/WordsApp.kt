@@ -102,6 +102,8 @@ fun WordsApp() {
                 WordsNavHost(
                     navController,
                     Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
+                    gameObscured = drawerState.isOpen || drawerState.targetValue == DrawerValue.Open,
+                    gameBlockingDialog = exitState.dialog,
                 )
             }
         },

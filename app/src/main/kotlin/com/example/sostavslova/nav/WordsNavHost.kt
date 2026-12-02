@@ -2,6 +2,7 @@ package com.example.sostavslova.nav
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -25,7 +26,14 @@ fun NavHostController.returnToLevels(message: Int = 0) {
 }
 
 @Composable
-fun WordsNavHost(navController: NavHostController, modifier: Modifier = Modifier) {
+fun WordsNavHost(
+    navController: NavHostController,
+    modifier: Modifier = Modifier,
+    gameObscured: Boolean = false,
+    gameBlockingDialog: Boolean = false,
+) {
+    val obscured by rememberUpdatedState(gameObscured)
+    val blockingDialog by rememberUpdatedState(gameBlockingDialog)
     NavHost(navController, startDestination = Destination.Levels.route, modifier = modifier) {
         composable(Destination.Levels.route) { entry ->
             val notice by entry.savedStateHandle.getStateFlow("levels.notice", 0).collectAsStateWithLifecycle()
@@ -45,7 +53,13 @@ fun WordsNavHost(navController: NavHostController, modifier: Modifier = Modifier
                         launchSingleTop = true
                     }
                 }
-            }) { message -> navController.returnToLevels(message) }
+            }, onOpenStatistics = {
+                if (navController.currentBackStackEntry == entry) {
+                    navController.navigate(Destination.Stats.route) { launchSingleTop = true }
+                }
+            }, obscured = obscured, blockingDialog = blockingDialog) { message ->
+                navController.returnToLevels(message)
+            }
         }
         composable(Destination.Stats.route) {
             com.example.sostavslova.ui.stats.StatsRoute { navController.returnToLevels() }
