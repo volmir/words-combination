@@ -20,19 +20,20 @@ class Short15ProductionCampaignTest {
 
     @Test fun installedCampaignHasFifteenLevelsSixStagesAndEveryTaskType() {
         assertEquals(15, campaign.levels.size)
-        assertEquals(49, campaign.maxStars)
+        assertEquals(52, campaign.maxStars)
         assertEquals(listOf(3, 2, 3, 2, 3, 2), campaign.stages.map { it.lastLevel - it.firstLevel + 1 })
         assertEquals(TaskType.entries.toSet(), campaign.levels.flatMap { it.tasks }.map { it.type }.toSet())
-        assertEquals(4, campaign.levels.last().requiredStars)
-        assertEquals("short15-release-v1", TestData.campaignProfile)
-        assertTrue(ProductionCampaignValidator.validate(campaign, "short15-release-v1").isEmpty())
+        assertEquals(5, campaign.levels.last().requiredStars)
+        assertTrue(campaign.levels.all { it.requiredStars == it.maxStars })
+        assertEquals("short15-all-stars-v1", TestData.campaignProfile)
+        assertTrue(ProductionCampaignValidator.validate(campaign, "short15-all-stars-v1").isEmpty())
         assertEquals(listOf("чемпионство", "вегетарианец", "аккумулятор"), campaign.levels.take(3).map { it.word })
     }
 
-    @Test fun installedShort1505BalanceAndDictionaryMatchApprovedConditions() {
+    @Test fun installedBalanceAndDictionaryMatchApprovedConditions() {
         assertEquals(listOf(9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24),
             campaign.levels.flatMap { it.tasks.filterIsInstance<CampaignTask.T1>() }.map { it.n })
-        assertEquals(listOf(3, 3, 4, 4, 5, 5, 5, 6, 6, 6, 7, 7),
+        assertEquals(listOf(3, 3, 3, 4, 5, 5, 6, 6, 7),
             campaign.levels.flatMap { it.tasks.filterIsInstance<CampaignTask.T2>() }.map { it.n })
         val level = campaign.levels.last()
         val answers = TestData.index.findBuildable(level.word)
@@ -42,12 +43,12 @@ class Short15ProductionCampaignTest {
         val t3 = level.tasks.filterIsInstance<CampaignTask.T3>().single()
         assertEquals(8, t3.minLength)
         assertEquals("антитело", t3.hintTarget)
-        assertEquals(24, answers.count { it.length >= 8 })
+        assertEquals(31, answers.count(t3::accepts))
         assertEquals(AnswerResult.CORRECT, game.submit("антитело", TestData.index).result)
         val t5 = level.tasks.filterIsInstance<CampaignTask.T5>().single()
         assertEquals(7, t5.minLength)
         assertEquals("ист", t5.ending)
-        val expected = "акмеист аметист атомист дантист дуалист каноист окулист танкист медалист меланист мелодист методист моделист уклонист дуатлонист колумнист талмудист анекдотист".split(" ").toSet()
+        val expected = "акмеист аметист атомист дантист дуалист каноист окулист танкист медалист мелодист методист моделист уклонист дуатлонист колумнист талмудист анекдотист".split(" ").toSet()
         assertEquals(expected, answers.filter { it.length >= t5.minLength && it.endsWith(t5.ending) }.toSet())
         val t7 = level.tasks.filterIsInstance<CampaignTask.T7>().single()
         assertEquals('у', t7.letter)
@@ -59,13 +60,17 @@ class Short15ProductionCampaignTest {
         val t6 = campaign.levels[13].tasks.filterIsInstance<CampaignTask.T6>().single()
         assertEquals(4, t6.n)
         assertEquals("professions", t6.category)
-        assertEquals("артист артистка банкир бариста батрак радист акробат актриса ботаник дантист диктор санитар танкист каратист бортник канонир таксатор диакон бонна кантор".split(" ").toSet(), t6.words.toSet())
-        assertEquals(20, t6.words.size)
+        assertEquals("артист артистка банкир бард бариста батрак радист акробат актриса ботаник дантист диктор санитар танкист каратист бортник канонир диакон".split(" ").toSet(), t6.words.toSet())
+        assertEquals(18, t6.words.size)
+        val animals = campaign.levels[9].tasks.filterIsInstance<CampaignTask.T6>().single()
+        assertEquals("animals", animals.category)
+        assertEquals(2, animals.n)
+        assertEquals(25, animals.words.size)
         val professionAnswers = TestData.index.findBuildable(campaign.levels[13].word).toSet()
         assertTrue(t6.words.all { it in professionAnswers })
     }
 
-    @Test fun fourOfFiveReachesFinaleButMasterNeedsAllFortyNine() {
+    @Test fun finaleAndMasterBothRequireAllFiftyTwoStars() {
         var progress = CampaignProgress()
         for (level in campaign.levels.dropLast(1)) {
             progress = earn(progress, level, level.tasks.size)
@@ -76,20 +81,20 @@ class Short15ProductionCampaignTest {
         val finalLevel = campaign.levels.last()
         val four = earn(progress, finalLevel, 4)
         assertEquals(4, CampaignRules.stars(finalLevel, four))
-        assertTrue(four.finaleReached)
+        assertFalse(four.finaleReached)
         assertFalse(CampaignRules.summary(campaign, four).isMaster)
-        assertEquals(48, CampaignRules.summary(campaign, four).stars)
+        assertEquals(51, CampaignRules.summary(campaign, four).stars)
         assertEquals(finalLevel, CampaignRules.continueLevel(campaign, four))
 
-        // Повторный заход и добор не отнимают финал и не открывают чужие уровни.
+        // Повторный заход сохраняет звёзды и оставляет финал закрытым.
         val revisited = earn(four, campaign.levels.first(), 0)
-        assertEquals(48, CampaignRules.summary(campaign, revisited).stars)
-        assertTrue(revisited.finaleReached)
+        assertEquals(51, CampaignRules.summary(campaign, revisited).stars)
+        assertFalse(revisited.finaleReached)
 
         val five = earn(revisited, finalLevel, 5)
         val summary = CampaignRules.summary(campaign, five)
-        assertEquals(49, summary.stars)
-        assertEquals(49, summary.maxStars)
+        assertEquals(52, summary.stars)
+        assertEquals(52, summary.maxStars)
         assertTrue(summary.isMaster)
         assertEquals(15, summary.passedLevels)
         assertTrue(five.finaleReached)

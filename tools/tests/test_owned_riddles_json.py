@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import tempfile
 import unittest
+from tools.tests.short15_history import copy_historical_data
 from tools import build_owned_hints as owned
 from tools.owned_hints import sha
 
@@ -16,8 +17,7 @@ class OwnedRiddlesJsonTest(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.data = Path(self.temp.name)
-        for name in ('words.txt', 'campaign.json', 'manifest.json'):
-            shutil.copyfile(ROOT / 'data' / name, self.data / name)
+        copy_historical_data(self.data, ('words.txt', 'campaign.json', 'manifest.json'))
 
     def test_exact_approved_subset_and_byte_determinism(self):
         before = (self.data / 'campaign.json').read_bytes()

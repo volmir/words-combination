@@ -14,7 +14,7 @@ class DictionaryIntegrityTest {
 
     @Test
     fun countMatchesManifest() {
-        assertEquals(20103, words.size)
+        assertEquals(19770, words.size)
         assertEquals(TestData.manifest.getInt("words"), words.size)
     }
 

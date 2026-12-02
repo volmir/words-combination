@@ -6,7 +6,9 @@ from collections import Counter
 import hashlib
 import json
 from pathlib import Path
+import tempfile
 import unittest
+from tools.tests.short15_history import copy_historical_data
 
 from tools.build_owned_hints import inputs, verify
 from tools.owned_hints import norm, targets
@@ -17,12 +19,16 @@ CAMPAIGN_SHA = '995e8c8d454dfe1c50a7c68b8c6d3308716263d41183e4bf6b06fd73990451e4
 
 
 class OwnedHintsOwnerReviewTest(unittest.TestCase):
-    def test_exact_snapshot_and_all_campaign_bindings(self):
-        for path, expected in [('docs/owned_hints.json', CANDIDATE_SHA),
-                               ('data/campaign.json', CAMPAIGN_SHA)]:
-            self.assertEqual(expected, hashlib.sha256((ROOT / path).read_bytes()).hexdigest())
-        candidate, index, _, _ = inputs(ROOT / 'data')
-        campaign = json.loads((ROOT / 'data/campaign.json').read_bytes())
+    def test_historical_snapshot_and_all_campaign_bindings(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        data = Path(temporary.name)
+        copy_historical_data(data, ("campaign.json", "words.txt", "owned_riddles.json", "manifest.json"))
+        for path, expected in [(ROOT / "docs/owned_hints.json", CANDIDATE_SHA),
+                               (data / "campaign.json", CAMPAIGN_SHA)]:
+            self.assertEqual(expected, hashlib.sha256(path.read_bytes()).hexdigest())
+        candidate, index, _, _ = inputs(data)
+        campaign = json.loads((data / 'campaign.json').read_bytes())
         entries = candidate['entries']
         self.assertEqual(39, len(entries))
         self.assertEqual(39, len({norm(e['word']) for e in entries}))
@@ -32,7 +38,7 @@ class OwnedHintsOwnerReviewTest(unittest.TestCase):
                          Counter(r['type'] for e in entries for r in e['roles']))
         self.assertEqual(31369, index['screening']['old_rows_checked'])
         self.assertEqual([], index['screening']['suspicious_matches'])
-        installed = verify(ROOT / 'data')
+        installed = verify(data)
         self.assertEqual(11, installed['own'])
         self.assertEqual(0, installed['wiktionary'])
 

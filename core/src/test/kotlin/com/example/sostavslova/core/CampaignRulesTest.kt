@@ -347,7 +347,7 @@ class CampaignRulesTest {
         assertEquals(3, CampaignRules.firstOptionalTaskLevel(mixed))
 
         val dataset = checkNotNull(TestData.campaign)
-        assertEquals(9, CampaignRules.firstOptionalTaskLevel(dataset))
+        assertNull(CampaignRules.firstOptionalTaskLevel(dataset))
     }
 
     @Test fun thresholdKindDistinguishesAllTasksPartialTasksAndFinalLevel() {

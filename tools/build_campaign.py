@@ -528,6 +528,8 @@ def verify_inputs(args, document, proposal):
 
 
 def write_outputs(directory, campaign, report):
+    if directory.resolve().is_relative_to(ROOT / 'data'):
+        raise ValueError('Кандидат кампании нужно генерировать вне production data/')
     directory.mkdir(parents=True, exist_ok=True)
     target = directory / 'campaign.json'
     if campaign is None:
@@ -609,6 +611,8 @@ def main():
     parser.add_argument('--hints', type=Path, default=ROOT / 'build/reports/level_profiles/hints.jvm.jsonl')
     parser.add_argument('--output', type=Path, default=ROOT / 'build/reports/campaign')
     args = parser.parse_args()
+    if args.output.resolve().is_relative_to(ROOT / 'data'):
+        parser.error('--output должен находиться вне production data/')
     try:
         report = run(args)
         print(json.dumps({k: report[k] for k in ('status', 'installable', 'attempts', 'violations')}, ensure_ascii=False))

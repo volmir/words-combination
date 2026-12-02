@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import com.example.sostavslova.BuildConfig
 import com.example.sostavslova.R
 import com.example.sostavslova.di.appContainer
-import com.example.sostavslova.core.CampaignRules
 import com.example.sostavslova.core.AchievementRules
 import com.example.sostavslova.core.LevelAchievement
 import com.example.sostavslova.core.RussianPlural
@@ -40,25 +39,10 @@ import com.example.sostavslova.ui.components.achievementName
 import com.example.sostavslova.ui.components.achievementCondition
 import com.example.sostavslova.ui.theme.WordsCardShape
 import com.example.sostavslova.ui.theme.LocalWordsPalette
-import kotlinx.coroutines.CancellationException
 import java.util.Locale
 
 @Composable
-fun RulesScreen(loadOptionalTaskLevel: (suspend () -> Int?)? = null) {
-    val container = appContainer()
-    var optionalTaskLevel by remember { mutableStateOf<Int?>(null) }
-    LaunchedEffect(loadOptionalTaskLevel, container) {
-        optionalTaskLevel = try {
-            // Явно переданная лямбда авторитетна, включая null («номера нет»):
-            // fallback к репозиторию допустим только когда лямбды нет вовсе.
-            if (loadOptionalTaskLevel != null) loadOptionalTaskLevel.invoke()
-            else container.levelsRepository.getCampaign()?.let(CampaignRules::firstOptionalTaskLevel)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null
-        }
-    }
+fun RulesScreen() {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -87,13 +71,11 @@ fun RulesScreen(loadOptionalTaskLevel: (suspend () -> Int?)? = null) {
                     style = MaterialTheme.typography.titleMedium.copy(fontStyle = FontStyle.Italic),
                 )
 
-                val optionalLevel = optionalTaskLevel
                 val items = listOf(
                     stringResource(R.string.rules_item_1),
                     stringResource(R.string.rules_item_2),
                     stringResource(R.string.rules_item_3),
-                    if (optionalLevel != null) stringResource(R.string.rules_item_4, optionalLevel)
-                    else stringResource(R.string.rules_item_4_no_campaign),
+                    stringResource(R.string.rules_item_4),
                     stringResource(R.string.rules_item_5),
                     stringResource(R.string.rules_item_6),
                     stringResource(R.string.rules_item_7),

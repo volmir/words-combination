@@ -9,20 +9,20 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import org.json.JSONObject
 
-/** Installed short15 + exactly the LCH-02 source used by the reproducible DB. */
+/** Installed short15 with the exact INT-02 authoring and category sources. */
 class OwnedHintsTest {
     private val campaign = requireNotNull(TestData.campaign)
-    private val authored = JSONObject(File("../docs/owned_hints.json").readText()).getJSONArray("entries")
-    private val lexical = JSONObject(File("../tools/owned_hint_index.json").readText()).getJSONObject("word_metadata")
+    private val authored = JSONObject(File("../docs/dictionary_campaign_review/int-02-sources/owned-hints-candidate.json").readText()).getJSONArray("entries")
+    private val lexical = JSONObject(File("../docs/dictionary_campaign_review/int-02-sources/owned_hint_index.json").readText()).getJSONObject("word_metadata")
     private fun JSONObject.words(key: String): Set<String> = getJSONArray(key).let { array ->
         (0 until array.length()).map { array.getString(it) }.toSet()
     }
     private val data = (0 until authored.length()).associate { i ->
         val entry = authored.getJSONObject(i)
         val word = entry.getString("word")
-        val metadata = lexical.getJSONObject(word)
+        val metadata = lexical.optJSONObject(word)
         word to HintWordData(definition = entry.getString("hint"),
-            forms = metadata.words("forms"), related = metadata.words("related"))
+            forms = metadata?.words("forms").orEmpty(), related = metadata?.words("related").orEmpty())
     }
 
     @Test fun everyMandatoryT4HasUsableOwnedRiddleAndCanBeSolved() {
@@ -45,10 +45,10 @@ class OwnedHintsTest {
             }
             assertTrue(task.id in current.completedTaskIds)
         }
-        assertEquals(11, count)
+        assertEquals(17, count)
         assertEquals(15, campaign.levels.size)
-        assertEquals(49, campaign.maxStars)
-        assertEquals(4, campaign.levels.last().requiredStars)
+        assertEquals(52, campaign.maxStars)
+        assertEquals(5, campaign.levels.last().requiredStars)
     }
 
     @Test fun t3AcceptsEveryValidLongAnswerIndependentlyOfSemanticCoverage() {
@@ -60,7 +60,9 @@ class OwnedHintsTest {
             for (answer in initial.game.allWords.filter { it.length >= task.minLength }) {
                 val result = TaskRules.submit(initial, answer, campaign.countMinLength)
                 assertEquals(AnswerResult.CORRECT, result.result)
-                assertTrue(task.id in result.evaluation.state.completedTaskIds, answer)
+                val eligible = answer !in task.excludedWords
+                assertEquals(eligible, task.id in result.evaluation.state.completedTaskIds, answer)
+                if (!eligible) continue
                 if (answer != task.hintTarget) nonDesignated++
                 if (answer !in data) withoutDescription++
             }
@@ -69,22 +71,23 @@ class OwnedHintsTest {
         assertTrue(withoutDescription > 0)
     }
 
-    @Test fun t6AcceptsFourFromEntireApprovedPoolWithNoDescriptions() {
-        val level = campaign.levels.single { it.tasks.any { task -> task is CampaignTask.T6 } }
-        val task = level.tasks.filterIsInstance<CampaignTask.T6>().single()
-        assertEquals(20, task.words.size)
-        assertEquals(4, task.n)
-        for (start in task.words.indices) {
-            var current = CurrentCampaignLevel(level.copy(tasks = listOf(task), requiredStars = 1),
-                GameState.start(level.word, TestData.index))
-            repeat(4) { offset ->
-                val word = task.words[(start + offset) % task.words.size]
-                assertEquals("professions", lexical.getJSONObject(word).getString("category"))
-                val hint = HintRules.next(current, emptyMap(), random = Random(offset))
-                assertEquals(HintStage.FIRST_LETTER, hint.step?.stage)
-                assertTrue(hint.state.hints.ladder.target?.word in task.words)
-                current = TaskRules.submit(current, word, campaign.countMinLength).evaluation.state
-                assertEquals(offset == 3, task.id in current.completedTaskIds)
+    @Test fun t6AcceptsAnswersFromBothApprovedPoolsWithNoDescriptions() {
+        val levels = campaign.levels.filter { it.tasks.any { task -> task is CampaignTask.T6 } }
+        assertEquals(listOf(10, 14), levels.map { it.number })
+        for (level in levels) {
+            val task = level.tasks.filterIsInstance<CampaignTask.T6>().single()
+            for (start in task.words.indices) {
+                var current = CurrentCampaignLevel(level.copy(tasks = listOf(task), requiredStars = 1),
+                    GameState.start(level.word, TestData.index))
+                repeat(task.n) { offset ->
+                    val word = task.words[(start + offset) % task.words.size]
+                    assertEquals(task.category, lexical.getJSONObject(word).getString("category"))
+                    val hint = HintRules.next(current, emptyMap(), random = Random(offset))
+                    assertEquals(HintStage.FIRST_LETTER, hint.step?.stage)
+                    assertTrue(hint.state.hints.ladder.target?.word in task.words)
+                    current = TaskRules.submit(current, word, campaign.countMinLength).evaluation.state
+                    assertEquals(offset == task.n - 1, task.id in current.completedTaskIds)
+                }
             }
         }
     }

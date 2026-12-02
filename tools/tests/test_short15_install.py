@@ -1,7 +1,6 @@
 """Synthetic tests for tools/install_short15_package.py (no network, no real package)."""
 import hashlib
 import json
-import shutil
 from pathlib import Path
 import sys
 import tempfile
@@ -10,6 +9,7 @@ import unittest
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 import install_short15_package as installer
+from tools.tests.short15_history import copy_historical_data
 
 
 def digest(path: Path) -> str:
@@ -36,8 +36,7 @@ def campaign_json() -> dict:
 
 def write_package(directory: Path, *, installable: bool = True) -> Path:
     directory.mkdir(parents=True)
-    for name in installer.ARTIFACTS:
-        shutil.copyfile(TOOLS.parent/'data'/name,directory/name)
+    copy_historical_data(directory, installer.ARTIFACTS)
     campaign_sha = digest(directory/'campaign.json')
     report = dict(schema="campaign-validation-v1", installable=installable,
                   unreachable=[], balance_deviations=[], parity_deviations=[],

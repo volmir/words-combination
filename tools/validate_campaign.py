@@ -620,13 +620,15 @@ def validate_installed(args):
     riddles_path = args.manifest.parent / 'owned_riddles.json'
     if file_hash(riddles_path) != manifest['owned_riddles']['sha256']:
         raise ValueError('Owned riddles checksum mismatch')
-    from tools.build_owned_hints import STRICT_CONTRACT, t4_tasks, verify
+    from tools.build_owned_hints import STRICT_CONTRACT, production_contract, t4_tasks, verify
     from tools.owned_hints_rights import read_json
     riddles = read_json(riddles_path)['riddles']
     expected_keys = {word for task in t4_tasks(campaign) for word in task['targets']}
     contract = getattr(args, 'owned_hints_contract', None)
-    if (args.profile == campaign_profiles.ALL_STARS_PROFILE and contract is None
-            and not getattr(args, 'runtime_preview', False) and STRICT_CONTRACT.is_file()):
+    if args.manifest.resolve() == ROOT / 'data/manifest.json':
+        contract = production_contract(contract)
+    elif (args.profile == campaign_profiles.ALL_STARS_PROFILE and contract is None
+            and not getattr(args, 'runtime_preview', False)):
         contract = STRICT_CONTRACT
     if contract is not None:
         directory = args.manifest.parent
@@ -738,7 +740,7 @@ def main():
                         help='Validate installed runtime pools and JVM parity without the historical definition DB; requires --profile')
     mode.add_argument('--candidate-structure', action='store_true',
                       help='Strict Python/JVM structural validation before reachability and rights checks')
-    parser.add_argument('--campaign', type=Path, default=ROOT / 'build/reports/campaign/campaign.json')
+    parser.add_argument('--campaign', type=Path)
     parser.add_argument('--profile', choices=campaign_profiles.names(),
                         help='Версионированный профиль кампании (например, short15-release-v1); '
                              'без него проверяется 30/100-контракт')
@@ -756,6 +758,15 @@ def main():
     parser.add_argument('--jvm-classpath', help='Optional freshly compiled core+audit runtime classpath; JVM check remains mandatory')
     parser.add_argument('--java', default='java', help='Java executable for --jvm-classpath')
     args = parser.parse_args()
+    if args.installed_data and args.manifest.resolve() == ROOT / 'data/manifest.json':
+        if args.profile not in (None, campaign_profiles.ALL_STARS_PROFILE) or args.runtime_preview:
+            parser.error('Production data requires the approved all-stars profile')
+        args.profile = campaign_profiles.ALL_STARS_PROFILE
+    if args.campaign is None:
+        args.campaign = (args.manifest.parent / 'campaign.json' if args.installed_data
+                         else ROOT / 'build/reports/campaign/campaign.json')
+    if args.installed_data and args.profile is None:
+        parser.error('--installed-data outside production data requires --profile')
     if args.owned_hints_contract is not None and not args.installed_data:
         parser.error('--owned-hints-contract requires --installed-data')
     if args.runtime_preview and (not args.installed_data or args.profile != campaign_profiles.ALL_STARS_PROFILE):

@@ -25,7 +25,7 @@ CANDIDATE = ROOT / 'docs/owned_hints.json'
 CONTRACT = ROOT / 'tools/owned_riddles_contract.json'
 HISTORICAL_PROFILE = 'short15-release-v1'
 HISTORICAL_CAMPAIGN_SHA = '995e8c8d454dfe1c50a7c68b8c6d3308716263d41183e4bf6b06fd73990451e4'
-STRICT_CONTRACT = ROOT / 'tools/owned_riddles_contract_v2.json'
+STRICT_CONTRACT = ROOT / 'docs/dictionary_campaign_review/INT-02-source-contract.json'
 ASSET = 'owned_riddles.json'
 
 
@@ -41,6 +41,12 @@ def coverage(candidate, campaign):
 
 def t4_tasks(campaign):
     return [task for level in campaign['levels'] for task in level['tasks'] if task['type'] == 'T4']
+
+
+def production_contract(contract_path):
+    if contract_path is not None and contract_path.resolve() != STRICT_CONTRACT:
+        raise ValueError('Production data requires the configured owned-riddles contract')
+    return STRICT_CONTRACT
 
 
 def source_contract(manifest, contract_path, profile):
@@ -60,6 +66,17 @@ def source_contract(manifest, contract_path, profile):
             'campaign_sha256', 't4_keys'}):
         raise ValueError('Invalid all-stars source contract')
     return contract, path.parent
+
+
+def strict_sources(contract, base, contract_path):
+    approved_path = (base / contract['candidate_path']).resolve()
+    candidate_name = approved_path.relative_to(ROOT).as_posix() if approved_path.is_relative_to(ROOT) else contract['candidate_path']
+    if (contract_path or STRICT_CONTRACT).resolve() == STRICT_CONTRACT:
+        # The approval keeps the original staging name. Release reads exact
+        # tracked copies so checking the act does not require the staging tree.
+        archive = base / 'int-02-sources'
+        return archive / approved_path.name, archive / Path(contract['index_path']).name, candidate_name
+    return approved_path, base / contract['index_path'], candidate_name
 
 
 def dictionary_matches_index(index_sha, words, manifest):
@@ -98,7 +115,7 @@ def inputs(data, candidate_path=None, index_path=None, *, contract_path=None):
     if base is not None:
         if candidate_path is not None or index_path is not None:
             raise ValueError('All-stars source paths must come from the contract')
-        candidate_path, index_path = (base / contract[name] for name in ('candidate_path', 'index_path'))
+        candidate_path, index_path, _ = strict_sources(contract, base, contract_path)
     return validate_inputs(data, candidate_path or CANDIDATE, index_path or INDEX, manifest, base is not None)
 
 
@@ -178,7 +195,7 @@ def approved_inputs(data, candidate_path=None, index_path=None, *, contract_path
     else:
         if candidate_path is not None or index_path is not None:
             raise ValueError('All-stars source paths must come from the contract')
-        candidate_path, index_path = (base / contract[name] for name in ('candidate_path', 'index_path'))
+        candidate_path, index_path, candidate_name = strict_sources(contract, base, contract_path)
     campaign_path = data / 'campaign.json'
     if (sha(candidate_path) != contract['candidate_sha256'] or sha(index_path) != contract['index_sha256'] or
             sha(campaign_path) != (contract['campaign_sha256'] if base is not None else HISTORICAL_CAMPAIGN_SHA)):
@@ -188,11 +205,9 @@ def approved_inputs(data, candidate_path=None, index_path=None, *, contract_path
         decision = owner_decision(candidate_path, campaign_path)
         rights = publication_fields(candidate_path, campaign_path, decision)
     else:
-        resolved = candidate_path.resolve()
-        name = resolved.relative_to(ROOT).as_posix() if resolved.is_relative_to(ROOT) else contract['candidate_path']
         bindings = dict(dictionary_words_sha256=index['words_sha256'], category_index_sha256=sha(index_path))
         decision = owner_decision(candidate_path, campaign_path, approval_path=base / contract['approval_path'],
-                                  candidate_name=name, bindings=bindings)
+                                  candidate_name=candidate_name, bindings=bindings)
         rights = publication_fields(candidate_path, campaign_path, decision, audit_path=base / contract['audit_path'],
                                     bindings=bindings, database_sha=index['source_database_sha256'])
     if (rights['publication_status'] != 'approved' or
@@ -212,7 +227,14 @@ def approved_inputs(data, candidate_path=None, index_path=None, *, contract_path
                  campaign_sha256=sha(campaign_path), dictionary_words_sha256=sha(data / 'words.txt'), **hashes, **rights)
     if base is not None:
         block['coverage'] = coverage(candidate, campaign)
+        if manifest['campaign_source'].get('validation_report_sha256'):
+            block = installed_metadata(block)
     return payload, manifest, block
+
+
+def installed_metadata(block):
+    """Keep the reference to the exact named audit in public package metadata."""
+    return dict(block, audit={key: value for key, value in block['audit'].items() if key != 'reviewer'})
 
 
 def encoded(payload):
@@ -263,6 +285,11 @@ def main():
     parser.add_argument('--owned-hints-contract', type=Path, help='Trusted all-stars evidence contract for staging')
     args = parser.parse_args()
     try:
+        if args.data.resolve() == ROOT / 'data':
+            if args.profile not in (None, ALL_STARS_PROFILE):
+                raise ValueError('Production data requires the all-stars profile')
+            args.profile = ALL_STARS_PROFILE
+            args.owned_hints_contract = production_contract(args.owned_hints_contract)
         check_text_storage(ROOT)
         operation = verify if args.check else install
         print(json.dumps(operation(args.data, contract_path=args.owned_hints_contract, profile=args.profile),

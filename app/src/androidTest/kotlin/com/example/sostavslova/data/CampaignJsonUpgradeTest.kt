@@ -37,15 +37,16 @@ class CampaignJsonUpgradeTest {
             entries.put(level.word, JSONObject().put("completedTaskIds", JSONArray(level.tasks.map { it.id })))
         }
         val target = campaign.levels.single { it.number == 12 }
+        val longWord = target.tasks.filterIsInstance<CampaignTask.T3>().single()
         val task = target.tasks.filterIsInstance<CampaignTask.T4>().single()
         // Реальный v2-снимок всегда содержит производное поле solvedRiddleTargets:
         // «билет» найден и является целью T4, поэтому оно не может быть пустым.
-        val json = JSONObject("""{"found":["билет"],"completedTaskIds":["l12-t3"],"solvedRiddleTargets":["билет"],"hints":{
+        val json = JSONObject("""{"found":["билет","километр"],"completedTaskIds":["${longWord.id}"],"solvedRiddleTargets":["билет"],"hints":{
             "ownedContentVersion":1,"letterLadderVersion":1,"shownSteps":7,"paidUnits":2,
-            "target":{"word":"проблема","taskId":"${task.id}","taskType":"T4"},
-            "steps":[{"stage":"FIRST_LETTER","text":"п______","revealedPositions":[0]},
-            {"stage":"PATTERN","text":"п_о____","revealedPositions":[0,2]},
-            {"stage":"ANSWER","text":"проблема","revealedPositions":[0,1,2,3,4,5,6]}],
+            "target":{"word":"ракета","taskId":"${task.id}","taskType":"T4"},
+            "steps":[{"stage":"FIRST_LETTER","text":"р_____","revealedPositions":[0]},
+            {"stage":"PATTERN","text":"р_к___","revealedPositions":[0,2]},
+            {"stage":"ANSWER","text":"ракета","revealedPositions":[0,1,2,3,4,5]}],
             "nextStepIndex":2,"revealedPositions":[0,2]}}""")
         entries.put(target.word, json)
         val seed = JSONObject().put("version",2).put("campaignId",CampaignIdentity.of(campaign))
@@ -68,15 +69,16 @@ class CampaignJsonUpgradeTest {
             assertEquals(before.highestUnlockedLevel, upgraded.highestUnlockedLevel)
             assertNull(upgraded.resetReason)
             val expectedAchievements = campaign.levels.filter { it.word in before.levels }.associate { level ->
-                level.word to if (level.word == target.word) emptySet() else setOf(LevelAchievement.NO_HINTS)
+                level.word to if (level.word == target.word) setOf(LevelAchievement.LONG_WORD)
+                else setOf(LevelAchievement.NO_HINTS)
             }
             assertEquals(expectedAchievements, upgraded.levels.mapValues { it.value.achievements })
-            // Устаревший STRAIGHT_A не появляется даже на уровнях с прежним R < M.
+            // Полный набор звёзд уровня не выдаёт устаревший STRAIGHT_A.
             assertTrue(upgraded.levels.values.none { LevelAchievement.STRAIGHT_A in it.achievements })
             assertEquals(12, CampaignRules.frontier(campaign, upgraded))
             val current = requireNotNull(CampaignRules.openLevel(campaign, upgraded,12,words))
-            assertEquals(listOf("билет"), current.game.found)
-            assertEquals(listOf("п______","п_о____"),current.hints.ladder.shown.map { it.text })
+            assertEquals(listOf("билет", "километр"), current.game.found)
+            assertEquals(listOf("р_____", "р_к___"), current.hints.ladder.shown.map { it.text })
             assertEquals(2,current.hints.paidUnits)
             assertEquals(1,HintRules.nextCost(current))
             repeat(2) { assertEquals(current, CampaignRules.openLevel(campaign, upgraded,12,words)) }

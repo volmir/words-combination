@@ -114,18 +114,24 @@ class LevelsRepositoryTest {
         )
         val campaign = requireNotNull(repository.getCampaign())
         assertEquals(15, campaign.levels.size)
-        assertEquals(49, campaign.maxStars)
+        assertEquals(52, campaign.maxStars)
         assertEquals(listOf(3, 2, 3, 2, 3, 2), campaign.stages.map { it.lastLevel - it.firstLevel + 1 })
         assertEquals(TaskType.entries.toSet(), campaign.levels.flatMap { it.tasks }.map { it.type }.toSet())
         assertEquals(BuildConfig.CAMPAIGN_SHA256, campaign.contentSha256)
         assertEquals(BuildConfig.CAMPAIGN_SHA256, sha256(bytes("campaign.json")))
         assertEquals(BuildConfig.WORDS_SHA256, sha256(bytes("words.txt")))
         assertEquals(BuildConfig.RIDDLES_SHA256, sha256(bytes("owned_riddles.json")))
-        assertTrue(ProductionCampaignValidator.validate(campaign, "short15-release-v1").isEmpty())
+        assertEquals("short15-all-stars-v1", BuildConfig.CAMPAIGN_PROFILE)
+        assertTrue(campaign.levels.all { it.requiredStars == it.maxStars })
+        assertTrue(ProductionCampaignValidator.validate(campaign, BuildConfig.CAMPAIGN_PROFILE).isEmpty())
+        val partialCampaign = asset("campaign.json").replaceFirst(
+            Regex(""""requiredStars":\s*2"""),
+            """"requiredStars":1""",
+        )
+        assertNotEquals(asset("campaign.json"), partialCampaign)
         val strict = LevelsRepository(
-            readCampaign = { asset("campaign.json") },
-            expectedCampaignSha256 = BuildConfig.CAMPAIGN_SHA256,
-            productionProfile = "short15-all-stars-v1",
+            readCampaign = { partialCampaign },
+            productionProfile = BuildConfig.CAMPAIGN_PROFILE,
         )
         assertTrue(runCatching { strict.getCampaign() }.exceptionOrNull() is IllegalArgumentException)
     }

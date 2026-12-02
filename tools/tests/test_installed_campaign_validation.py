@@ -69,6 +69,7 @@ class InstalledValidationTest(unittest.TestCase):
         self.write_json(self.args.campaign, self.campaign)
         self.refresh_manifest()
         self.args.profile = validator.campaign_profiles.ALL_STARS_PROFILE
+        self.args.runtime_preview = True
         manifest = json.loads(self.args.manifest.read_text())
         manifest['campaign_source']['profile'] = self.args.profile
         self.write_json(self.args.manifest, manifest)

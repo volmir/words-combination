@@ -11,10 +11,10 @@ import hashlib
 import json
 from tools import lexical_json
 from pathlib import Path
-import shutil
 import sys
 import tempfile
 import unittest
+from tools.tests.short15_history import copy_historical_data
 from xml.sax.saxutils import escape
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -99,17 +99,14 @@ def write_workbook(path: Path, rows: list[list[object]],
             archive.writestr(f"xl/worksheets/sheet{index}.xml", xml)
 
 
-@unittest.skipUnless((ROOT / "data/campaign.json").is_file(),
-                     "installed short15 data is absent")
-class ImportInstalledCampaignTest(unittest.TestCase):
+class ImportHistoricalShort15Test(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.temporary = tempfile.TemporaryDirectory()
         cls.root = Path(cls.temporary.name) / "project"
         data = cls.root / "data"
         data.mkdir(parents=True)
-        for name in ("campaign.json", "words.txt", "owned_riddles.json", "manifest.json"):
-            shutil.copy2(ROOT / "data" / name, data / name)
+        copy_historical_data(data, ("campaign.json", "words.txt", "owned_riddles.json", "manifest.json"))
         # Keep T6_ADD/category-review coverage independent of editorial additions
         # to the installed campaign. Only this temporary fixture is changed.
         campaign = json.loads((data / "campaign.json").read_text(encoding="utf-8"))

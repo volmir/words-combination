@@ -238,9 +238,8 @@ class AchievementRulesTest {
             assertFalse(LevelAchievement.GIANT in AchievementRules.available(game, level.requiredStars, level.maxStars),
                 "level $number has a nine-letter word")
         }
-        for (number in 9..15) {
-            val level = campaign.levels[number - 1]
-            assertTrue(level.requiredStars < level.maxStars)
+        for (level in campaign.levels) {
+            assertEquals(level.maxStars, level.requiredStars)
             val game = GameState.start(level.word, index)
             assertFalse(LevelAchievement.STRAIGHT_A in AchievementRules.available(game, level.requiredStars, level.maxStars))
         }

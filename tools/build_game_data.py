@@ -536,7 +536,11 @@ def publish(candidate, output, artifacts=ARTIFACTS, *, expected_manifest_sha256=
         if stage.exists():
             recover_publication(output, stage)
         current_manifest = output / 'manifest.json'
-        if current_manifest.is_file():
+        if output == ROOT / 'data':
+            from campaign_profiles import ALL_STARS_PROFILE
+            from tools.build_owned_hints import production_contract, verify
+            verify(candidate, contract_path=production_contract(owned_hints_contract), profile=ALL_STARS_PROFILE)
+        elif current_manifest.is_file():
             # publish() is also a byte-transaction primitive for non-dictionary
             # callers. Apply this guard only to a recognized dictionary manifest.
             try:
@@ -643,9 +647,16 @@ def require_release_audit(output, overrides=TOOLS / "overrides", config=TOOLS / 
                           allow_unaudited=False, *, profile=None, contract_path=None):
     if allow_unaudited:
         raise ValueError('Release waiver is not supported')
-    from tools.build_owned_hints import verify
+    if output.resolve() == ROOT / 'data':
+        from campaign_profiles import ALL_STARS_PROFILE
+        if profile not in (None, ALL_STARS_PROFILE):
+            raise ValueError('Production data requires the all-stars profile')
+        profile = ALL_STARS_PROFILE
+    from tools.build_owned_hints import production_contract, verify
     # Only exact approved runtime JSON is publishable. No legacy or waiver branch.
     try:
+        if output.resolve() == ROOT / 'data':
+            contract_path = production_contract(contract_path)
         verify(output, profile=profile, contract_path=contract_path)
     except (ValueError, OSError, KeyError) as error:
         raise ValueError('Release blocked: ' + str(error)) from error

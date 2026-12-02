@@ -18,7 +18,7 @@ plugins {
 }
 
 val dictionaryData = rootProject.layout.projectDirectory.dir("data")
-val activeCampaignProfile = "short15-release-v1"
+val activeCampaignProfile = "short15-all-stars-v1"
 
 // Только локальные секреты. Переменные окружения имеют приоритет для каждого поля.
 val releaseProperties = Properties().apply {
@@ -175,20 +175,14 @@ val verifyDictionaryLicenses = tasks.register("verifyDictionaryLicenses") {
         check(campaignLevels?.size == 15 && campaignStars > 0) {
             "campaign.json должен содержать 15 уровней и хотя бы одну звезду."
         }
-        if (activeCampaignProfile == "short15-release-v1") {
-            check(sha256(campaignFile) == "995e8c8d454dfe1c50a7c68b8c6d3308716263d41183e4bf6b06fd73990451e4") {
-                "Исторический профиль допускается только для зафиксированной установленной кампании."
-            }
-        } else {
-            check(campaignSource?.get("sha256") == sha256(campaignFile)) {
-                "SHA-256 строгой кампании должен совпадать с manifest.campaign_source."
-            }
-            check(activeCampaignProfile == "short15-all-stars-v1" && campaignLevels.all { level ->
-                val record = level as? Map<*, *> ?: return@all false
-                val count = (record["tasks"] as? List<*>)?.size
-                count != null && count > 0 && record["requiredStars"] == count
-            }) { "Для каждого уровня требуется R=M." }
+        check(campaignSource?.get("sha256") == sha256(campaignFile)) {
+            "SHA-256 кампании должен совпадать с manifest.campaign_source."
         }
+        check(campaignLevels.all { level ->
+            val record = level as? Map<*, *> ?: return@all false
+            val count = (record["tasks"] as? List<*>)?.size
+            count != null && count > 0 && record["requiredStars"] == count
+        }) { "Для каждого уровня требуется R=M." }
         val riddles = dictionaryData.file("owned_riddles.json").asFile
         val block = manifest["owned_riddles"] as? Map<*, *>
         check(riddles.isFile && block?.get("sha256") == sha256(riddles) &&
@@ -398,14 +392,17 @@ val syncDictionaryAssets = tasks.register<Sync>("syncDictionaryAssets") {
 
 abstract class CopyDictionaryTestAssets : DefaultTask() {
     @get:InputFile abstract val goldenFile: RegularFileProperty
+    @get:InputFile abstract val campaignWitnesses: RegularFileProperty
     @get:OutputDirectory abstract val outputDirectory: DirectoryProperty
     @TaskAction fun copy() {
         val directory = outputDirectory.get().asFile.apply { mkdirs() }
         goldenFile.get().asFile.copyTo(File(directory, "golden_search.json"), overwrite = true)
+        campaignWitnesses.get().asFile.copyTo(File(directory, "bal-05-witnesses.json"), overwrite = true)
     }
 }
 val syncAndroidTestDictionary = tasks.register<CopyDictionaryTestAssets>("syncAndroidTestDictionary") {
     goldenFile.set(dictionaryData.file("golden_search.json"))
+    campaignWitnesses.set(rootProject.layout.projectDirectory.file("docs/dictionary_campaign_review/bal-05-witnesses.json"))
     outputDirectory.set(layout.buildDirectory.dir("generated/dictionary-test-assets"))
 }
 

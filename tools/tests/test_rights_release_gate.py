@@ -19,14 +19,14 @@ class RightsReleaseGateTest(unittest.TestCase):
         self.root = Path(temporary.name)
         shutil.copytree(ROOT / 'tools', self.root / 'tools',
                         ignore=shutil.ignore_patterns('tests', '__pycache__', 'cache'))
-        for folder, names in {
-            'docs': ('owned_hints.json', 'OWN_HINTS_OWNER_APPROVAL.json',
-                     'OWN_HINTS_MANUAL_AUDIT.json'),
-            'data': ('campaign.json', 'words.txt', 'manifest.json', 'owned_riddles.json'),
-        }.items():
-            (self.root / folder).mkdir()
-            for name in names:
-                shutil.copyfile(ROOT / folder / name, self.root / folder / name)
+        source = ROOT / 'docs/dictionary_campaign_review'
+        target = self.root / 'docs/dictionary_campaign_review'
+        shutil.copytree(source / 'int-02-sources', target / 'int-02-sources')
+        for name in ('INT-02-source-contract.json', 'INT-02-owner-decision.json', 'INT-02-human-audit.json'):
+            shutil.copyfile(source / name, target / name)
+        (self.root / 'data').mkdir()
+        for name in ('campaign.json', 'words.txt', 'manifest.json', 'owned_riddles.json'):
+            shutil.copyfile(ROOT / 'data' / name, self.root / 'data' / name)
 
     def change_json(self, relative, change):
         path = self.root / relative
@@ -52,15 +52,15 @@ class RightsReleaseGateTest(unittest.TestCase):
         self.assertEqual({'release_audit': 'ok', 'publishable': True}, json.loads(result.stdout))
 
     def test_missing_owner_act_blocks(self):
-        (self.root / 'docs/OWN_HINTS_OWNER_APPROVAL.json').unlink()
+        (self.root / 'docs/dictionary_campaign_review/INT-02-owner-decision.json').unlink()
         self.assert_blocked()
 
     def test_missing_manual_audit_blocks(self):
-        (self.root / 'docs/OWN_HINTS_MANUAL_AUDIT.json').unlink()
+        (self.root / 'docs/dictionary_campaign_review/INT-02-human-audit.json').unlink()
         self.assert_blocked()
 
     def test_one_hint_letter_blocks(self):
-        path = self.root / 'docs/owned_hints.json'
+        path = self.root / 'docs/dictionary_campaign_review/int-02-sources/owned-hints-candidate.json'
         original = path.read_text(encoding='utf-8')
         hint = json.loads(original)['entries'][0]['hint']
         replacement = ('Н' if hint[0] != 'Н' else 'М') + hint[1:]
@@ -71,7 +71,7 @@ class RightsReleaseGateTest(unittest.TestCase):
         self.assert_blocked()
 
     def test_changed_owner_license_blocks(self):
-        self.change_json('docs/OWN_HINTS_OWNER_APPROVAL.json',
+        self.change_json('docs/dictionary_campaign_review/INT-02-owner-decision.json',
                          lambda v: v.update(license='MIT'))
         self.assert_blocked()
 
@@ -86,7 +86,7 @@ class RightsReleaseGateTest(unittest.TestCase):
         self.assert_blocked()
 
     def test_changed_audit_database_sha_blocks(self):
-        self.change_json('docs/OWN_HINTS_MANUAL_AUDIT.json',
+        self.change_json('docs/dictionary_campaign_review/INT-02-human-audit.json',
                          lambda v: v.update(database_sha256='0' * 64))
         self.assert_blocked()
 

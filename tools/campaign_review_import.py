@@ -27,6 +27,7 @@ import sys
 from xml.etree import ElementTree as ET
 from zipfile import BadZipFile, ZipFile
 
+from campaign_profiles import ALL_STARS_PROFILE, has_all_stars
 from campaign_rules import t3_accepts, valid_exclusions
 
 
@@ -835,7 +836,7 @@ def _run_official_validation(root: Path, candidate_path: Path, output: Path,
 def stage(root: Path, snapshot_path: Path, workbook_path: Path, out: Path,
           *, expected_workbook_sha256: str | None = None,
           expected_snapshot_sha256: str | None = None,
-          validate: bool = False, profile: str = "short15-release-v1",
+          validate: bool = False, profile: str | None = None,
           validator: Path | None = None) -> dict:
     """Build a staged candidate from the workbook.  Never writes to ``data/``."""
     root = Path(root).resolve()
@@ -845,9 +846,13 @@ def stage(root: Path, snapshot_path: Path, workbook_path: Path, out: Path,
     _ensure_output(root, output)
 
     snapshot = _load_snapshot(snapshot_path)
-    hashes, _ = _verify_inputs(
+    hashes, manifest = _verify_inputs(
         root, snapshot_path, workbook_path, snapshot,
         expected_workbook_sha256, expected_snapshot_sha256)
+    installed_profile = (manifest.get("campaign_source") or {}).get("profile")
+    if installed_profile == ALL_STARS_PROFILE and profile not in (None, installed_profile):
+        raise ValueError("Для действующей кампании требуется строгий профиль R=M")
+    profile = profile or installed_profile or "short15-release-v1"
     rows, header_row = xlsx_rows(workbook_path, with_header=True)
     original_path = root / "data" / "campaign.json"
     original_bytes = original_path.read_bytes()
@@ -871,6 +876,8 @@ def stage(root: Path, snapshot_path: Path, workbook_path: Path, out: Path,
         # The real DB is needed for changed targets' hints during _apply_edits;
         # reachability itself only needs the dictionary and campaign structure.
         _validate_candidate(candidate, campaign, dictionary, affected)
+    if profile == ALL_STARS_PROFILE and not all(has_all_stars(level) for level in candidate["levels"]):
+        raise ValueError("Для каждого уровня требуется R=M")
 
     output.mkdir(parents=True, exist_ok=True)
     candidate_path = output / "campaign.candidate.json"
@@ -939,8 +946,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="необязательный SHA-256 снимка")
     parser.add_argument("--validate", action="store_true",
                         help="запустить официальный tools/validate_campaign.py на кандидате")
-    parser.add_argument("--profile", default="short15-release-v1",
-                        help="профиль официального валидатора")
+    parser.add_argument("--profile", help="профиль валидатора (по умолчанию из манифеста)")
     parser.add_argument("--validator", type=Path,
                         help="путь к tools/validate_campaign.py (для тестов/локальной копии)")
     args = parser.parse_args(argv)

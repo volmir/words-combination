@@ -243,6 +243,8 @@ class StrictOwnedHintsTest(unittest.TestCase):
         self.assertEqual('installed', installer.install(*args, contract_path=self.contract_path)['status'])
         manifest = installer.verify_installed(output, contract_path=self.contract_path)
         self.assertEqual(installer.ALL_STARS_PROFILE, manifest['campaign_source']['profile'])
+        self.assertNotIn('reviewer', manifest['owned_riddles']['audit'])
+        self.assertEqual(owned.sha(self.audit_path), manifest['owned_riddles']['audit']['report_sha256'])
         self.assertEqual(old_familiarity, (backup / 'word_familiarity.txt').read_bytes())
         self.assertEqual((self.package / 'word_familiarity.txt').read_bytes(),
                          (output / 'word_familiarity.txt').read_bytes())

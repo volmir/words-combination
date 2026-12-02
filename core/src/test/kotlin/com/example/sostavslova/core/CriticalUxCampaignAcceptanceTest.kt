@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 class CriticalUxCampaignAcceptanceTest {
     private val campaign = requireNotNull(TestData.campaign)
 
-    @Test fun allFifteenLevelsAwardExactlyFortyNineStarsThroughRealSubmissions() {
+    @Test fun allFifteenLevelsAwardExactlyFiftyTwoStarsThroughRealSubmissions() {
         var progress = CampaignProgress()
         for (level in campaign.levels) {
             var current = requireNotNull(CampaignRules.openLevel(campaign, progress, level.number, TestData.index))
@@ -26,7 +26,7 @@ class CriticalUxCampaignAcceptanceTest {
         }
         val summary = CampaignRules.summary(campaign, progress)
         assertEquals(15, summary.passedLevels)
-        assertEquals(49, summary.stars)
+        assertEquals(52, summary.stars)
         assertTrue(summary.isMaster)
     }
 

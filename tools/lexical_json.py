@@ -3,6 +3,7 @@
 The campaign generation tools may inspect extracted senses and metadata in
 this explicit JSON schema; the app ships only the separate approved riddles.
 """
+import hashlib
 import json
 from pathlib import Path
 
@@ -56,8 +57,16 @@ def review_data(path):
     if (payload.get('schema') != 'owned-riddles' or type(payload.get('version')) is not int or
             payload['version'] != 1 or payload.get('license') != 'CC0-1.0' or not payload.get('riddles')):
         raise ValueError('Invalid riddle JSON')
-    index_path = path.parent.parent / 'tools/owned_hint_index.json'
-    metadata = json.loads(index_path.read_text(encoding='utf8'), object_pairs_hook=unique)['word_metadata']
+    root = path.parent.parent
+    manifest = json.loads(path.with_name('manifest.json').read_bytes(), object_pairs_hook=unique)
+    if manifest.get('campaign_source', {}).get('profile') == 'short15-all-stars-v1':
+        index_path = root / 'docs/dictionary_campaign_review/int-02-sources/owned_hint_index.json'
+        index = index_path.read_bytes()
+        if hashlib.sha256(index).hexdigest() != manifest['owned_riddles']['category_index_sha256']:
+            raise ValueError('Lexical index differs from the approved campaign manifest')
+    else:
+        index = (root / 'tools/owned_hint_index.json').read_bytes()
+    metadata = json.loads(index, object_pairs_hook=unique)['word_metadata']
     rows = [dict(id=i+1, word=word, ord=1, text=text, display=word, source='', origin='own', category=metadata.get(word, {}).get('category','other'), guessable=1)
             for i, (word,text) in enumerate(sorted(payload['riddles'].items()))]
     return dict(definitions=rows, word_metadata=metadata)

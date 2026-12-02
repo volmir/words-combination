@@ -13,9 +13,12 @@ class OwnedRiddlesPortableTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)
             shutil.copytree(ROOT/'tools',root/'tools',ignore=shutil.ignore_patterns('cache','tests','__pycache__'))
-            (root/'docs').mkdir();(root/'data').mkdir()
-            for name in ('owned_hints.json','OWN_HINTS_OWNER_APPROVAL.json','OWN_HINTS_MANUAL_AUDIT.json'):
-                shutil.copyfile(ROOT/'docs'/name,root/'docs'/name)
+            (root/'data').mkdir()
+            source = ROOT / 'docs/dictionary_campaign_review'
+            target = root / 'docs/dictionary_campaign_review'
+            shutil.copytree(source / 'int-02-sources', target / 'int-02-sources')
+            for name in ('INT-02-source-contract.json', 'INT-02-owner-decision.json', 'INT-02-human-audit.json'):
+                shutil.copyfile(source / name, target / name)
             for name in ('campaign.json','words.txt','manifest.json'):
                 shutil.copyfile(ROOT/'data'/name,root/'data'/name)
             script='''import sys, runpy, socket

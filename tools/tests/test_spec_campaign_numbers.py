@@ -39,8 +39,8 @@ class SpecCampaignNumbersTest(unittest.TestCase):
                              (str(level["number"]), str(level["stage"]), level["word"]))
             self.assertEqual(str(level["requiredStars"]), required)
             self.assertEqual(str(len(level["tasks"])), maximum, "M must equal the task count")
-        self.assertEqual(42, sum(int(r.group(3)) for r in rows), "SPEC R sum differs from campaign.json")
-        self.assertEqual(49, sum(int(r.group(4)) for r in rows), "SPEC M sum differs from campaign.json")
+        self.assertEqual(52, sum(int(r.group(3)) for r in rows), "SPEC R sum differs from campaign.json")
+        self.assertEqual(52, sum(int(r.group(4)) for r in rows), "SPEC M sum differs from campaign.json")
 
     def test_stages_match_campaign(self):
         rows = self.rows(STAGE_ROW)
@@ -54,7 +54,7 @@ class SpecCampaignNumbersTest(unittest.TestCase):
     def test_summary_numbers_match_campaign(self):
         total = TOTAL.search(self.spec)
         self.assertIsNotNone(total, "SPEC must state the R and M totals")
-        self.assertEqual((42, 49), (int(total.group(1)), int(total.group(2))))
+        self.assertEqual((52, 52), (int(total.group(1)), int(total.group(2))))
 
         finale = FINALE.search(self.spec)
         self.assertIsNotNone(finale, "SPEC must state the finale level and threshold")
@@ -65,7 +65,7 @@ class SpecCampaignNumbersTest(unittest.TestCase):
 
         master = MASTER.search(self.spec)
         self.assertIsNotNone(master, "SPEC must state the Master threshold")
-        self.assertEqual((49, 49), (int(master.group(1)), int(master.group(2))))
+        self.assertEqual((52, 52), (int(master.group(1)), int(master.group(2))))
 
 
 if __name__ == "__main__":

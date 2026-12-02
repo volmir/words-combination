@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import tempfile
 import unittest
+from tools.tests.short15_history import copy_historical_data
 from tools import build_owned_hints as owned
 from tools.owned_hints import sha
 from tools.owned_hints_rights import CONFIRMATIONS, owner_decision
@@ -20,8 +21,7 @@ class OwnedHintsRightsTest(unittest.TestCase):
         temp=tempfile.TemporaryDirectory();self.addCleanup(temp.cleanup)
         self.data=Path(temp.name)/'data';self.data.mkdir()
         docs=Path(temp.name)/'docs';docs.mkdir()
-        for name in ('words.txt','campaign.json','manifest.json','owned_riddles.json'):
-            shutil.copyfile(ROOT/'data'/name,self.data/name)
+        copy_historical_data(self.data, ('words.txt', 'campaign.json', 'manifest.json', 'owned_riddles.json'))
         for name in ('owned_hints.json','OWN_HINTS_OWNER_APPROVAL.json','OWN_HINTS_MANUAL_AUDIT.json'):
             shutil.copyfile(ROOT/'docs'/name,docs/name)
         self.candidate=docs/'owned_hints.json';self.approval=docs/'OWN_HINTS_OWNER_APPROVAL.json';self.audit=docs/'OWN_HINTS_MANUAL_AUDIT.json'

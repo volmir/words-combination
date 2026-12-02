@@ -208,34 +208,32 @@ class ExportSyntheticTest(unittest.TestCase):
 
 @unittest.skipUnless((ROOT / "data/campaign.json").is_file(), "installed short15 data is absent")
 class InstalledShort15Test(unittest.TestCase):
-    def test_installed_campaign_has_15_levels_49_tasks_and_t6_twenty_candidates(self):
+    def test_installed_campaign_has_15_levels_52_tasks_and_both_t6_pools(self):
         payload = review.export(ROOT)
         self.assertEqual(15, len(payload["overview"]))
-        self.assertEqual(49, len(payload["tasks"]))
-        self.assertEqual(49, sum(row["M"] for row in payload["overview"]))
-        task = next(row for row in payload["tasks"] if row["task_id"] == "l14-t6")
+        self.assertEqual(52, len(payload["tasks"]))
+        self.assertEqual(52, sum(row["M"] for row in payload["overview"]))
+        task = next(row for row in payload["tasks"] if row["task_id"] == "l14-t6-bal03")
         self.assertEqual(4, task["n"])
-        self.assertEqual(20, task["target_count"])
-        self.assertEqual(20, task["recounted_count"])
+        self.assertEqual(18, task["target_count"])
+        self.assertEqual(18, task["recounted_count"])
         self.assertEqual(
             sorted(["артист", "артистка", "банкир", "бариста", "батрак", "радист",
                     "акробат", "актриса", "ботаник", "дантист", "диктор", "санитар",
-                    "танкист", "каратист", "бортник", "канонир", "таксатор", "диакон",
-                    "бонна", "кантор"]),
+                    "танкист", "каратист", "бортник", "канонир", "диакон", "бард"]),
             task["targets"].split(", "))
+        animals = next(row for row in payload["tasks"] if row["task_id"] == "l10-t6")
+        self.assertEqual((2, 25, 25), (animals["n"], animals["target_count"], animals["recounted_count"]))
+        self.assertTrue(all(row["R"] == row["M"] for row in payload["overview"]))
         manifest = json.loads((ROOT / "data/manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["campaign_source"]["sha256"], payload["snapshot"]["campaign_sha256"])
         self.assertEqual(0, payload["snapshot"]["rights"]["wiktionary_definitions"])
-        self.assertEqual(11, payload["snapshot"]["rights"]["own_definitions"])
-        # Installed evidence may progress from pending to approved. Compare the
-        # export with independently validated evidence, not a historical state.
-        from tools.owned_hints_rights import owner_decision, publication_fields
-        candidate = ROOT / "docs/owned_hints.json"
-        campaign = ROOT / "data/campaign.json"
-        evidence = publication_fields(candidate, campaign, owner_decision(candidate, campaign))
-        self.assertEqual(evidence["audit"]["passed"], payload["snapshot"]["rights"]["audit_passed"])
-        self.assertEqual(evidence["rights_review"]["passed"],
-                         payload["snapshot"]["rights"]["rights_review_passed"])
+        self.assertEqual(17, payload["snapshot"]["rights"]["own_definitions"])
+        from tools.build_owned_hints import verify
+        evidence = verify(ROOT / "data")
+        self.assertEqual("approved", evidence["publication_status"])
+        self.assertTrue(payload["snapshot"]["rights"]["audit_passed"])
+        self.assertTrue(payload["snapshot"]["rights"]["rights_review_passed"])
 
 
 if __name__ == "__main__":

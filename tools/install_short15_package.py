@@ -264,8 +264,8 @@ def verify_package(package: Path, *, contract_path: Path | None = None) -> dict:
 def installed_manifest(info: dict) -> dict:
     manifest = json.loads(json.dumps(info["manifest"]))
     manifest["campaign_source"] = {
-        "generator": "tools/build_campaign.py + tools/rebalance_campaign.py",
-        "contract": "docs/CAMPAIGN.md",
+        "generator": "tools/install_short15_package.py",
+        "contract": "docs/SPEC.md" if info["profile"] == ALL_STARS_PROFILE else "docs/CAMPAIGN.md",
         "profile": info["profile"],
         "previous_levels_role": "historical comparison only; not v2 task source",
         "sha256": info["campaign_sha256"],
@@ -274,6 +274,9 @@ def installed_manifest(info: dict) -> dict:
         "validation_report_sha256": info["validation_sha256"],
         "quality_report_sha256": info["quality_sha256"],
     }
+    if info["profile"] == ALL_STARS_PROFILE:
+        from tools.build_owned_hints import installed_metadata
+        manifest["owned_riddles"] = installed_metadata(manifest["owned_riddles"])
     return manifest
 
 
@@ -342,20 +345,25 @@ def backup_current(output: Path, backup: Path) -> dict | None:
         schema="short15-rollback-v1", source=str(output), manifest_sha256=files.get("manifest.json"),
         campaign_present=(output / "campaign.json").exists(), files=files))
     (backup / "RESTORE.md").write_text(
-        "# Откат data/ перед short15\n\n"
-        "Скопируйте файлы из этого каталога обратно в `data/` и проверьте\n"
-        "`sha256sum -c SHA256SUMS.rollback`. Каталог создан до установки\n"
-        "проверенного пакета SHORT15-02; `campaign.json` в старой data/ отсутствовал.\n",
+        "# Откат пакета short15\n\n"
+        "Проверьте копию командой `sha256sum -c SHA256SUMS.rollback` в этом каталоге.\n"
+        "Восстановите точный набор из INSTALL_STATE.json вместе с кодом и документами\n"
+        "соответствующей версии. Затем штатно пересоберите assets через Gradle.\n",
         encoding="utf-8")
     return dict(status="created", path=str(backup), files=files)
 
 
 def install(package: Path, output: Path, backup: Path, *, dry_run: bool = False,
             contract_path: Path | None = None) -> dict:
-    info = verify_package(package, contract_path=contract_path)
     output, backup = Path(output).resolve(), Path(backup).resolve()
+    if output == ROOT / "data":
+        from tools.build_owned_hints import production_contract
+        contract_path = production_contract(contract_path)
+    info = verify_package(package, contract_path=contract_path)
     if output == info["package"]:
         raise ValueError("--package и --out должны различаться")
+    if output == ROOT / "data" and info["profile"] != ALL_STARS_PROFILE:
+        raise ValueError("Для production data требуется строгий пакет R=M")
     already = False
     if (output / "manifest.json").is_file():
         current_profile = (read_json(output / "manifest.json").get("campaign_source") or {}).get("profile")

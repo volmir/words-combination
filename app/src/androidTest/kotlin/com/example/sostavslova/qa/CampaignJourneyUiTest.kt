@@ -310,7 +310,7 @@ class CampaignJourneyUiTest {
         assertEquals(pending, saved())
         openFinaleLevel()
         compose.onNodeWithText("Звёзды: 7 из 8").assertExists()
-        compose.onNodeWithText("Продолжить собирать звёзды").performScrollTo().performClick()
+        compose.onNodeWithText("Продолжить поиск слов").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("level_finale_dialog").fetchSemanticsNodes().isEmpty() }
         answer("карта", 8); answer("река", 9)
         val master = saved()
