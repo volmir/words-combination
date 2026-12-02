@@ -1,0 +1,18 @@
+{
+  "mode": "gen05-diagnostic-owner-approved",
+  "approved_on": "2026-12-02",
+  "campaign": {
+    "sha256": "18b41d80c8a113ff59e7992d9b333dd131ccabc2143e3f8e08e9b88ed4ef6a5e",
+    "levels": 15,
+    "master_stars": 52
+  },
+  "hashes": {
+    "campaign.json": "18b41d80c8a113ff59e7992d9b333dd131ccabc2143e3f8e08e9b88ed4ef6a5e",
+    "simulation_report.json": "7e8b98f8510304cf75c64168e577d4d49a9adec91c9678c04454233b70e0d22c"
+  },
+  "gen05": {
+    "status": "out_of_bounds",
+    "failed_levels": [5, 6, 8, 9, 11, 12, 13, 14, 15]
+  },
+  "manual_qa": "INT-05"
+}

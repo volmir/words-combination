@@ -39,6 +39,7 @@ ARTIFACTS = (
     "manifest.json",
 )
 EVIDENCE = ("validation_report.json", "quality_report.json", "SHA256SUMS")
+GEN05_DIAGNOSTIC_DECISION = ROOT / "docs/dictionary_campaign_review/INT-03-gen-05-owner-decision.json"
 STAGE_NAMES = (
     (1, 1, 3),
     (2, 4, 5),
@@ -142,6 +143,29 @@ def verify_familiarity(directory: Path, manifest: dict, word_count: int) -> None
         raise ValueError("Узнаваемость отсутствует или не соответствует словарю и manifest")
 
 
+def verify_gen05_diagnostic(package, quality, sums, validation_inputs):
+    decision = read_json(GEN05_DIAGNOSTIC_DECISION)
+    mode = "gen05-diagnostic-owner-approved"
+    if quality.get("mode") != mode and validation_inputs["candidate"] != decision["campaign"]["sha256"]:
+        return
+    if (decision.get("mode") != mode or decision.get("manual_qa") != "INT-05" or
+            sums["quality_report.json"] != sha256(GEN05_DIAGNOSTIC_DECISION)):
+        raise ValueError("Отчёт качества должен воспроизводить решение владельца для пакета INT-02")
+    name = "simulation_report.json"
+    if sums.get(name) != decision["hashes"][name]:
+        raise ValueError("SHA-256 отчёта GEN-05 не совпадает с решением владельца")
+    report = read_json(package / name)
+    expected = dict(validation_inputs, familiarity=sums["word_familiarity.txt"])
+    levels = report.get("levels", [])
+    if (report.get("schema") != "campaign-simulation-report-v1" or report.get("mode") != "approved-runtime" or
+            report.get("status") != "out_of_bounds" or report.get("installable") is not False or
+            report["status"] != decision["gen05"]["status"] or
+            any(report.get("inputs", {}).get(key) != value for key, value in expected.items()) or
+            [level.get("level") for level in levels] != list(range(1, REQUIRED_LEVELS + 1)) or
+            [level["level"] for level in levels if level.get("deviations")] != decision["gen05"]["failed_levels"]):
+        raise ValueError("Диагностика GEN-05 не соответствует проверенному пакету INT-02")
+
+
 def verify_package(package: Path, *, contract_path: Path | None = None) -> dict:
     """Проверить staged-пакет до любой записи. Возвращает сведения для manifest."""
     package = Path(package).resolve()
@@ -220,6 +244,7 @@ def verify_package(package: Path, *, contract_path: Path | None = None) -> dict:
         if (campaign_block.get("sha256") != campaign_sha or campaign_block.get("levels") != REQUIRED_LEVELS or
                 campaign_block.get("master_stars") != actual_stars or hashes.get("campaign.json") != campaign_sha):
             raise ValueError("Отчёт качества должен подтверждать точный строгий кандидат")
+        verify_gen05_diagnostic(package, quality, sums, inputs)
 
     existing = (manifest.get("campaign_source") or {}).get("sha256")
     if existing is not None and existing != campaign_sha:

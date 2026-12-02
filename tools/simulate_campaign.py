@@ -291,8 +291,8 @@ def deviations(row, target, all_stars=False):
 
 
 def simulate(model, probability, config):
-    all_stars = config.get('profile', {}).get('id') == campaign_profiles.ALL_STARS_PROFILE
-    if all_stars and not campaign_profiles.has_all_stars(model.level):
+    if (config.get('profile', {}).get('id') == campaign_profiles.ALL_STARS_PROFILE
+            and not campaign_profiles.has_all_stars(model.level)):
         raise ValueError(f"Level {model.level['number']}: R must equal task count (M)")
     runs = config['runs']
     histogram = [0] * (len(model.tasks) + 1)
@@ -301,8 +301,14 @@ def simulate(model, probability, config):
         result = trial(model, probability, config['player'], f"{config['seed']}:{model.level['number']}:{index}")
         histogram[result['stars']] += 1
         totals.update({k: result[k] for k in ('attempts', 'search_words', 'hint_requests', 'paid', 'earned', 'answer_shown')})
-    row = dict(level=model.level['number'], word=model.level['word'], M=len(model.tasks), R=model.level['requiredStars'],
-               runs=runs, p_required=estimate(sum(histogram[model.level['requiredStars']:]), runs),
+    return summarize(model.level, histogram, totals, config)
+
+
+def summarize(level, histogram, totals, config):
+    runs = config['runs']
+    all_stars = config.get('profile', {}).get('id') == campaign_profiles.ALL_STARS_PROFILE
+    row = dict(level=level['number'], word=level['word'], M=len(level['tasks']), R=level['requiredStars'],
+               runs=runs, p_required=estimate(sum(histogram[level['requiredStars']:]), runs),
                p_master=estimate(histogram[-1], runs), stars_histogram=histogram,
                mean_actions={k: v/runs for k, v in sorted(totals.items())})
     row['targets'] = config['targets'][row['level'] - 1]

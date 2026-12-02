@@ -190,7 +190,12 @@ object CampaignDatasetAudit {
 
     @JvmStatic fun main(args: Array<String>) {
         require(args.size == 2) { "Expected input bundle and output JSON paths" }
-        val result = audit(JSONObject(File(args[0]).readText()))
+        val input = JSONObject(File(args[0]).readText())
+        if (input.optBoolean("simulateRuntime")) {
+            File(args[1]).writeText(RuntimeCampaignSimulation.simulate(input).toString(2) + "\n")
+            return
+        }
+        val result = audit(input)
         File(args[1]).writeText(result.toString(2) + "\n")
         if (result.getJSONArray("errors").length() != 0) exitProcess(2)
     }

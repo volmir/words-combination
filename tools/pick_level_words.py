@@ -68,6 +68,23 @@ def read_universe(path):
     return set(dictionary.read_list(path))
 
 
+def measurement_universe(base, words, selection, editorial_layer):
+    base_sha = hashlib.sha256(('\n'.join(sorted(base)) + '\n').encode()).hexdigest()
+    if base_sha != selection['input_words_sha256']:
+        raise ValueError('Частотный универсум не совпадает с зафиксированным входом FREQ-01')
+    if editorial_layer is not None:
+        evidence = selection.get('editorial_layer', {})
+        if dictionary.sha256_file(editorial_layer) != evidence.get('sha256'):
+            raise ValueError('SHA-256 редакционного слоя не совпадает с манифестом')
+        layer = json.loads(editorial_layer.read_text(encoding='utf-8'))
+        if layer['schema'] != 'dictionary-editorial-layer-v1' or layer['task'] != evidence.get('task'):
+            raise ValueError('Редакционный слой не соответствует манифесту')
+        base = base | (words & clean.editorial_words(layer, 'add'))
+    if not (words | semantic.PREFERRED_SOURCES) <= base:
+        raise ValueError('Частотный универсум не покрывает измеряемые слова')
+    return base
+
+
 def fingerprint(paths):
     """Names distinguish roles; bytes (not mtimes/locations) determine identity."""
     return {name: dictionary.sha256_file(path) for name, path in sorted(paths.items())}
@@ -357,15 +374,12 @@ def read_cache(path, inputs):
     return result
 
 
-def prepare(args, paths, words):
+def prepare(args, paths, words, universe, manifest):
     stage_inputs = {k: v for k, v in fingerprint(paths).items() if k not in {'hints', 'suitability', 'levels'}}
     stage = args.cache / 'inputs' / (json_digest(stage_inputs) + '.json.gz')
     if stage.exists():
         return read_cache(stage, stage_inputs)['payload']
     cleanup = clean.load_config(args.selection_config)
-    universe = read_universe(args.frequency_universe)
-    if not (words | semantic.PREFERRED_SOURCES) <= universe:
-        raise ValueError('Частотный универсум не покрывает измеряемые слова')
     records = clean.extract_records(args.dump, universe, cleanup)
     preserve_role_labels(args.dump, records)
     frequency_path = resolve_frequency_list(args.frequency_list, args.manifest)
@@ -393,7 +407,6 @@ def prepare(args, paths, words):
                     (row['category'] == 'other') != row['category_source'].startswith('unknown:')):
                 raise ValueError('Невалидная категория')
         categories = index['word_metadata']
-    manifest = json.loads(args.manifest.read_text())
     candidates = manifest.get('selection', {}).get('source_candidates', [])
     source_only = manifest.get('selection', {}).get('source_only', [])
     metadata, document = measurement_inputs(words, records, ranks, lexical, categories, cleanup, candidates, source_only)
@@ -422,16 +435,17 @@ def run(args):
         paths['categories'] = args.categories
     if args.suitability:
         paths['suitability'] = args.suitability
+    editorial_layer = getattr(args, 'editorial_layer', None)
+    if editorial_layer is not None:
+        paths['editorial_layer'] = editorial_layer
     inputs = fingerprint(paths)
     if inputs['dump'] != manifest['source']['sha256_input'] or inputs['words'] != manifest['sha256_words_txt']:
         raise ValueError('Дамп/словарь не совпадает с манифестом')
-    universe_sha = hashlib.sha256(('\n'.join(sorted(read_universe(args.frequency_universe))) + '\n').encode()).hexdigest()
-    if universe_sha != manifest['selection']['input_words_sha256']:
-        raise ValueError('Частотный универсум не совпадает с зафиксированным входом FREQ-01')
     if inputs['database'] != manifest['definitions']['sha256']:
         raise ValueError('БД не совпадает с манифестом')
     words = set(dictionary.read_list(args.words))
-    prepared = prepare(args, paths, words)
+    universe = measurement_universe(read_universe(args.frequency_universe), words, manifest['selection'], editorial_layer)
+    prepared = prepare(args, paths, words, universe, manifest)
     args.reports.mkdir(parents=True, exist_ok=True)
     atomic_json(args.reports / 'suitability_input.json', prepared['semantic_input'])
     if args.prepare_only:
@@ -495,6 +509,7 @@ def main():
     parser.add_argument('--dump', type=Path, default=ROOT / '.local/dictionary/raw-wiktextract-data-2026-11-01.jsonl.gz')
     parser.add_argument('--frequency-list', type=Path)
     parser.add_argument('--frequency-universe', type=Path, help='Фиксированный снимок FREQ-01 JSON либо words.txt; по умолчанию source-vocabulary из кэша cleanup')
+    parser.add_argument('--editorial-layer', type=Path, help='Согласованный слой ADD/REMOVE с SHA из манифеста словаря')
     parser.add_argument('--config', type=Path, default=CONFIG)
     parser.add_argument('--selection-config', type=Path, default=TOOLS / 'selection_config.json')
     parser.add_argument('--previous-levels', type=Path, default=ROOT / 'data/levels.json')

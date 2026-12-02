@@ -258,6 +258,46 @@ class RebalanceTest(unittest.TestCase):
     def row(self, fail=True):
         return dict(level=1, deviations=[dict(gap=.1, rule='min')] if fail else [])
 
+    def test_approved_package_keeps_exact_bytes_and_clears_failed_run_evidence(self):
+        from types import SimpleNamespace
+
+        with tempfile.TemporaryDirectory() as tmp:
+            package = Path(tmp) / 'package'
+            package.mkdir()
+            level = dict(number=1, word='самолетка', requiredStars=1, tasks=[dict(type='T1', id='a', n=1)])
+            candidate = dict(levels=[level])
+            content = (json.dumps(candidate, ensure_ascii=False) + '\n').encode()
+            fixtures = {'campaign.json': content, 'words.txt': 'самолет\n'.encode(),
+                        'levels.json': b'[]\n', 'word_familiarity.txt': b'2\n'}
+            for name, body in fixtures.items():
+                (package / name).write_bytes(body)
+            (package / 'manifest.json').write_text(json.dumps(dict(
+                source=dict(sha256_input='dump'), selection=dict(frequency_source=dict(sha256='frequency')),
+                sha256_levels_json=balance.validation.file_hash(package / 'levels.json'))))
+            profile = Path(tmp) / 'profiles.json.gz'
+            profile.touch()
+            args = SimpleNamespace(approved_package=package, owned_hints_contract=Path(tmp) / 'contract.json',
+                                   profiles=profile, config=sim.CONFIG, output=Path(tmp) / 'report')
+            document = dict(inputs=dict(dump='dump', frequency='frequency'), payload=dict(
+                words={'самолет': dict(noun=True, labels=[], observed_frequency=dict(frequency=100))},
+                assessments=[dict(word='самолет', role='target', assessment=dict(status='suitable'))]))
+            audit = {**self.audit(), 'inputs': dict(candidate=balance.validation.file_hash(package / 'campaign.json')),
+                     'levels': []}
+            config = sim.load_profile_config(sim.campaign_profiles.ALL_STARS_PROFILE)
+            with (patch('install_short15_package.verify_familiarity'),
+                  patch.object(balance.generation.selection, 'load_snapshot', return_value=document),
+                  patch.object(balance.validation, 'validate_installed', return_value=(candidate, audit)),
+                  patch.object(balance, 'simulate_runtime') as simulate):
+                simulate.return_value = [sim.summarize(level, [0, 500], {}, config)]
+                self.assertTrue(balance.run(args)['installable'])
+                self.assertEqual(content, (args.output / 'balanced_campaign.json').read_bytes())
+                self.assertTrue((args.output / 'quality_report.json').is_file())
+                simulate.return_value = [sim.summarize(level, [500, 0], {}, config)]
+                self.assertEqual('out_of_bounds', balance.run(args)['status'])
+                self.assertFalse((args.output / 'balanced_campaign.json').exists())
+                self.assertFalse((args.output / 'quality_report.json').exists())
+                self.assertEqual(content, (package / 'campaign.json').read_bytes())
+
     def test_each_candidate_revalidates_and_finite_budget_is_not_success(self):
         seen = []
         def evaluate(c, i):

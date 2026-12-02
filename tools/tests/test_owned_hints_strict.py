@@ -4,6 +4,7 @@ import hashlib
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from tools import build_owned_hints as owned
 from tools import install_short15_package as installer
@@ -196,9 +197,40 @@ class StrictOwnedHintsTest(unittest.TestCase):
         campaign_sha = owned.sha(self.campaign_path)
         write(self.package / 'quality_report.json',
               dict(campaign=dict(sha256=campaign_sha, levels=15, master_stars=17), hashes={'campaign.json': campaign_sha}))
-        names = (*installer.ARTIFACTS, 'validation_report.json', 'quality_report.json')
+        self.write_checksums()
+
+    def write_checksums(self, *extra):
+        names = (*installer.ARTIFACTS, 'validation_report.json', 'quality_report.json', *extra)
         (self.package / 'SHA256SUMS').write_text(
             ''.join(f'{owned.sha(self.package / name)}  {name}\n' for name in names), encoding='utf-8')
+
+    def test_installer_accepts_only_the_pinned_diagnostic_report_for_the_approved_package(self):
+        self.write_reports()
+        quality_path = self.package / 'quality_report.json'
+        original_quality = read_json(quality_path)
+        simulation_name = 'simulation_report.json'
+        simulation_path = self.package / simulation_name
+        validation = read_json(self.package / 'validation_report.json')
+        inputs = dict(validation['inputs'], familiarity=owned.sha(self.package / 'word_familiarity.txt'))
+        simulation = dict(schema='campaign-simulation-report-v1', mode='approved-runtime',
+                          status='out_of_bounds', installable=False, inputs=inputs,
+                          levels=[dict(level=i, deviations=[{}] if i == 8 else []) for i in range(1, 16)])
+        write(simulation_path, simulation)
+        decision_path = self.root / 'decision.json'
+        decision = dict(original_quality, mode='gen05-diagnostic-owner-approved',
+                        hashes={**original_quality['hashes'], simulation_name: owned.sha(simulation_path)},
+                        gen05=dict(status='out_of_bounds', failed_levels=[8]), manual_qa='INT-05')
+        write(decision_path, decision)
+        with patch.object(installer, 'GEN05_DIAGNOSTIC_DECISION', decision_path):
+            with self.assertRaisesRegex(ValueError, 'решение владельца'):
+                installer.verify_package(self.package, contract_path=self.contract_path)
+            quality_path.write_bytes(decision_path.read_bytes())
+            self.write_checksums(simulation_name)
+            self.assertEqual(17, installer.verify_package(self.package, contract_path=self.contract_path)['stars'])
+            write(simulation_path, dict(simulation, installable=True))
+            self.write_checksums(simulation_name)
+            with self.assertRaisesRegex(ValueError, 'SHA-256 отчёта GEN-05'):
+                installer.verify_package(self.package, contract_path=self.contract_path)
 
     def test_installer_preserves_profile_familiarity_and_historical_rollback(self):
         self.write_reports()

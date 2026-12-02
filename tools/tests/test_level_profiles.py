@@ -1,6 +1,7 @@
 """GEN-01: hand-counted synthetic words; no external dictionary text or network."""
 from copy import deepcopy
 import gzip
+import hashlib
 import json
 from tools import lexical_json
 from pathlib import Path
@@ -36,6 +37,26 @@ class LevelProfilesTest(unittest.TestCase):
     def build(self):
         return profiles.build_profiles(self.words, self.metadata, self.assessments, self.hints,
                                        [{'word': 'Самолётка', 'index': 2}, {'word': 'самолетка', 'index': 7}], self.config)
+
+    def test_only_pinned_editorial_additions_extend_the_frequency_universe(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'layer.json'
+            path.write_text(json.dumps(dict(schema='dictionary-editorial-layer-v1', task='LEX-05', add=['иностранка'])))
+            base = semantic.PREFERRED_SOURCES | {'кот'}
+            selection = dict(input_words_sha256=hashlib.sha256(
+                ('\n'.join(sorted(base)) + '\n').encode()).hexdigest(),
+                editorial_layer=dict(task='LEX-05', sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
+            words = {'кот', 'иностранка'}
+            self.assertEqual(base | {'иностранка'}, profiles.measurement_universe(base, words, selection, path))
+            with self.assertRaisesRegex(ValueError, 'FREQ-01'):
+                profiles.measurement_universe(base | {'иностранка'}, words, selection, path)
+            with self.assertRaisesRegex(ValueError, 'не покрывает'):
+                profiles.measurement_universe(base, words | {'сумка'}, selection, path)
+            with self.assertRaisesRegex(ValueError, 'не покрывает'):
+                profiles.measurement_universe(base, words, selection, None)
+            path.write_text(path.read_text() + '\n')
+            with self.assertRaisesRegex(ValueError, 'SHA-256 редакционного слоя'):
+                profiles.measurement_universe(base, words, selection, path)
 
     def test_profile_matches_hand_calculation(self):
         row = self.build()['самолетка']
