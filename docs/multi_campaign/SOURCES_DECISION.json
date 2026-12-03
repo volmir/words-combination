@@ -1,12 +1,12 @@
 {
   "id": "MC-C02",
   "status": "approved",
-  "decision_version": "MC-C02-candidate-v1",
-  "approval_required": "Владелец должен явно подтвердить именно этот набор исходников, порядок, черновые концепции и перечисленные версии/хэши. До этого approved_sources=null и пакет не является утверждённым.",
+  "decision_version": "MC-C02-candidate-v2",
+  "approval_required": "Версия 2 применяет утверждённую владельцем замену S03. Остальные позиции и концепции основаны на утверждении версии 1.",
   "approved_sources": [
     "грузовик",
     "доброволец",
-    "неправда",
+    "комиссар",
     "фантастика",
     "заголовок",
     "комплимент",
@@ -98,7 +98,7 @@
       "id": "S03",
       "campaign": "short10",
       "position": 3,
-      "source": "неправда",
+      "source": "комиссар",
       "length": 8,
       "in_dictionary": "yes",
       "source_familiarity": 3,
@@ -107,21 +107,21 @@
       "required_stars": 2,
       "max_stars": 2,
       "tasks": "T1:8 T9:6",
-      "total_3_to_9_plus": "41/31/14/3/1/0/0",
-      "familiar_3_to_9_plus": "22/15/6/2/0/0/0",
+      "total_3_to_9_plus": "77/57/15/2/0/0/0",
+      "familiar_3_to_9_plus": "31/21/5/0/0/0/0",
       "initials_3_plus": "7/7",
-      "task_pool_total_familiar_familiar_hintable": "T1=31/15/15 T9=7/7/7",
-      "t8_t9_at_t1_percent": "T9=54/57",
-      "familiar_witness_min_bounds": "9",
-      "familiar_witness": "вред аренда панда нерв рана дар вена пара вера",
-      "quality_examples": "вена вред пара панда аренда",
-      "t4_themes": "панда:животное",
-      "t6_probe": "animals:варан,нерпа,панда",
+      "task_pool_total_familiar_familiar_hintable": "T1=57/21/21 T9=7/7/7",
+      "t8_t9_at_t1_percent": "T9=37/41",
+      "familiar_witness_min_bounds": "8",
+      "familiar_witness": "корм искра кора ссора омар риск мрак морс",
+      "quality_examples": "корм мрак морс омар искра",
+      "t4_themes": "омар:морское ракообразное",
+      "t6_probe": "animals:комар,оса,рак,сом",
       "character": "Разные начала важнее перебора одной удачной буквы.",
-      "min_letter_distance": "4",
-      "max_jaccard3_4_with_active": "0.1351/20/поздравление",
-      "max_jaccard3_4_all": "0.1351/20/поздравление",
-      "risk": "«Правда» очевидна из исходника, но даёт только одну начальную."
+      "min_letter_distance": "3",
+      "max_jaccard3_4_with_active": "0.2581/32/криминалист",
+      "max_jaccard3_4_all": "0.2581/32/криминалист",
+      "risk": "Шесть знакомых начал подтверждены без имён собственных и словоформ."
     },
     {
       "id": "S04",
@@ -911,7 +911,7 @@
     "short10": [
       "грузовик",
       "доброволец",
-      "неправда",
+      "комиссар",
       "фантастика",
       "заголовок",
       "комплимент",
@@ -946,7 +946,7 @@
   "exceptions": {
     "missing_from_current_dictionary": [],
     "outside_candidate_length_8_to_13": [],
-    "audit": "Все 30 строк и 16 резервов в MC-C01 помечены in_dictionary=yes; для каждого длина 8–13. Независимый подсчёт по столбцам TSV подтверждён; проверку членства через словарь осуществлял MC-C01 verifier."
+    "audit": "После замены сверены все 30 исходников и 15 резервов. Все слова есть в действующем словаре и имеют длину 8–13 букв."
   },
   "reserve_sources": [
     {
@@ -977,35 +977,6 @@
       "max_jaccard3_4_with_active": "0.3696/17/фотоаппарат",
       "max_jaccard3_4_all": "0.3696/17/фотоаппарат",
       "risk": "Малый пул, слова на «э» необязательны."
-    },
-    {
-      "id": "R02",
-      "campaign": "short10",
-      "position": 3,
-      "source": "комиссар",
-      "length": 8,
-      "in_dictionary": "yes",
-      "source_familiarity": 3,
-      "visual_group": "start",
-      "initial_hint_budget": "3",
-      "required_stars": "2",
-      "max_stars": "2",
-      "tasks": "T1:8 T9:6",
-      "total_3_to_9_plus": "77/57/15/2/0/0/0",
-      "familiar_3_to_9_plus": "31/21/5/0/0/0/0",
-      "initials_3_plus": "7/7",
-      "task_pool_total_familiar_familiar_hintable": "T1=57/21/21 T9=7/7/7",
-      "t8_t9_at_t1_percent": "T9=37/41",
-      "familiar_witness_min_bounds": "8",
-      "familiar_witness": "корм искра марс ссора омар риск мрак морс",
-      "quality_examples": "корм мрак морс омар искра",
-      "t4_themes": "омар:морское ракообразное",
-      "t6_probe": "animals:комар,оса,рак,сом",
-      "character": "Замена с сохранением раннего ввода разных начал.",
-      "min_letter_distance": "3",
-      "max_jaccard3_4_with_active": "0.2581/32/криминалист",
-      "max_jaccard3_4_all": "0.2581/32/криминалист",
-      "risk": "Следует исключить зависимость свидетеля от имён собственных и словоформ."
     },
     {
       "id": "R03",
@@ -1525,10 +1496,10 @@
     "Все T6 списки и будущие T4 формулировки остаются предметом последующих проверок/отдельного согласования."
   ],
   "input_sha256": {
-    "SOURCES_CANDIDATE.tsv": "74981564a36eb60679636ed6afcfdebb84fa7a743091c86158cd74f93d50c87a",
-    "SOURCES_RESERVE.tsv": "6053918738ae1ae77774211f247d3674ed37f3b34fc658304590cd20af06d786",
-    "CAMPAIGN_SKETCH.md": "1318f3beb95d440374edbd4cd2ccfc3dfb13d4d61b15b0023be942d9a5744602",
-    "MC-C01.md": "e0ad433054741cfb886540ecfa135c47decbeb515169293c23d662f7c2d1b340",
+    "SOURCES_CANDIDATE.tsv": "fae46ef4b1ac4fd02e0b720eaea8e98fd888cd97140efca29431adf4afd488a6",
+    "SOURCES_RESERVE.tsv": "c0d56b7a9a9482d6e789a7fab733912c55866564d59c8c28eec749075e105885",
+    "CAMPAIGN_SKETCH.md": "7952e5fdeed1de67882e0a3c10c9599b2b14d97ceb3515ed78dd9b2333bc63b7",
+    "MC-C01.md": "695ea56d249f3c50442d3dfbaeb2e8b4f2afa2b92f2633708f5e1c94366538eb",
     "MECHANICS_DECISION.json": "c7db434ab86cfcb5db8e4e443d958ddb3546ab2c212727184a7a3232f817dc2a",
     "../MULTI_CAMPAIGN_CONCEPT.md": "00977f1b8dbe57b96c2aa5a0843cf59e008a7bf2f996c17b20eb13a622fd2344",
     "../MULTI_CAMPAIGN_AUDIT.md": "b94be418f00415e17e5c0fa5d9aeba4d6d9dfaf426c5ab28026b11ed188f75fb",
@@ -1536,9 +1507,21 @@
   },
   "owner_approval": {
     "date": "2026-12-03",
-    "statement": "Утверждаю MC-C02-candidate-v1",
-    "candidate_version": "MC-C02-candidate-v1",
-    "candidate_package_sha256": "7ec58f184d6b0aa15a140ab8947090be9241a1945c50223767898661e842af52"
+    "statement": "комиссар - утверждаю замену для неправда",
+    "replacement": {
+      "campaign": "short10",
+      "position": 3,
+      "from": "неправда",
+      "to": "комиссар"
+    },
+    "previous_approval": {
+      "date": "2026-12-03",
+      "statement": "Утверждаю MC-C02-candidate-v1",
+      "candidate_version": "MC-C02-candidate-v1",
+      "candidate_package_sha256": "7ec58f184d6b0aa15a140ab8947090be9241a1945c50223767898661e842af52",
+      "approved_package_sha256": "b78aafb4b341a62bde4203548497446407c5b873073cc5e0a6e63d79ad1649a3",
+      "commit": "4ec2a000269fd7f1eb9949bc6f02982b48124413"
+    }
   },
-  "package_sha256": "b78aafb4b341a62bde4203548497446407c5b873073cc5e0a6e63d79ad1649a3"
+  "package_sha256": "a959685cbe360bc0aea205663ecdcf5484649fbc3f0c3069240eda8980dabbe6"
 }
