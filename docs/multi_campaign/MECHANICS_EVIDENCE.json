@@ -1,0 +1,85 @@
+{
+  "acceptedCommit": "39829a41df0b9c1b5049cc05fe4f19daf9cacb04",
+  "candidateCount": 120,
+  "dictionaryWords": 19770,
+  "head": "790190c6296ae5a48e2d999b2705a46ff06ebae3",
+  "inputsSha256": {
+    "AGENTS.md": "cd2bdfaf3dc97d58a85d5af4a3a303472b022178532e6f597c62f7f1b541bdfd",
+    "core/src/main/kotlin/com/example/sostavslova/core/Alphabet.kt": "40226f9f94947cb5080651b121811341dbbccb91e0155c38ee3aade2711b55b7",
+    "core/src/main/kotlin/com/example/sostavslova/core/GameState.kt": "67b59938e94f0e8f09c13902a59626ef533bfd07e11de472607f39e230040b97",
+    "core/src/main/kotlin/com/example/sostavslova/core/HintRules.kt": "f2660588a2644cb002ce257495b898bb28833a727666849c5743817b771ce21b",
+    "core/src/main/kotlin/com/example/sostavslova/core/TaskRules.kt": "50b3348aa9235cf3aaceaa6243823506e86eee6b65c60cfea78626964e150196",
+    "core/src/main/kotlin/com/example/sostavslova/core/WordIndex.kt": "c3c888897b6d420f000009ed9271260cc3de129f2a8e65bd0d3ade5e0e7e97b7",
+    "data/campaign.json": "18b41d80c8a113ff59e7992d9b333dd131ccabc2143e3f8e08e9b88ed4ef6a5e",
+    "data/manifest.json": "1c1e573b10063438eea18c2c6532ff9bfa542bb174da6d7c3d99b28522170b94",
+    "data/word_familiarity.txt": "1c4e84e89d85e4b261b22a7852a8515324258975b4c68e4c9aa6f0a2d95f3b86",
+    "data/words.txt": "abea4d01108759ba9582cebf60ac8eafbeb739624248d4f96de8e46d87dc776a",
+    "docs/MULTI_CAMPAIGN_AUDIT.md": "b94be418f00415e17e5c0fa5d9aeba4d6d9dfaf426c5ab28026b11ed188f75fb",
+    "docs/MULTI_CAMPAIGN_CONCEPT.md": "00977f1b8dbe57b96c2aa5a0843cf59e008a7bf2f996c17b20eb13a622fd2344",
+    "docs/SPEC.md": "659371995f59053c6dc738a470e04ce3e71f1c8620c874ead78698046e2c1488",
+    "docs/dictionary_campaign_review/int-02-sources/owned_hint_index.json": "0c18fbab1f330773c435195366793020dd7cfc36c8892aa8679886c776d33e5a",
+    "docs/multi_campaign/MC-A01.md": "2faef5997b213c1bffb5e2cc7a3ba30a6ef421be2c2a975f0eba186376eeed7b",
+    "docs/multi_campaign/MC-A02.md": "deac7014fe63545889cb828283b3387bacdf55adc5f42dbece41c5653cacd745",
+    "docs/multi_campaign/TECH_DESIGN.md": "c0853d8223f333535d44b9784c03a5bd1808bad4ae945834b272216541a1dc8c",
+    "docs/multi_campaign/hashes.json": "030601f37108d32b4cc083c837792c8e15847d6e3751089955fd1fac9ef6cf33",
+    "docs/multi_campaign/normal-baseline.json": "46f0b84d010e910e0ad728cc3f81e4350bf0417a51f478d0482e0cdf8524c7a5",
+    "orchestrator/TASKS.md": "7ee6adbd8e5e250caebaae96cc36529226ece80dc88602f695d0ae3d834c4460",
+    "tools/categories.json": "3645c58714ec8e90dd72bdd39f67e8994e4b69691d36a13e37992f8bc0bdf044",
+    "tools/selection_config.json": "d9c2b57ce151d1e985568ebe308b4f506017e7eddc1678558aaec123cda7f50a"
+  },
+  "ordinaryReferenceWords": 15,
+  "resultsSha256": {
+    "docs/multi_campaign/MECHANICS_OPTIONS.md": "e6c75307e94f44698c4d17f2b8de2a1b6044ed7f430323e789ebe47b4442a059",
+    "docs/multi_campaign/MECHANICS_ORDINARY.tsv": "e0faa63ee2d99e3f278d44a5185b6fffe605e61e6585fef985a84d6fd87821c3",
+    "docs/multi_campaign/MECHANICS_OVERLAP.tsv": "b54be9685addf594e3400aafc61f1b2d0b62938059230c88e45b6c653c48cc5e",
+    "docs/multi_campaign/MECHANICS_POOLS.tsv": "0112d8cf6de37e673b2038f7ce79d462cd1c6539dc4734607d105805f9918855",
+    "docs/multi_campaign/MECHANICS_TARGETS.tsv": "c3c2558571e605a738e21127e9b69d443b5e5732c2d80822a493f3a5938f34bb",
+    "docs/multi_campaign/MECHANICS_WITNESSES.tsv": "5d498b9089fad990f8ebd973a52bd3625cbcbf8387e343a5730ee81a359a4f24"
+  },
+  "selection": {
+    "maxJaccard3To4": 0.5,
+    "minFamiliar4Plus": 8,
+    "minLocal3To4": 12,
+    "minMultisetDistance": 3,
+    "perLengthBandSizes": [
+      7,
+      7,
+      6
+    ],
+    "permutationsPerSourcePerDiscoveryModel": 256,
+    "randomSeedPrefix": "MC-A03/",
+    "sourceEditorialExclusions": [
+      "возможности",
+      "дорогуша",
+      "компьютерная",
+      "подозреваемая",
+      "происходящее",
+      "разговоры",
+      "средства",
+      "способности",
+      "маленькая",
+      "политическая",
+      "послезавтра",
+      "человеческое"
+    ],
+    "sourceFamiliarity": [
+      2,
+      3
+    ],
+    "sourceLength": [
+      8,
+      13
+    ]
+  },
+  "stagingSha256": {
+    "/var/www/words-combination/.local/multi-campaign-review/mc-a03/Parity.kt": "21a9fbfe0262d9135382c17edfc56b567e04baebf1cf0a74b05e8b1812e847bb",
+    "/var/www/words-combination/.local/multi-campaign-review/mc-a03/analyze.py": "ed64b34a1af789f665606fbfa9a8b8db0abe5cbc16a2daf9545b7a289a09d92b",
+    "/var/www/words-combination/.local/multi-campaign-review/mc-a03/pools.json": "3edb3da07d9060439fedbdcb69389f8ac1fd4aa3b926b7ffa588ec211c362bf2",
+    "/var/www/words-combination/.local/multi-campaign-review/mc-a03/preflight.py": "bb5f1f157366d167c8bceb44a4f3c3ba9e99b4017d61516f20eb80a2044f2273",
+    "/var/www/words-combination/.local/multi-campaign-review/mc-a03/run-parity.sh": "22d57030570e39794eb94f89782f938659e165b1d95c83c38f4d4659a54803b6",
+    "/var/www/words-combination/.local/multi-campaign-review/mc-a03/source-exclusions.txt": "fe24a70ee96dbd43aa6d70fd26b63df908bdcc1d6c3da89faf804306a91cdc29",
+    "/var/www/words-combination/.local/multi-campaign-review/mc-a03/themes.tsv": "74efba902a2d8acc10fa74c66412fdd25bfafc8f9f0a6f55758b6cb7fe0773c0",
+    "/var/www/words-combination/.local/multi-campaign-review/mc-a03/witness.py": "e1d3c5c99cfe0ee13736fe2b07e370da2b489eaa755da2275a96adf2ed090550"
+  },
+  "task": "MC-A03"
+}
