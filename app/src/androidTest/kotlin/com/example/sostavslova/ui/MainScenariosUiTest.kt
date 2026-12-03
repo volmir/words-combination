@@ -215,7 +215,7 @@ class MainScenariosUiTest {
         container.progressRepository.clearAll()
 
         compose.onNodeWithContentDescription("Открыть меню").performClick()
-        compose.onNodeWithText("Карта уровней").performClick()
+        compose.onNode(hasText("Карта уровней") and hasClickAction()).performClick()
 
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("level_card_1").fetchSemanticsNodes().isNotEmpty()

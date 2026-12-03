@@ -58,7 +58,7 @@ class AppContainerTest {
         assertSame(container.progressRepository, application.container.progressRepository)
         val campaign = requireNotNull(container.levelsRepository.getCampaign())
         assertEquals(15, campaign.levels.size)
-        assertEquals(49, campaign.maxStars)
+        assertEquals(52, campaign.maxStars)
         assertEquals(BuildConfig.CAMPAIGN_SHA256, campaign.contentSha256)
         container.wordRepository.ensureLoaded()
         assertTrue((container.wordRepository.state.value as LoadState.Ready).wordCount > 0)

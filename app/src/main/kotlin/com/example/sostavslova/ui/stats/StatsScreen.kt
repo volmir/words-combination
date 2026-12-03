@@ -308,7 +308,7 @@ private fun StatsLevelRow(row: LevelStatsRow) {
 
 @Composable
 private fun StatsMetric(label: String, value: String, tag: String, modifier: Modifier = Modifier) {
-    Column(modifier.testTag(tag),
+    Column(Modifier.testTag(tag).then(modifier),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MaterialTheme.typography.bodyMedium)
         Text(value, style = MaterialTheme.typography.bodyLarge)

@@ -1,11 +1,14 @@
 package com.example.sostavslova.ui.stats
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -28,6 +31,7 @@ import com.example.sostavslova.data.jsonstore.PreferencesSerializer
 import com.example.sostavslova.ui.assertTextLayoutFits
 import com.example.sostavslova.ui.theme.WordsTheme
 import java.io.File
+import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -117,12 +121,12 @@ class StatsScreenTest {
         compose.onNodeWithTag("stats_screen").performScrollToKey("stats_level_7")
         compose.onNodeWithTag("stats_row_7")
             .assertTextContains("Уровень 7 · ЖУРНАЛИСТИКА")
-        assertMetrics(7, "142 / 325", "2 / 3")
+        assertMetrics(7, "142 / 325", "Получено 2 из 3 звёзд")
         for (field in listOf("percent", "progress", "hints", "table", "required")) {
             compose.onNodeWithTag("stats_${field}_7", useUnmergedTree = true).assertDoesNotExist()
         }
         compose.onNodeWithTag("stats_toggle_7").performScrollTo().assertTextEquals("Подробнее ▾").performClick()
-        assertMetrics(7, "142 / 325", "2 / 3")
+        assertMetrics(7, "142 / 325", "Получено 2 из 3 звёзд")
         compose.onNodeWithTag("stats_percent_7", useUnmergedTree = true).assertTextEquals("43%")
         compose.onNodeWithTag("stats_hints_7", useUnmergedTree = true).assertTextEquals("Подсказок использовано: 4")
         compose.onNodeWithTag("stats_required_7", useUnmergedTree = true).assertDoesNotExist()
@@ -145,7 +149,7 @@ class StatsScreenTest {
         compose.onNodeWithTag("stats_all_stars_5").assertDoesNotExist()
 
         compose.onNodeWithTag("stats_screen").performScrollToKey("stats_level_1")
-        assertMetrics(1, "0 / 325", "0 / 1")
+        assertMetrics(1, "0 / 325", "Получено 0 из 1 звезды")
         compose.onNodeWithTag("stats_toggle_1").performScrollTo().performClick()
         compose.onNodeWithTag("stats_hints_1", useUnmergedTree = true)
             .assertTextEquals("Подсказок использовано: 0")
@@ -154,14 +158,12 @@ class StatsScreenTest {
         compose.onNodeWithTag("stats_passed_1").assertDoesNotExist()
     }
 
-    private fun assertMetrics(level: Int, words: String, stars: String) {
-        for ((metric, label, value) in listOf(
-            Triple("words", "Найдено слов", words), Triple("stars", "Звёзды", stars),
-        )) {
-            val parent = hasAnyAncestor(hasTestTag("stats_metric_${metric}_$level"))
-            compose.onNode(parent and hasText(label), useUnmergedTree = true).assertExists()
-            compose.onNode(parent and hasText(value), useUnmergedTree = true).assertExists()
-        }
+    private fun assertMetrics(level: Int, words: String, starsDescription: String) {
+        val wordsMetric = hasAnyAncestor(hasTestTag("stats_metric_words_$level"))
+        compose.onNode(wordsMetric and hasText("Найдено слов"), useUnmergedTree = true).assertExists()
+        compose.onNode(wordsMetric and hasText(words), useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("stats_metric_stars_$level", useUnmergedTree = true)
+            .assertTextEquals(starsDescription)
     }
 
     @Test fun zeroSummaryAndStarDescriptionsUseSeparateCounts() {
@@ -174,7 +176,15 @@ class StatsScreenTest {
             stars = 0, maxStars = emptyRows.sumOf { it.maxStars }, passedLevels = 0, totalLevels = emptyRows.size,
             hintsShown = 0, achievementsEarned = 0, achievementsTotal = emptyRows.sumOf { it.achievementsAvailable.size },
         )
-        compose.setContent { WordsTheme { StatsScreen(StatsUiState(loading = false, statistics = statistics)) } }
+        compose.setContent {
+            val configuration = Configuration(LocalConfiguration.current).apply {
+                setLocale(Locale.forLanguageTag("ru"))
+            }
+            val context = LocalContext.current.createConfigurationContext(configuration)
+            CompositionLocalProvider(LocalConfiguration provides configuration, LocalContext provides context) {
+                WordsTheme { StatsScreen(StatsUiState(loading = false, statistics = statistics)) }
+            }
+        }
 
         compose.onNodeWithTag("stats_summary").assertTextEquals("Звёзды 0/44 · Уровни 0/6")
         compose.onNodeWithTag("stats_found_words").assertTextEquals("Всего найдено слов: 0")
@@ -185,10 +195,10 @@ class StatsScreenTest {
             compose.onNodeWithTag("stats_screen").performScrollToKey("stats_level_$level")
             val card = compose.onNodeWithTag("stats_row_$level")
             val text = card.fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
-            assertEquals(1, text.count { it == "Получено 0 из $maxStars $form" })
+            assertEquals("Уровень $level: $text", 1, text.count { it == "Получено 0 из $maxStars $form" })
             assertFalse("Звёзды" in text)
             assertFalse("0 / $maxStars" in text)
-            assertMetrics(level, "0 / 325", "0 / $maxStars")
+            assertMetrics(level, "0 / 325", "Получено 0 из $maxStars $form")
         }
     }
 

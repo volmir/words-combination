@@ -121,23 +121,14 @@ class CampaignJourneyUiTest {
     }
     private suspend fun answer(word: String, count: Int) {
         enter(word)
-        // Завершаем обработку IME в Compose до ожидания DataStore вне UI test clock.
-        compose.waitForIdle()
-        try {
-            withContext(Dispatchers.Default) {
-                withTimeout(10_000) {
-                    container.progressRepository.observeCampaignProgress().first {
-                        it.levels.values.sumOf { level -> level.found.size } == count
-                    }
-                }
-            }
-        } catch (failure: TimeoutCancellationException) {
-            throw AssertionError("Answer $word was not saved (expected total $count): ${saved()}", failure)
-        }
+        // Drive Compose until the UI confirms a submission, then check the persisted result.
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("level_complete_dialog").fetchSemanticsNodes().isNotEmpty() ||
                 runCatching { compose.gameKeyboardInput().assertTextEquals("").assertIsEnabled() }.isSuccess
         }
+        val progress = saved()
+        assertEquals("Unexpected saved progress after $word: $progress", count,
+            progress.levels.values.sumOf { it.found.size })
         if (compose.onAllNodesWithTag("level_complete_dialog").fetchSemanticsNodes().isNotEmpty()) {
             compose.onNodeWithTag("level_complete_stay").performScrollTo().performClick()
             compose.onNodeWithTag("level_complete_dialog").assertDoesNotExist()

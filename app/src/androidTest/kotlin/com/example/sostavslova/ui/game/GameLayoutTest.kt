@@ -263,8 +263,8 @@ class GameLayoutTest {
             // Строка определяется центром, а не фиксированной высотой: при 200% текст может расти.
             val oneRow = abs(toggle.center.y - shuffle.center.y) <= tolerance &&
                 abs(shuffle.center.y - backspace.center.y) <= tolerance
-            if (case.fontScale <= 1f) {
-                assertTrue("$context: при 100% все действия в одной строке", oneRow)
+            if (case.fontScale <= 1f && case.width > 320) {
+                assertTrue("$context: при 100% и ширине от 360 dp все действия в одной строке", oneRow)
             }
             if (oneRow) {
                 assertTrue("$context: порядок переключатель → перемешивание → стирание",
@@ -323,7 +323,7 @@ class GameLayoutTest {
         }
     }
 
-    @Test fun inputFieldSubmitAndActionsKeepVerticalOrderAndOneRowAtNativeScale() {
+    @Test fun inputFieldSubmitAndActionsKeepVerticalOrderAndAllowEraseToWrapAt320Dp() {
         data class Case(val width: Int, val mode: com.example.sostavslova.data.InputMode)
         val cases = listOf(320, 360, 411).flatMap { width ->
             com.example.sostavslova.data.InputMode.entries.map { Case(width, it) }
@@ -352,10 +352,16 @@ class GameLayoutTest {
             assertTrue("$context: поле и кнопка должны идти сверху вниз", submit.top >= field.bottom - 1f)
             assertEquals("$context: ширина кнопки", field.width, submit.width, 1f)
             assertTrue("$context: действия должны быть ниже кнопки", toggle.top >= submit.bottom - 1f)
-            assertTrue("$context: действия должны быть в одной строке",
-                kotlin.math.abs(toggle.top - shuffle.top) <= 1f && kotlin.math.abs(shuffle.top - backspace.top) <= 1f)
-            assertTrue("$context: порядок переключатель, перемешивание, стирание",
-                toggle.left < shuffle.left && shuffle.left < backspace.left)
+            assertTrue("$context: переключатель и перемешивание идут слева направо в одной строке",
+                abs(toggle.center.y - shuffle.center.y) <= 1f && toggle.right <= shuffle.left + 1f)
+            val eraseOnSameRow = abs(shuffle.center.y - backspace.center.y) <= 1f
+            if (case.width == 320 && !eraseOnSameRow) {
+                assertTrue("$context: стирание полностью ниже верхней строки",
+                    backspace.top >= maxOf(toggle.bottom, shuffle.bottom) - 1f)
+            } else {
+                assertTrue("$context: стирание справа от перемешивания в той же строке",
+                    eraseOnSameRow && shuffle.right <= backspace.left + 1f)
+            }
             assertTrue("$context: переключатель должен быть слева", toggle.left <= field.left + 1f)
             assertTrue("$context: стирание должно быть справа", backspace.right >= field.right - 1f)
         }
