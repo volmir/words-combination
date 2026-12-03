@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "proposalVersion": 1,
+  "date": "2026-12-03",
+  "approved": true,
+  "ownerApproval": {
+    "date": "2026-12-03",
+    "statement": "Принимаю все 9 пунктов MC-A04",
+    "proposalVersion": 1,
+    "proposalSha256": "3eabd6d0cebc6a636371a2a23740b298de25d1a8a63d84ad4dd21c8b5c5b4717",
+    "acceptedItems": [1, 2, 3, 4, 5, 6, 7, 8, 9]
+  },
+  "inputSha256": {
+    "MECHANICS_OPTIONS.md": "e6c75307e94f44698c4d17f2b8de2a1b6044ed7f430323e789ebe47b4442a059",
+    "MECHANICS_EVIDENCE.json": "5a62e764b35868980bdc4bfa8b7f36a3babc6c2bbd10d3cb16d1a06a62bc193d",
+    "TECH_DESIGN.md": "c0853d8223f333535d44b9784c03a5bd1808bad4ae945834b272216541a1dc8c"
+  },
+  "twoLetterPolicy": {
+    "scope": "allCampaigns",
+    "acceptedDictionaryNouns": true,
+    "persistFound": true,
+    "showInFoundAndGeneralStats": true,
+    "countsForTasksOrStars": false,
+    "eligibleForHints": false,
+    "countsForHintBudget": false,
+    "countsForFractionAchievementNumerator": false,
+    "countsForFractionAchievementDenominator": false,
+    "countsForNearestFractionGoal": false,
+    "minimumLengthForTasksHintsBudgetAndFractionAchievements": 3,
+    "dictionaryApprovalTask": "MC-C05"
+  },
+  "decision": {
+    "t8": {
+      "nIsPositivePerTask": true,
+      "defaultMinLength": 5,
+      "allowedMinLengths": [5, 6],
+      "exactLength": false
+    },
+    "t9": {
+      "enabled": true,
+      "minLength": 3,
+      "countDistinctInitials": true,
+      "paidHintWhenInitialCovered": {
+        "preserveVisibleStepsAndHistory": true,
+        "allowFurtherStepsOnOldTarget": false,
+        "allowExplicitTargetSelection": true,
+        "recheckEligibleTargetsOnPurchase": true,
+        "replaceTargetAndDebitAtomically": true
+      }
+    },
+    "t5": {
+      "allowedCounts": [1, 2],
+      "defaultCount": 1,
+      "editorialReserveForTwoAnswers": {
+        "suffixLengths": [2, 3],
+        "minimumEligibleWords": 6,
+        "minimumFamiliarEligibleWords": 4
+      }
+    },
+    "newLevels": {
+      "requireT1": true,
+      "firstLevelT1Only": true,
+      "sourceLength": [8, 13],
+      "sourceLengthExceptionRequiresOwnerApprovalAndUiCheck": true,
+      "visualGroupsOptional": true,
+      "visualGroupsAffectRules": false,
+      "explicitInitialHintBudgets": [3, 4, 5]
+    },
+    "campaigns": {
+      "short10": {
+        "levelsFile": "campaign_short10.json",
+        "riddlesFile": "owned_riddles_short10.json",
+        "progressKey": "campaignProgressV2.short10",
+        "archiveKey": "campaignProgressV2Archive.short10"
+      },
+      "normal15": {
+        "levelsFile": "campaign.json",
+        "riddlesFile": "owned_riddles.json",
+        "progressKey": "campaignProgressV2",
+        "archiveKey": "campaignProgressV2Archive"
+      },
+      "long20": {
+        "levelsFile": "campaign_long20.json",
+        "riddlesFile": "owned_riddles_long20.json",
+        "progressKey": "campaignProgressV2.long20",
+        "archiveKey": "campaignProgressV2Archive.long20"
+      }
+    },
+    "navigationAndStorage": {
+      "progressFile": "files/datastore/progress.json",
+      "activeCampaignKeyPreference": "activeCampaignKeyV1",
+      "gameRoute": "level/{campaignKey}/{index}",
+      "defaultCampaign": "normal15",
+      "allCampaignsAvailableImmediately": true,
+      "showSelectedMapAfterDurableSwitch": true
+    }
+  }
+}
