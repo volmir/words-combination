@@ -16,6 +16,9 @@
 | `INDEX.md` | действует | — |
 | `fdroiddata/FDROID_REVIEW_2026_11_25.md` | действует | — |
 | `PROJECT_STATUS.md` | действует | — |
+| `ACHIEVEMENT_ACCEPTANCE.md` | итоговая приёмка предыдущей очереди ACH-09 | — |
+| `MULTI_CAMPAIGN_CONCEPT.md` | утверждённый базис следующего обновления; не текущая спецификация runtime | — |
+| `MULTI_CAMPAIGN_AUDIT.md` | технический аудит и исходная архитектура следующего обновления | — |
 | `dictionary_campaign_review/INT-03.md` | установка и проверка текущего пакета | — |
 | `dictionary_campaign_review/BAL-08.md` | проверка полного маршрута и интерфейса установленной кампании | — |
 | `dictionary_campaign_review/INT-04.md` | воспроизводимость и регрессии текущего пакета | — |
