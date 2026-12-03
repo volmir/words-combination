@@ -1,0 +1,1050 @@
+{
+  "achievementRules": {
+    "active": [
+      {
+        "availableWithNonemptyPool": true,
+        "id": "NO_HINTS",
+        "name": "Без подсказок",
+        "requiresLevelPassed": true,
+        "requiresNoPaidHints": true
+      },
+      {
+        "availableWithNonemptyPool": true,
+        "denominator": 8,
+        "id": "EXPERT",
+        "name": "Знаток",
+        "numerator": 1
+      },
+      {
+        "availableWithNonemptyPool": true,
+        "denominator": 5,
+        "id": "COLLECTOR",
+        "name": "Эрудит",
+        "numerator": 1
+      },
+      {
+        "availableWithNonemptyPool": true,
+        "denominator": 3,
+        "id": "EXPLORER",
+        "name": "Энциклопедист",
+        "numerator": 1
+      },
+      {
+        "availableCount": 1,
+        "earnedCount": 1,
+        "id": "LONG_WORD",
+        "minLength": 7,
+        "name": "Длинное слово"
+      },
+      {
+        "availableCount": 6,
+        "earnedCount": 3,
+        "id": "LONG_WORD_MASTER",
+        "minLength": 7,
+        "name": "Мастер длинных слов"
+      },
+      {
+        "availableCount": 2,
+        "earnedCount": 1,
+        "id": "GIANT",
+        "minLength": 9,
+        "name": "Гигант мысли"
+      }
+    ],
+    "emptyPoolHasNoShareGoal": true,
+    "freeT4FirstLetterCountsAsPaid": false,
+    "historicalReadOnlyIds": [
+      "STRAIGHT_A"
+    ],
+    "keepEarnedActiveUntilReset": true,
+    "paidHistory": "paidUnits > 0 || (paidHintsUsed ?: (hintsUsed || shownSteps > 0))",
+    "poolMinLength": 3,
+    "shareRounding": "ceil",
+    "uniqueNormalizedAdmissibleWords": true,
+    "visibleActive": "available ∪ earned"
+  },
+  "campaign": {
+    "countMinLength": 4,
+    "introductions": [
+      {
+        "levelNumber": 1,
+        "taskId": "l01-t1",
+        "type": "T1"
+      },
+      {
+        "levelNumber": 2,
+        "taskId": "l02-t3",
+        "type": "T3"
+      },
+      {
+        "levelNumber": 3,
+        "taskId": "l03-t2",
+        "type": "T2"
+      },
+      {
+        "levelNumber": 5,
+        "taskId": "l05-t4",
+        "type": "T4"
+      },
+      {
+        "levelNumber": 10,
+        "taskId": "l10-t6",
+        "type": "T6"
+      },
+      {
+        "levelNumber": 11,
+        "taskId": "l11-t5",
+        "type": "T5"
+      },
+      {
+        "levelNumber": 12,
+        "taskId": "l12-t7",
+        "type": "T7"
+      }
+    ],
+    "levels": [
+      {
+        "achievementBaseline": {
+          "admissibleWordCount": 99,
+          "available": [
+            "NO_HINTS",
+            "EXPERT",
+            "COLLECTOR",
+            "EXPLORER",
+            "LONG_WORD"
+          ],
+          "candidatesAtLeast7Letters": 3,
+          "candidatesAtLeast9Letters": 0,
+          "shareThresholds": {
+            "COLLECTOR": 20,
+            "EXPERT": 13,
+            "EXPLORER": 33
+          }
+        },
+        "excludedHintTargets": [
+          "чемпион"
+        ],
+        "initialHintBudget": 5,
+        "maxStars": 1,
+        "number": 1,
+        "requiredStars": 1,
+        "stage": 1,
+        "tasks": [
+          {
+            "id": "l01-t1",
+            "n": 9,
+            "type": "T1"
+          }
+        ],
+        "word": "чемпионство"
+      },
+      {
+        "achievementBaseline": {
+          "admissibleWordCount": 110,
+          "available": [
+            "NO_HINTS",
+            "EXPERT",
+            "COLLECTOR",
+            "EXPLORER",
+            "LONG_WORD",
+            "LONG_WORD_MASTER"
+          ],
+          "candidatesAtLeast7Letters": 12,
+          "candidatesAtLeast9Letters": 0,
+          "shareThresholds": {
+            "COLLECTOR": 22,
+            "EXPERT": 14,
+            "EXPLORER": 37
+          }
+        },
+        "excludedHintTargets": [],
+        "initialHintBudget": 5,
+        "maxStars": 2,
+        "number": 2,
+        "requiredStars": 2,
+        "stage": 1,
+        "tasks": [
+          {
+            "id": "l02-t1",
+            "n": 10,
+            "type": "T1"
+          },
+          {
+            "excludedWords": [],
+            "hintTarget": "граница",
+            "id": "l02-t3",
+            "minLength": 6,
+            "type": "T3"
+          }
+        ],
+        "word": "вегетарианец"
+      },
+      {
+        "achievementBaseline": {
+          "admissibleWordCount": 123,
+          "available": [
+            "NO_HINTS",
+            "EXPERT",
+            "COLLECTOR",
+            "EXPLORER",
+            "LONG_WORD"
+          ],
+          "candidatesAtLeast7Letters": 3,
+          "candidatesAtLeast9Letters": 0,
+          "shareThresholds": {
+            "COLLECTOR": 25,
+            "EXPERT": 16,
+            "EXPLORER": 41
+          }
+        },
+        "excludedHintTargets": [],
+        "initialHintBudget": 5,
+        "maxStars": 2,
+        "number": 3,
+        "requiredStars": 2,
+        "stage": 1,
+        "tasks": [
+          {
+            "id": "l03-t1",
+            "n": 11,
+            "type": "T1"
+          },
+          {
+            "id": "l03-t2",
+            "letter": "к",
+            "n": 3,
+            "type": "T2"
+          }
+        ],
+        "word": "аккумулятор"
+      },
+      {
+        "achievementBaseline": {
+          "admissibleWordCount": 169,
+          "available": [
+            "NO_HINTS",
+            "EXPERT",
+            "COLLECTOR",
+            "EXPLORER",
+            "LONG_WORD",
+            "LONG_WORD_MASTER",
+            "GIANT"
+          ],
+          "candidatesAtLeast7Letters": 14,
+          "candidatesAtLeast9Letters": 4,
+          "shareThresholds": {
+            "COLLECTOR": 34,
+            "EXPERT": 22,
+            "EXPLORER": 57
+          }
+        },
+        "excludedHintTargets": [
+          "благо"
+        ],
+        "initialHintBudget": 5,
+        "maxStars": 2,
+        "number": 4,
+        "requiredStars": 2,
+        "stage": 2,
+        "tasks": [
+          {
+            "id": "l04-t1",
+            "n": 12,
+            "type": "T1"
+          },
+          {
+            "id": "l04-t2",
+            "letter": "с",
+            "n": 3,
+            "type": "T2"
+          }
+        ],
+        "word": "благословение"
+      },
+      {
+        "achievementBaseline": {
+          "admissibleWordCount": 234,
+          "available": [
+            "NO_HINTS",
+            "EXPERT",
+            "COLLECTOR",
+            "EXPLORER",
+            "LONG_WORD",
+            "LONG_WORD_MASTER"
+          ],
+          "candidatesAtLeast7Letters": 11,
+          "candidatesAtLeast9Letters": 0,
+          "shareThresholds": {
+            "COLLECTOR": 47,
+            "EXPERT": 30,
+            "EXPLORER": 78
+          }
+        },
+        "excludedHintTargets": [
+          "благо",
+          "разум"
+        ],
+        "initialHintBudget": 5,
+        "maxStars": 3,
+        "number": 5,
+        "requiredStars": 3,
+        "stage": 2,
+        "tasks": [
+          {
+            "id": "l05-t1",
+            "n": 13,
+            "type": "T1"
+          },
+          {
+            "id": "l05-t2",
+            "letter": "а",
+            "n": 3,
+            "type": "T2"
+          },
+          {
+            "id": "l05-t4",
+            "targets": [
+              "бумага"
+            ],
+            "type": "T4"
+          }
+        ],
+        "word": "благоразумие"
+      },
+      {
+        "achievementBaseline": {
+          "admissibleWordCount": 220,
+          "available": [
+            "NO_HINTS",
+            "EXPERT",
+            "COLLECTOR",
+            "EXPLORER",
+            "LONG_WORD",
+            "LONG_WORD_MASTER"
+          ],
+          "candidatesAtLeast7Letters": 10,
+          "candidatesAtLeast9Letters": 0,
+          "shareThresholds": {
+            "COLLECTOR": 44,
+            "EXPERT": 28,
+            "EXPLORER": 74
+          }
+        },
+        "excludedHintTargets": [
+          "суд"
+        ],
+        "initialHintBudget": 4,
+        "maxStars": 3,
+        "number": 6,
+        "requiredStars": 3,
+        "stage": 3,
+        "tasks": [
+          {
+            "id": "l06-t1",
+            "n": 14,
+            "type": "T1"
+          },
+          {
+            "excludedWords": [],
+            "hintTarget": "абсурд",
+            "id": "l06-t3",
+            "minLength": 6,
+            "type": "T3"
+          },
+          {
+            "id": "l06-t4",
+            "targets": [
+              "автобус"
+            ],
+            "type": "T4"
+          }
+        ],
+        "word": "безрассудство"
+      },
+      {
+        "achievementBaseline": {
+          "admissibleWordCount": 264,
+          "available": [
+            "NO_HINTS",
+            "EXPERT",
+            "COLLECTOR",
+            "EXPLORER",
+            "LONG_WORD",
+            "LONG_WORD_MASTER",
+            "GIANT"
+          ],
+          "candidatesAtLeast7Letters": 25,
+          "candidatesAtLeast9Letters": 2,
+          "shareThresholds": {
+            "COLLECTOR": 53,
+            "EXPERT": 33,
+            "EXPLORER": 88
+          }
+        },
+        "excludedHintTargets": [
+          "астрал",
+          "журнал",
+          "журналист",
+          "журналистка"
+        ],
+        "initialHintBudget": 4,
+        "maxStars": 3,
+        "number": 7,
+        "requiredStars": 3,
+        "stage": 3,
+        "tasks": [
+          {
+            "id": "l07-t1",
+            "n": 15,
+            "type": "T1"
+          },
+          {
+            "id": "l07-t2",
+            "letter": "с",
+            "n": 4,
+            "type": "T2"
+          },
+          {
+            "excludedWords": [],
+            "hintTarget": "картина",
+            "id": "l07-t3",
+            "minLength": 6,
+            "type": "T3"
+          }
+        ],
+        "word": "журналистика"
+      },
+      {
+        "achievementBaseline": {
+          "admissibleWordCount": 292,
+          "available": [
+            "NO_HINTS",
+            "EXPERT",
+            "COLLECTOR",
+            "EXPLORER",
+            "LONG_WORD",
+            "LONG_WORD_MASTER",
+            "GIANT"
+          ],
+          "candidatesAtLeast7Letters": 41,
+          "candidatesAtLeast9Letters": 5,
+          "shareThresholds": {
+            "COLLECTOR": 59,
+            "EXPERT": 37,
+            "EXPLORER": 98
+          }
+        },
+        "excludedHintTargets": [],
+        "initialHintBudget": 4,
+        "maxStars": 3,
+        "number": 8,
+        "requiredStars": 3,
+        "stage": 3,
+        "tasks": [
+          {
+            "id": "l08-t1",
+            "n": 16,
+            "type": "T1"
+          },
+          {
+            "excludedWords": [],
+            "hintTarget": "верзила",
+            "id": "l08-t3",
+            "minLength": 6,
+            "type": "T3"
+          },
+          {
+            "id": "l08-t4",
+            "targets": [
+              "дерево",
+              "поезд"
+            ],
+            "type": "T4"
+          }
+        ],
+        "word": "поздравление"
+      },
+      {
+        "achievementBaseline": {
+          "admissibleWordCount": 315,
+          "available": [
+            "NO_HINTS",
+            "EXPERT",
+            "COLLECTOR",
+            "EXPLORER",
+            "LONG_WORD",
+            "LONG_WORD_MASTER",
+            "GIANT"
+          ],
+          "candidatesAtLeast7Letters": 29,
+          "candidatesAtLeast9Letters": 2,
+          "shareThresholds": {
+            "COLLECTOR": 63,
+            "EXPERT": 40,
+            "EXPLORER": 105
+          }
+        },
+        "excludedHintTargets": [
+          "благо",
+          "дар"
+        ],
+        "initialHintBudget": 4,
+        "maxStars": 4,
+        "number": 9,
+        "requiredStars": 4,
+        "stage": 4,
+        "tasks": [
+          {
+            "id": "l09-t1",
+            "n": 17,
+            "type": "T1"
+          },
+          {
+            "id": "l09-t2",
+            "letter": "б",
+            "n": 5,
+            "type": "T2"
+          },
+          {
+            "excludedWords": [],
+            "hintTarget": "астролог",
+            "id": "l09-t3",
+            "minLength": 7,
+            "type": "T3"
+          },
+          {
+            "id": "l09-t4",
+            "targets": [
+              "работа"
+            ],
+            "type": "T4"
+          }
+        ],
+        "word": "благодарность"
+      },
+      {
+        "achievementBaseline": {
+          "admissibleWordCount": 377,
+          "available": [
+            "NO_HINTS",
+            "EXPERT",
+            "COLLECTOR",
+            "EXPLORER",
+            "LONG_WORD",
+            "LONG_WORD_MASTER"
+          ],
+          "candidatesAtLeast7Letters": 32,
+          "candidatesAtLeast9Letters": 1,
+          "shareThresholds": {
+            "COLLECTOR": 76,
+            "EXPERT": 48,
+            "EXPLORER": 126
+          }
+        },
+        "excludedHintTargets": [],
+        "initialHintBudget": 4,
+        "maxStars": 4,
+        "number": 10,
+        "requiredStars": 4,
+        "stage": 4,
+        "tasks": [
+          {
+            "id": "l10-t1",
+            "n": 18,
+            "type": "T1"
+          },
+          {
+            "id": "l10-t2",
+            "letter": "к",
+            "n": 5,
+            "type": "T2"
+          },
+          {
+            "id": "l10-t4",
+            "targets": [
+              "утро"
+            ],
+            "type": "T4"
+          },
+          {
+            "category": "animals",
+            "id": "l10-t6",
+            "n": 2,
+            "type": "T6",
+            "words": [
+              "енот",
+              "капуцин",
+              "карп",
+              "кета",
+              "кит",
+              "кот",
+              "крот",
+              "куница",
+              "курица",
+              "нерка",
+              "нерпа",
+              "норка",
+              "паук",
+              "питон",
+              "пони",
+              "птица",
+              "рак",
+              "ротан",
+              "тапир",
+              "тукан",
+              "тунец",
+              "тупик",
+              "тур",
+              "утенок",
+              "утка"
+            ]
+          }
+        ],
+        "word": "пуэрториканец"
+      },
+      {
+        "achievementBaseline": {
+          "admissibleWordCount": 468,
+          "available": [
+            "NO_HINTS",
+            "EXPERT",
+            "COLLECTOR",
+            "EXPLORER",
+            "LONG_WORD",
+            "LONG_WORD_MASTER",
+            "GIANT"
+          ],
+          "candidatesAtLeast7Letters": 68,
+          "candidatesAtLeast9Letters": 4,
+          "shareThresholds": {
+            "COLLECTOR": 94,
+            "EXPERT": 59,
+            "EXPLORER": 156
+          }
+        },
+        "excludedHintTargets": [
+          "под"
+        ],
+        "initialHintBudget": 3,
+        "maxStars": 5,
+        "number": 11,
+        "requiredStars": 5,
+        "stage": 5,
+        "tasks": [
+          {
+            "id": "l11-t1",
+            "n": 19,
+            "type": "T1"
+          },
+          {
+            "id": "l11-t2",
+            "letter": "п",
+            "n": 6,
+            "type": "T2"
+          },
+          {
+            "excludedWords": [],
+            "hintTarget": "постель",
+            "id": "l11-t3",
+            "minLength": 7,
+            "type": "T3"
+          },
+          {
+            "id": "l11-t4",
+            "targets": [
+              "отель",
+              "десерт"
+            ],
+            "type": "T4"
+          },
+          {
+            "ending": "ок",
+            "id": "l11-t5",
+            "minLength": 5,
+            "type": "T5"
+          }
+        ],
+        "word": "подстрекатель"
+      },
+      {
+        "achievementBaseline": {
+          "admissibleWordCount": 467,
+          "available": [
+            "NO_HINTS",
+            "EXPERT",
+            "COLLECTOR",
+            "EXPLORER",
+            "LONG_WORD",
+            "LONG_WORD_MASTER"
+          ],
+          "candidatesAtLeast7Letters": 37,
+          "candidatesAtLeast9Letters": 1,
+          "shareThresholds": {
+            "COLLECTOR": 94,
+            "EXPERT": 59,
+            "EXPLORER": 156
+          }
+        },
+        "excludedHintTargets": [
+          "проблема"
+        ],
+        "initialHintBudget": 3,
+        "maxStars": 5,
+        "number": 12,
+        "requiredStars": 5,
+        "stage": 5,
+        "tasks": [
+          {
+            "id": "l12-t1",
+            "n": 20,
+            "type": "T1"
+          },
+          {
+            "excludedWords": [
+              "проблема"
+            ],
+            "hintTarget": "километр",
+            "id": "l12-t3-bal03",
+            "minLength": 8,
+            "type": "T3"
+          },
+          {
+            "id": "l12-t4-bal03",
+            "targets": [
+              "ракета",
+              "билет"
+            ],
+            "type": "T4"
+          },
+          {
+            "ending": "ка",
+            "id": "l12-t5",
+            "minLength": 5,
+            "type": "T5"
+          },
+          {
+            "id": "l12-t7",
+            "letter": "л",
+            "n": 7,
+            "type": "T7"
+          }
+        ],
+        "word": "проблематика"
+      },
+      {
+        "achievementBaseline": {
+          "admissibleWordCount": 465,
+          "available": [
+            "NO_HINTS",
+            "EXPERT",
+            "COLLECTOR",
+            "EXPLORER",
+            "LONG_WORD",
+            "LONG_WORD_MASTER",
+            "GIANT"
+          ],
+          "candidatesAtLeast7Letters": 65,
+          "candidatesAtLeast9Letters": 4,
+          "shareThresholds": {
+            "COLLECTOR": 93,
+            "EXPERT": 59,
+            "EXPLORER": 155
+          }
+        },
+        "excludedHintTargets": [
+          "склад"
+        ],
+        "initialHintBudget": 3,
+        "maxStars": 5,
+        "number": 13,
+        "requiredStars": 5,
+        "stage": 5,
+        "tasks": [
+          {
+            "id": "l13-t1",
+            "n": 21,
+            "type": "T1"
+          },
+          {
+            "id": "l13-t2",
+            "letter": "с",
+            "n": 6,
+            "type": "T2"
+          },
+          {
+            "excludedWords": [],
+            "hintTarget": "ровесник",
+            "id": "l13-t3",
+            "minLength": 8,
+            "type": "T3"
+          },
+          {
+            "id": "l13-t4",
+            "targets": [
+              "ковер",
+              "весна"
+            ],
+            "type": "T4"
+          },
+          {
+            "ending": "ние",
+            "id": "l13-t5",
+            "minLength": 6,
+            "type": "T5"
+          }
+        ],
+        "word": "складирование"
+      },
+      {
+        "achievementBaseline": {
+          "admissibleWordCount": 456,
+          "available": [
+            "NO_HINTS",
+            "EXPERT",
+            "COLLECTOR",
+            "EXPLORER",
+            "LONG_WORD",
+            "LONG_WORD_MASTER",
+            "GIANT"
+          ],
+          "candidatesAtLeast7Letters": 76,
+          "candidatesAtLeast9Letters": 4,
+          "shareThresholds": {
+            "COLLECTOR": 92,
+            "EXPERT": 57,
+            "EXPLORER": 152
+          }
+        },
+        "excludedHintTargets": [
+          "кантор",
+          "контра",
+          "таксатор"
+        ],
+        "initialHintBudget": 3,
+        "maxStars": 5,
+        "number": 14,
+        "requiredStars": 5,
+        "stage": 6,
+        "tasks": [
+          {
+            "id": "l14-t1",
+            "n": 22,
+            "type": "T1"
+          },
+          {
+            "id": "l14-t2",
+            "letter": "б",
+            "n": 7,
+            "type": "T2"
+          },
+          {
+            "id": "l14-t4",
+            "targets": [
+              "стадион",
+              "банк",
+              "артист"
+            ],
+            "type": "T4"
+          },
+          {
+            "ending": "ик",
+            "id": "l14-t5",
+            "minLength": 7,
+            "type": "T5"
+          },
+          {
+            "category": "professions",
+            "id": "l14-t6-bal03",
+            "n": 4,
+            "type": "T6",
+            "words": [
+              "акробат",
+              "актриса",
+              "артист",
+              "артистка",
+              "банкир",
+              "бард",
+              "бариста",
+              "батрак",
+              "бортник",
+              "ботаник",
+              "дантист",
+              "диакон",
+              "диктор",
+              "канонир",
+              "каратист",
+              "радист",
+              "санитар",
+              "танкист"
+            ]
+          }
+        ],
+        "word": "контрабандист"
+      },
+      {
+        "achievementBaseline": {
+          "admissibleWordCount": 571,
+          "available": [
+            "NO_HINTS",
+            "EXPERT",
+            "COLLECTOR",
+            "EXPLORER",
+            "LONG_WORD",
+            "LONG_WORD_MASTER",
+            "GIANT"
+          ],
+          "candidatesAtLeast7Letters": 77,
+          "candidatesAtLeast9Letters": 10,
+          "shareThresholds": {
+            "COLLECTOR": 115,
+            "EXPERT": 72,
+            "EXPLORER": 191
+          }
+        },
+        "excludedHintTargets": [
+          "документ"
+        ],
+        "initialHintBudget": 3,
+        "maxStars": 5,
+        "number": 15,
+        "requiredStars": 5,
+        "stage": 6,
+        "tasks": [
+          {
+            "id": "l15-t1",
+            "n": 24,
+            "type": "T1"
+          },
+          {
+            "excludedWords": [
+              "документ"
+            ],
+            "hintTarget": "антитело",
+            "id": "l15-t3-bal03",
+            "minLength": 8,
+            "type": "T3"
+          },
+          {
+            "id": "l15-t4",
+            "targets": [
+              "монета",
+              "лимонад"
+            ],
+            "type": "T4"
+          },
+          {
+            "ending": "ист",
+            "id": "l15-t5",
+            "minLength": 7,
+            "type": "T5"
+          },
+          {
+            "id": "l15-t7",
+            "letter": "у",
+            "n": 8,
+            "type": "T7"
+          }
+        ],
+        "word": "документалист"
+      }
+    ],
+    "stages": [
+      {
+        "firstLevel": 1,
+        "lastLevel": 3,
+        "name": "Разминка",
+        "number": 1
+      },
+      {
+        "firstLevel": 4,
+        "lastLevel": 5,
+        "name": "Первая буква",
+        "number": 2
+      },
+      {
+        "firstLevel": 6,
+        "lastLevel": 8,
+        "name": "Длинные слова",
+        "number": 3
+      },
+      {
+        "firstLevel": 9,
+        "lastLevel": 10,
+        "name": "Загадки",
+        "number": 4
+      },
+      {
+        "firstLevel": 11,
+        "lastLevel": 13,
+        "name": "Окончания",
+        "number": 5
+      },
+      {
+        "firstLevel": 14,
+        "lastLevel": 15,
+        "name": "Эксперт",
+        "number": 6
+      }
+    ],
+    "version": 2
+  },
+  "campaignIdentity": "words:4af712b70b4e6e4c3b7c2a8a6528c6ab8705468204056afaf657c3272bc3f6bb",
+  "campaignProfile": "short15-all-stars-v1",
+  "dictionary": {
+    "alphabet": "абвгдежзийклмнопрстуфхцчшщъыьэюя",
+    "excludeLevelWord": true,
+    "foldYoToYe": true,
+    "limitLetterMultiplicityToLevelWord": true,
+    "lowercase": true,
+    "maxWordLength": 30,
+    "minWordLength": 3,
+    "words": 19770
+  },
+  "hintEconomy": {
+    "earnEveryFoundWords": 4,
+    "forbiddenTargets": [
+      "брудершафт",
+      "праймериз",
+      "прелюбодейка"
+    ],
+    "paidStepCost": 1,
+    "t4FirstLetterFree": true
+  },
+  "ownedRiddles": {
+    "license": "CC0-1.0",
+    "riddles": {
+      "автобус": "Перевозит много пассажиров по маршруту и забирает их на остановках у тротуара.",
+      "артист": "Как одним словом назвать и певца на сцене, и фокусника в цирке?",
+      "банк": "Финансовая организация, где открывают счета, хранят вклады и выдают кредиты.",
+      "билет": "Бумажный или электронный документ, с которым зрителя пропускают на спектакль.",
+      "бумага": "На ней пишут письма, рисуют картины и печатают книги.",
+      "весна": "Сезон пробуждения природы: снег сходит, появляются первые листья, а дни становятся длиннее.",
+      "дерево": "Как в обычной речи называют растение со стволом и ветвями, под которым можно укрыться от солнца?",
+      "десерт": "Как называют блюдо, которое завершает обед? Это может быть торт, мороженое или даже тарелка сыра.",
+      "ковер": "Мягкое узорчатое полотно, которым застилают пол в комнате.",
+      "лимонад": "Сладкий прохладительный напиток с фруктовым соком и лёгкой кислинкой. В него часто добавляют газированную воду.",
+      "монета": "Как в общем называют металлический денежный знак, который звенит в кармане?",
+      "отель": "Здание, где путешественникам сдают комнаты для ночлега на несколько дней.",
+      "поезд": "Цепочка вагонов, которая движется по рельсам.",
+      "работа": "Занятие, за которое сотрудник получает зарплату.",
+      "ракета": "Летательный аппарат, который движется благодаря выбросу газов и может выводить спутники на орбиту.",
+      "стадион": "Спортивное сооружение с полем и трибунами для зрителей вокруг него.",
+      "утро": "Часть суток после ночи, когда обычно просыпаются и умываются."
+    },
+    "schema": "owned-riddles",
+    "version": 1
+  },
+  "progression": {
+    "celebrationOnFirstCompletion": true,
+    "finaleDialogOncePerProgress": true,
+    "finaleRequiredStars": 52,
+    "finaleRequiresAllLevelsPassed": true,
+    "initialUnlockedLevel": 1,
+    "masterRequiredStars": 52,
+    "masterRequiresAllStars": true,
+    "requiredAchievements": 0,
+    "sequentialUnlockAfterRequiredStars": true,
+    "starsPerCompletedTask": 1
+  },
+  "schemaVersion": 1
+}

@@ -1,0 +1,106 @@
+{
+  "acceptedCommit": "39829a41df0b9c1b5049cc05fe4f19daf9cacb04",
+  "acceptedGitTrees": {
+    "app/src/main": "2eb4911c867091a3628b61b51c452676f24d35c7",
+    "core/src/main": "01c20c456b489e77f3c2b9bc2075e8a2c612dc05",
+    "data": "be10fbe24b1a46549e604c64fcada7d208261b4f",
+    "legal": "9cc9b0d296b62ad1b5c98faa4a3d7955a7a4fc94",
+    "tools": "b271b31d130cf40e3031bcd6a2508bc2e1707718"
+  },
+  "auditReferenceCommit": "e194758edf652ad66fc5e790ebf424026114aff8",
+  "data": {
+    "data/campaign.json": "18b41d80c8a113ff59e7992d9b333dd131ccabc2143e3f8e08e9b88ed4ef6a5e",
+    "data/golden_search.json": "b58a77692fab70c5564fa62c81efd355f048c228406ffe5aa50446c2f8a20a50",
+    "data/levels.json": "e4ded7a9bdfc5855c69bd167abb03c25d5291652a1504956d3a0e99e4742e73a",
+    "data/manifest.json": "1c1e573b10063438eea18c2c6532ff9bfa542bb174da6d7c3d99b28522170b94",
+    "data/owned_riddles.json": "5fa7b190eb212ab0f8c9ee30f4ff139904a8ce1bc92b41d8620e6c41b9421929",
+    "data/word_familiarity.txt": "1c4e84e89d85e4b261b22a7852a8515324258975b4c68e4c9aa6f0a2d95f3b86",
+    "data/word_sources.jsonl.gz": "bf5b67e56fd93b6879c41e334b3a38084ed1c374df6f66d56b1300b3d28cd643",
+    "data/words.txt": "abea4d01108759ba9582cebf60ac8eafbeb739624248d4f96de8e46d87dc776a"
+  },
+  "dictionaryEvidence": {
+    "familiarityDistribution": {
+      "0": 292,
+      "1": 15276,
+      "2": 3349,
+      "3": 853
+    },
+    "familiarityLicense": "CC-BY-SA-3.0",
+    "familiarityRows": 19770,
+    "familiarityThresholds": {
+      "frequent_max_rank": 5000,
+      "ordinary_max_rank": 30000
+    },
+    "sourceLicense": "CC-BY-SA-4.0",
+    "sourceRows": 19770
+  },
+  "localHead": "527e04c9571eaf188ac825c1bd85b1aa8e979b0c",
+  "localInputs": {
+    "frequencyList": {
+      "license": "CC-BY-SA-3.0",
+      "path": ".local/frequency/frequencywords-2018-ru/ru_full.txt",
+      "revision": "f8a65e6ddc17e0baa2e366a909986798d8dbe55b",
+      "sha256": "32dfd94138aea2667ec455dcc8512029e39bd4b8ea70b09410d569b69d511a30",
+      "upstream": "https://raw.githubusercontent.com/hermitdave/FrequencyWords/f8a65e6ddc17e0baa2e366a909986798d8dbe55b/content/2018/ru/ru_full.txt"
+    },
+    "sourceWords": {
+      "path": ".local/dictionary/before-cleanup/61de91d06a01996372ee1e5dca5f3b8be279436aba05a16154843835b0cfe4ce/words.txt",
+      "sha256": "c419c65f916799955584130390527b60642ec6f26c6228bdd7058a95986d6415",
+      "wordCount": 113413
+    },
+    "wiktionaryDump": {
+      "date": "2026-11-01",
+      "license": "CC-BY-SA-4.0",
+      "path": ".local/dictionary/raw-wiktextract-data-2026-11-01.jsonl.gz",
+      "sha256": "98bebfb8013064d23bc6f0981b64cd097f64e098c9e434ebb97684c9606cc2da",
+      "upstream": "https://kaikki.org/ruwiktionary/rawdata.html"
+    }
+  },
+  "ownedRiddlesEvidence": {
+    "approval": {
+      "path": "docs/dictionary_campaign_review/INT-02-owner-decision.json",
+      "sha256": "0e60c5662e11b2bf29afc6f64767d9f6484ce64c1b5a0057c1e2164b4ce7d024"
+    },
+    "audit": {
+      "path": "docs/dictionary_campaign_review/INT-02-human-audit.json",
+      "sha256": "83f98fa288ad9c2a47559f0c3d53c8ac03db406e5488bc1c90162e3e5b970a60"
+    },
+    "candidate": {
+      "path": "docs/dictionary_campaign_review/int-02-sources/owned-hints-candidate.json",
+      "sha256": "88d8eb17d01d6169f376fcda69cfe1f945c5cea56d8b080c0667bb9879dee4b6"
+    },
+    "contract": {
+      "path": "docs/dictionary_campaign_review/INT-02-source-contract.json",
+      "sha256": "ac7d58becb83eb2a23e79c1c68b50391f33edca89bd2e0e70a60d6c3819858ec"
+    },
+    "index": {
+      "path": "docs/dictionary_campaign_review/int-02-sources/owned_hint_index.json",
+      "sha256": "0c18fbab1f330773c435195366793020dd7cfc36c8892aa8679886c776d33e5a"
+    }
+  },
+  "ruleAndLicenseFiles": {
+    "app/src/main/kotlin/com/example/sostavslova/data/CampaignJson.kt": "cc85f0b9fa101dd99ed36baba60be8682facea4bd21e12280e1345bc2ee1a362",
+    "app/src/main/kotlin/com/example/sostavslova/data/RiddlesRepository.kt": "84c70fa763b76e7477bd8b15b2449bcb110ff613b857c31da30d5897a78b5a5b",
+    "app/src/main/kotlin/com/example/sostavslova/ui/game/CampaignTasks.kt": "73e1f5601022717bc1daf2898faadbf4c575aabb7f5bd1838207d7f0de1d3e35",
+    "app/src/main/res/values/strings.xml": "9c183057755ce2d2b33202fa610504f93398d9f9d4f38ab2f3dc5370e17db802",
+    "core/src/main/kotlin/com/example/sostavslova/core/AchievementRules.kt": "ba4f0da96de4c1bbc337361abad53583f3537ecebe408b3ab5326d36dfeeb9f1",
+    "core/src/main/kotlin/com/example/sostavslova/core/Alphabet.kt": "40226f9f94947cb5080651b121811341dbbccb91e0155c38ee3aade2711b55b7",
+    "core/src/main/kotlin/com/example/sostavslova/core/Campaign.kt": "ec8c2fa934765c4730bb17d3b804186b982ecece09657f2db56fe1fe737ccd59",
+    "core/src/main/kotlin/com/example/sostavslova/core/CampaignIdentity.kt": "916f09464f83ade69b1ec0a2f27526a90a8e57a42e452eed7553f8525002c305",
+    "core/src/main/kotlin/com/example/sostavslova/core/CampaignRules.kt": "cc801b9b434ca26a73297876d93d5c3b6ea4976a553df71732cf591ee911386f",
+    "core/src/main/kotlin/com/example/sostavslova/core/CampaignValidator.kt": "f6bfcd80b43abf03dd4907075cde4698fcc3e96bd18896f49da58819fb571ea1",
+    "core/src/main/kotlin/com/example/sostavslova/core/GameState.kt": "67b59938e94f0e8f09c13902a59626ef533bfd07e11de472607f39e230040b97",
+    "core/src/main/kotlin/com/example/sostavslova/core/HintEconomy.kt": "6fa37606094366ee2b2069a3a90dfbd1905294dd5e291ae76ccf2e87cefcbec2",
+    "core/src/main/kotlin/com/example/sostavslova/core/HintRules.kt": "f2660588a2644cb002ce257495b898bb28833a727666849c5743817b771ce21b",
+    "core/src/main/kotlin/com/example/sostavslova/core/TaskRules.kt": "50b3348aa9235cf3aaceaa6243823506e86eee6b65c60cfea78626964e150196",
+    "core/src/main/kotlin/com/example/sostavslova/core/WordIndex.kt": "c3c888897b6d420f000009ed9271260cc3de129f2a8e65bd0d3ade5e0e7e97b7",
+    "docs/SPEC.md": "659371995f59053c6dc738a470e04ce3e71f1c8620c874ead78698046e2c1488",
+    "legal/CC-BY-SA-4.0.txt": "28a9529c7d0bb4dc51f4bf5c116a3d16ef247a052f7591466768ddf563fd1cf5",
+    "legal/THIRD_PARTY_NOTICES.txt": "7ab567e6aeb03acd670a1207b115d92ed49bea25db33a95284bc4786730d8637"
+  },
+  "schemaVersion": 1,
+  "semanticSnapshot": {
+    "path": "docs/multi_campaign/normal-baseline.json",
+    "sha256": "46f0b84d010e910e0ad728cc3f81e4350bf0417a51f478d0482e0cdf8524c7a5"
+  }
+}

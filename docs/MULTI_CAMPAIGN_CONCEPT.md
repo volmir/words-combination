@@ -1,6 +1,7 @@
 # «Составь слова»: концепция трёх самостоятельных кампаний
 
-**Проект:** `volmir/words-combination`  
+**Проект:** «Составь слова»
+
 **Дата консолидации:** 30.11.2026; актуализация 03.12.2026 после отказа от T10, утверждения политики двухбуквенных слов и завершения ACH-09.  
 **Статус:** проектный базис для следующего этапа развития; не очередь задач и не разрешение на изменение production-данных.  
 **Предлагаемое место в репозитории:** `docs/MULTI_CAMPAIGN_CONCEPT.md`.
@@ -449,12 +450,12 @@ T8 — предложен самим владельцем. T9 — основно
 - Обсуждение владельца и ассистента от 30.11.2026: концепция трёх кампаний, варианты механик, отдельные подтверждения самостоятельности игрового процесса, расширения T6, пересмотра T1–T7, визуальных этапов, отсутствия специальных миграций и возможности T8 в обычной кампании в будущем.
 - Предоставленный переработанный `TASKS.md` (35 задач): шапка, целевая структура, LEX/BAL/INT, ACH, UXTXT и FIN-01; использован как контракт будущего эталона, а не доказательство завершения работ.
 - Предварительно прочитанные в предыдущем обсуждении файлы ядра ветки `main`:
-  - [Campaign.kt](https://github.com/volmir/words-combination/blob/main/core/src/main/kotlin/com/example/sostavslova/core/Campaign.kt)
-  - [TaskRules.kt](https://github.com/volmir/words-combination/blob/main/core/src/main/kotlin/com/example/sostavslova/core/TaskRules.kt)
-  - [HintRules.kt](https://github.com/volmir/words-combination/blob/main/core/src/main/kotlin/com/example/sostavslova/core/HintRules.kt)
-  - [CampaignValidator.kt](https://github.com/volmir/words-combination/blob/main/core/src/main/kotlin/com/example/sostavslova/core/CampaignValidator.kt)
-  - [HintEconomy.kt](https://github.com/volmir/words-combination/blob/main/core/src/main/kotlin/com/example/sostavslova/core/HintEconomy.kt)
+  - `core/src/main/kotlin/com/example/sostavslova/core/Campaign.kt`
+  - `core/src/main/kotlin/com/example/sostavslova/core/TaskRules.kt`
+  - `core/src/main/kotlin/com/example/sostavslova/core/HintRules.kt`
+  - `core/src/main/kotlin/com/example/sostavslova/core/CampaignValidator.kt`
+  - `core/src/main/kotlin/com/example/sostavslova/core/HintEconomy.kt`
 
-Ссылки на `main` не являются зафиксированными ссылками на конкретный commit. При подготовке реализации записать фактический HEAD. Полный код Android, репозитории сохранений, все инструменты сборки, актуальный словарь и выполнение очереди здесь не проверялись. Новые исходники не отобраны, достижимость новых схем не рассчитана, тесты не запускались. Документ не изменяет `TASKS.md`, исходники и игровые данные.
+Файлы читались в ветке `main`. При подготовке реализации записать фактический HEAD. Полный код Android, репозитории сохранений, все инструменты сборки, актуальный словарь и выполнение очереди здесь не проверялись. Новые исходники не отобраны, достижимость новых схем не рассчитана, тесты не запускались. Документ не изменяет `TASKS.md`, исходники и игровые данные.
 
 **Итог:** три полноценных кампании на общей технической базе, разные по игровому опыту; обычная как стабильный первоначальный эталон, новые кампании как пространство для раскрытия существующих и нескольких обоснованных новых механик. Качество контента важнее количества типов заданий и объёма рефакторинга.
