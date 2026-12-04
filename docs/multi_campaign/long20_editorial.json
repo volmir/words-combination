@@ -1,0 +1,274 @@
+{
+  "version": 2,
+  "countMinLength": 4,
+  "stages": [
+    {"number": 1, "firstLevel": 1, "lastLevel": 3, "titleKey": "stage_warmup"},
+    {"number": 2, "firstLevel": 4, "lastLevel": 7, "titleKey": "stage_long"},
+    {"number": 3, "firstLevel": 8, "lastLevel": 12, "titleKey": "stage_riddles"},
+    {"number": 4, "firstLevel": 13, "lastLevel": 16, "titleKey": "stage_endings"},
+    {"number": 5, "firstLevel": 17, "lastLevel": 20, "titleKey": "stage_master"}
+  ],
+  "levels": [
+    {
+      "number": 1,
+      "stage": 1,
+      "word": "компания",
+      "requiredStars": 1,
+      "initialHintBudget": 4,
+      "excludedHintTargets": ["ком", "пан", "пани"],
+      "tasks": [
+        {"id": "long20-l01-t1", "type": "T1", "n": 7}
+      ]
+    },
+    {
+      "number": 2,
+      "stage": 1,
+      "word": "переводчик",
+      "requiredStars": 2,
+      "initialHintBudget": 3,
+      "excludedHintTargets": ["перевод"],
+      "tasks": [
+        {"id": "long20-l02-t1", "type": "T1", "n": 9},
+        {"id": "long20-l02-t2", "type": "T2", "n": 3, "letter": "п"}
+      ]
+    },
+    {
+      "number": 3,
+      "stage": 1,
+      "word": "автомобиль",
+      "requiredStars": 2,
+      "initialHintBudget": 4,
+      "excludedHintTargets": ["авто", "моб", "мобиль", "оби", "том"],
+      "tasks": [
+        {"id": "long20-l03-t1", "type": "T1", "n": 9},
+        {"id": "long20-l03-t4", "type": "T4", "targets": ["альбом"]}
+      ]
+    },
+    {
+      "number": 4,
+      "stage": 2,
+      "word": "исследование",
+      "requiredStars": 3,
+      "initialHintBudget": 4,
+      "excludedHintTargets": ["лед", "след", "следование"],
+      "tasks": [
+        {"id": "long20-l04-t1", "type": "T1", "n": 11},
+        {"id": "long20-l04-t8", "type": "T8", "n": 3, "minLength": 6},
+        {"id": "long20-l04-t4", "type": "T4", "targets": ["диван"]}
+      ]
+    },
+    {
+      "number": 5,
+      "stage": 2,
+      "word": "реальность",
+      "requiredStars": 3,
+      "initialHintBudget": 5,
+      "excludedHintTargets": ["нос", "ость", "реал"],
+      "tasks": [
+        {"id": "long20-l05-t1", "type": "T1", "n": 12},
+        {"id": "long20-l05-t6", "type": "T6", "n": 3, "category": "animals", "words": ["енот", "лань", "лось", "олень", "орел", "орлан", "оса", "осел", "осетр", "ротан", "серна", "слон"]},
+        {"id": "long20-l05-t4", "type": "T4", "targets": ["стена"]}
+      ]
+    },
+    {
+      "number": 6,
+      "stage": 2,
+      "word": "принцесса",
+      "requiredStars": 2,
+      "initialHintBudget": 3,
+      "excludedHintTargets": ["принц"],
+      "tasks": [
+        {"id": "long20-l06-t1", "type": "T1", "n": 8},
+        {"id": "long20-l06-t5", "type": "T5", "n": 1, "minLength": 5, "ending": "на"}
+      ]
+    },
+    {
+      "number": 7,
+      "stage": 2,
+      "word": "демократия",
+      "requiredStars": 3,
+      "initialHintBudget": 4,
+      "excludedHintTargets": ["демократ", "окра"],
+      "tasks": [
+        {"id": "long20-l07-t1", "type": "T1", "n": 13},
+        {"id": "long20-l07-t9", "type": "T9", "n": 8},
+        {"id": "long20-l07-t8", "type": "T8", "n": 6, "minLength": 5}
+      ]
+    },
+    {
+      "number": 8,
+      "stage": 3,
+      "word": "фестиваль",
+      "requiredStars": 3,
+      "initialHintBudget": 3,
+      "excludedHintTargets": ["вал", "ива"],
+      "tasks": [
+        {"id": "long20-l08-t1", "type": "T1", "n": 9},
+        {"id": "long20-l08-t7", "type": "T7", "n": 3, "letter": "в"},
+        {"id": "long20-l08-t4", "type": "T4", "targets": ["лифт"]}
+      ]
+    },
+    {
+      "number": 9,
+      "stage": 3,
+      "word": "инспектор",
+      "requiredStars": 4,
+      "initialHintBudget": 5,
+      "excludedHintTargets": ["пек"],
+      "tasks": [
+        {"id": "long20-l09-t1", "type": "T1", "n": 12},
+        {"id": "long20-l09-t6", "type": "T6", "n": 2, "category": "body", "words": ["кости", "нос", "пенис", "пот", "рот", "торс"]},
+        {"id": "long20-l09-t9", "type": "T9", "n": 7},
+        {"id": "long20-l09-t4", "type": "T4", "targets": ["костер"]}
+      ]
+    },
+    {
+      "number": 10,
+      "stage": 3,
+      "word": "университет",
+      "requiredStars": 2,
+      "initialHintBudget": 3,
+      "excludedHintTargets": ["универ"],
+      "tasks": [
+        {"id": "long20-l10-t1", "type": "T1", "n": 8},
+        {"id": "long20-l10-t3", "type": "T3", "minLength": 7, "hintTarget": "сувенир"}
+      ]
+    },
+    {
+      "number": 11,
+      "stage": 3,
+      "word": "аплодисменты",
+      "requiredStars": 4,
+      "initialHintBudget": 5,
+      "excludedHintTargets": ["плод"],
+      "tasks": [
+        {"id": "long20-l11-t1", "type": "T1", "n": 14},
+        {"id": "long20-l11-t4", "type": "T4", "targets": ["самолет"]},
+        {"id": "long20-l11-t6", "type": "T6", "n": 3, "category": "food", "words": ["анис", "долма", "доса", "еда", "лимон", "маис", "масло", "мед", "мисо", "моти", "омлет", "пате", "песто", "пиде", "пита", "полента", "сало", "сода", "тмин"]},
+        {"id": "long20-l11-t8", "type": "T8", "n": 5, "minLength": 6}
+      ]
+    },
+    {
+      "number": 12,
+      "stage": 3,
+      "word": "чертовщина",
+      "requiredStars": 2,
+      "initialHintBudget": 3,
+      "excludedHintTargets": ["черт"],
+      "tasks": [
+        {"id": "long20-l12-t1", "type": "T1", "n": 10},
+        {"id": "long20-l12-t7", "type": "T7", "n": 3, "letter": "ч"}
+      ]
+    },
+    {
+      "number": 13,
+      "stage": 4,
+      "word": "представление",
+      "requiredStars": 4,
+      "initialHintBudget": 5,
+      "excludedHintTargets": ["лен"],
+      "tasks": [
+        {"id": "long20-l13-t1", "type": "T1", "n": 15},
+        {"id": "long20-l13-t3", "type": "T3", "minLength": 8, "hintTarget": "наследие"},
+        {"id": "long20-l13-t5", "type": "T5", "n": 2, "minLength": 6, "ending": "ние"},
+        {"id": "long20-l13-t9", "type": "T9", "n": 8}
+      ]
+    },
+    {
+      "number": 14,
+      "stage": 4,
+      "word": "инопланетянин",
+      "requiredStars": 3,
+      "initialHintBudget": 4,
+      "excludedHintTargets": ["план", "планет"],
+      "tasks": [
+        {"id": "long20-l14-t1", "type": "T1", "n": 10},
+        {"id": "long20-l14-t4", "type": "T4", "targets": ["пианино"]},
+        {"id": "long20-l14-t2", "type": "T2", "n": 3, "letter": "п"}
+      ]
+    },
+    {
+      "number": 15,
+      "stage": 4,
+      "word": "правительство",
+      "requiredStars": 5,
+      "initialHintBudget": 5,
+      "excludedHintTargets": ["ель", "правитель"],
+      "tasks": [
+        {"id": "long20-l15-t1", "type": "T1", "n": 16},
+        {"id": "long20-l15-t6", "type": "T6", "n": 2, "category": "clothing", "words": ["лапоть", "пальто", "парео", "платье", "сари", "свитер"]},
+        {"id": "long20-l15-t4", "type": "T4", "targets": ["театр"]},
+        {"id": "long20-l15-t8", "type": "T8", "n": 7, "minLength": 6},
+        {"id": "long20-l15-t2", "type": "T2", "n": 3, "letter": "р"}
+      ]
+    },
+    {
+      "number": 16,
+      "stage": 4,
+      "word": "криминалист",
+      "requiredStars": 3,
+      "initialHintBudget": 3,
+      "excludedHintTargets": ["кри", "криминал", "лис", "лист", "мина"],
+      "tasks": [
+        {"id": "long20-l16-t1", "type": "T1", "n": 11},
+        {"id": "long20-l16-t9", "type": "T9", "n": 7},
+        {"id": "long20-l16-t4", "type": "T4", "targets": ["такси"]}
+      ]
+    },
+    {
+      "number": 17,
+      "stage": 5,
+      "word": "переключатель",
+      "requiredStars": 4,
+      "initialHintBudget": 4,
+      "excludedHintTargets": ["ель", "ключ", "чат"],
+      "tasks": [
+        {"id": "long20-l17-t1", "type": "T1", "n": 12},
+        {"id": "long20-l17-t5", "type": "T5", "n": 2, "minLength": 6, "ending": "ль"},
+        {"id": "long20-l17-t7", "type": "T7", "n": 3, "letter": "ч"},
+        {"id": "long20-l17-t4", "type": "T4", "targets": ["пчела"]}
+      ]
+    },
+    {
+      "number": 18,
+      "stage": 5,
+      "word": "синхронизация",
+      "requiredStars": 2,
+      "initialHintBudget": 3,
+      "excludedHintTargets": ["низ", "они", "синхрон", "хрон"],
+      "tasks": [
+        {"id": "long20-l18-t1", "type": "T1", "n": 7},
+        {"id": "long20-l18-t4", "type": "T4", "targets": ["заяц"]}
+      ]
+    },
+    {
+      "number": 19,
+      "stage": 5,
+      "word": "родственница",
+      "requiredStars": 4,
+      "initialHintBudget": 5,
+      "excludedHintTargets": [],
+      "tasks": [
+        {"id": "long20-l19-t1", "type": "T1", "n": 15},
+        {"id": "long20-l19-t6", "type": "T6", "n": 2, "category": "family", "words": ["детвора", "дети", "дите", "отец", "род", "сват", "сирота"]},
+        {"id": "long20-l19-t4", "type": "T4", "targets": ["теннис"]},
+        {"id": "long20-l19-t7", "type": "T7", "n": 4, "letter": "д"}
+      ]
+    },
+    {
+      "number": 20,
+      "stage": 5,
+      "word": "профессионал",
+      "requiredStars": 5,
+      "initialHintBudget": 5,
+      "excludedHintTargets": ["ион", "она"],
+      "tasks": [
+        {"id": "long20-l20-t1", "type": "T1", "n": 16},
+        {"id": "long20-l20-t4", "type": "T4", "targets": ["пила", "насос"]},
+        {"id": "long20-l20-t6", "type": "T6", "n": 2, "category": "music", "words": ["лира", "опера", "рап", "соло", "сопрано"]},
+        {"id": "long20-l20-t8", "type": "T8", "n": 6, "minLength": 6},
+        {"id": "long20-l20-t9", "type": "T9", "n": 6}
+      ]
+    }
+  ]
+}
