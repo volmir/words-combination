@@ -10,7 +10,7 @@ data class CampaignValidationError(
     override fun toString(): String = "level=$levelNumber task=$taskId $field: $reason"
 }
 
-/** Структура и явные назначения; не требует полного словаря, БД или 30 уровней. */
+/** Общие инварианты структуры, параметров заданий и назначений слов. */
 object CampaignValidator {
     private const val MIN_CAMPAIGN_WORD_LENGTH = 3
 
@@ -127,16 +127,29 @@ object CampaignValidator {
 }
 
 /** Версионированные производственные и исторические профили кампании. */
-enum class ProductionCampaignProfile(val id: String) {
+enum class ProductionCampaignProfile(val id: String, internal val allStarsLevelCount: Int? = null) {
     RELEASE_30("release-30"),
     SHORT15_RELEASE_V1("short15-release-v1"),
     SHORT15_ALL_STARS_V1("short15-all-stars-v1"),
+    SHORT10_ALL_STARS_V1("short10-all-stars-v1", 10),
+    NORMAL15_ALL_STARS_V1("normal15-all-stars-v1", 15),
+    LONG20_ALL_STARS_V1("long20-all-stars-v1", 20),
+    ;
+
+    val requiresExplicitInitialHintBudget: Boolean get() = allStarsLevelCount != null
+
+    companion object {
+        /** Пустой ID сохраняет исторический выбор 30/100. Современные профили выбираются по ID. */
+        fun fromId(id: String?): ProductionCampaignProfile? = when (id) {
+            null, "" -> RELEASE_30
+            else -> entries.firstOrNull { it.id == id }
+        }
+    }
 }
 
 /**
- * Производственное расписание; структурные мини-кампании его не требуют.
- * Без профиля сохраняется исторический 30/100-контракт, а short15 включается
- * только явным ID профиля (тем же, что в tools/campaign_profiles.json).
+ * Производственные ограничения поверх общих инвариантов. Без профиля сохраняется
+ * исторический контракт 30/100. Явность бюджета проверяют декодеры до создания модели.
  */
 object ProductionCampaignValidator {
     fun validate(campaign: Campaign): List<CampaignValidationError> =
@@ -147,21 +160,35 @@ object ProductionCampaignValidator {
         ProductionCampaignProfile.SHORT15_RELEASE_V1 -> Short15CampaignValidator.validate(campaign)
         ProductionCampaignProfile.SHORT15_ALL_STARS_V1 ->
             Short15CampaignValidator.validate(campaign, requireAllStars = true)
+        ProductionCampaignProfile.SHORT10_ALL_STARS_V1,
+        ProductionCampaignProfile.NORMAL15_ALL_STARS_V1,
+        ProductionCampaignProfile.LONG20_ALL_STARS_V1 ->
+            validateAllStars(campaign, checkNotNull(profile.allStarsLevelCount))
     }
 
-    fun validate(campaign: Campaign, profileId: String?): List<CampaignValidationError> = when (profileId) {
-        null, "", ProductionCampaignProfile.RELEASE_30.id ->
-            validate(campaign, ProductionCampaignProfile.RELEASE_30)
-        ProductionCampaignProfile.SHORT15_RELEASE_V1.id ->
-            validate(campaign, ProductionCampaignProfile.SHORT15_RELEASE_V1)
-        ProductionCampaignProfile.SHORT15_ALL_STARS_V1.id ->
-            validate(campaign, ProductionCampaignProfile.SHORT15_ALL_STARS_V1)
-        else -> listOf(CampaignValidationError("profile", "Unknown production profile: $profileId"))
+    fun validate(campaign: Campaign, profileId: String?): List<CampaignValidationError> {
+        val profile = ProductionCampaignProfile.fromId(profileId)
+            ?: return listOf(CampaignValidationError("profile", "Unknown production profile: $profileId"))
+        return validate(campaign, profile)
+    }
+
+    private fun validateAllStars(campaign: Campaign, levelCount: Int): List<CampaignValidationError> = buildList {
+        addAll(CampaignValidator.validate(campaign))
+        if (campaign.levels.size != levelCount)
+            add(CampaignValidationError("levels.size", "Expected $levelCount levels"))
+        for (level in campaign.levels) {
+            if (level.word.length !in 8..13)
+                add(CampaignValidationError("word", "Source must be 8..13 letters", level.number))
+            if (level.requiredStars != level.maxStars)
+                add(CampaignValidationError("requiredStars", "R must equal task count (M)", level.number))
+        }
     }
 }
 
 /** Исторический синтетический 30/100 профиль; остаётся доступен тестам. */
 internal object Release30CampaignValidator {
+    private val stageTypes = listOf(TaskType.T1, TaskType.T2, TaskType.T3, TaskType.T4, TaskType.T5)
+
     fun validate(campaign: Campaign): List<CampaignValidationError> = buildList {
         addAll(CampaignValidator.validate(campaign))
         fun error(field: String, reason: String, level: CampaignLevel? = null) {
@@ -184,7 +211,7 @@ internal object Release30CampaignValidator {
             if (level.maxStars != m) error("tasks", "Expected M=$m", level)
             if (level.requiredStars != r) error("requiredStars", "Expected R=$r", level)
             if (stage < 6) {
-                val expected = TaskType.entries.take(stage).toSet()
+                val expected = stageTypes.take(stage).toSet()
                 if (level.tasks.map { it.type }.toSet() != expected) error("tasks.types", "Unexpected stage types", level)
                 for (task in level.tasks.filter { it.type !in expected }) {
                     add(CampaignValidationError("type", "Type not allowed in stage $stage", level.number, task.id))

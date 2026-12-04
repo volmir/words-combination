@@ -22,7 +22,10 @@ class Short15ProductionCampaignTest {
         assertEquals(15, campaign.levels.size)
         assertEquals(52, campaign.maxStars)
         assertEquals(listOf(3, 2, 3, 2, 3, 2), campaign.stages.map { it.lastLevel - it.firstLevel + 1 })
-        assertEquals(TaskType.entries.take(7).toSet(), campaign.levels.flatMap { it.tasks }.map { it.type }.toSet())
+        assertEquals(setOf(TaskType.T1, TaskType.T2, TaskType.T3, TaskType.T4, TaskType.T5, TaskType.T6, TaskType.T7),
+            campaign.levels.flatMap { it.tasks }.map { it.type }.toSet())
+        assertEquals(List(5) { 5 } + List(5) { 4 } + List(5) { 3 }, campaign.levels.map { it.initialHintBudget })
+        assertEquals(17, campaign.levels.flatMap { it.tasks.filterIsInstance<CampaignTask.T4>() }.sumOf { it.targets.size })
         assertEquals(5, campaign.levels.last().requiredStars)
         assertTrue(campaign.levels.all { it.requiredStars == it.maxStars })
         assertEquals("short15-all-stars-v1", TestData.campaignProfile)

@@ -5,6 +5,7 @@ import com.example.sostavslova.data.jsonstore.edit
 import com.example.sostavslova.data.jsonstore.stringPreferencesKey
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.sostavslova.BuildConfig
+import com.example.sostavslova.core.Alphabet
 import com.example.sostavslova.core.CampaignIdentity
 import com.example.sostavslova.core.CampaignRules
 
@@ -144,6 +145,41 @@ class CampaignJsonUpgradeTest {
         firstLevel.remove("initialHintBudget")
         val failure = assertThrows(IllegalArgumentException::class.java) { CampaignJson.decode(root.toString()) }
         assertTrue(failure.message.orEmpty().contains("initialHintBudget"))
+    }
+
+    @Test fun newProductionProfileRequiresBudgetEvenWithLegacyStageReferences() {
+        val profile = "short10-all-stars-v1"
+        val levels = JSONArray()
+        for (number in 1..10) {
+            val tasks = JSONArray().put(JSONObject().put("id", "task-$number").put("type", "T9").put("n", 2))
+            levels.put(JSONObject().put("number", number).put("word", "ааабббв" + Alphabet.LETTERS[number - 1])
+                .put("tasks", tasks).put("requiredStars", 1).put("initialHintBudget", 3))
+        }
+        val root = JSONObject().put("version", 2).put("countMinLength", 4)
+            .put("stages", JSONArray()).put("levels", levels)
+        val ungrouped = CampaignJson.decode(root.toString(), profile)
+        assertTrue(ungrouped.levels.all { it.stage == null && it.initialHintBudget == 3 })
+
+        val group = JSONObject().put("number", 1).put("firstLevel", 1).put("lastLevel", 10)
+        root.put("stages", JSONArray().put(group))
+        for (index in 0 until levels.length()) levels.getJSONObject(index).put("stage", 1)
+        val missingTitle = assertThrows(IllegalArgumentException::class.java) {
+            CampaignJson.decode(root.toString(), profile)
+        }
+        assertTrue(missingTitle.message.orEmpty().contains("titleKey"))
+        group.put("titleKey", "stage_riddles")
+        val grouped = CampaignJson.decode(root.toString(), profile)
+        assertEquals(ungrouped.levels.map { it.copy(stage = 1) }, grouped.levels)
+
+        levels.getJSONObject(0).remove("initialHintBudget")
+        val missingBudget = assertThrows(IllegalArgumentException::class.java) {
+            CampaignJson.decode(root.toString(), profile)
+        }
+        assertTrue(missingBudget.message.orEmpty().contains("initialHintBudget"))
+        val unknownProfile = assertThrows(IllegalArgumentException::class.java) {
+            CampaignJson.decode(root.toString(), "unknown")
+        }
+        assertTrue(unknownProfile.message.orEmpty().contains("Unknown production profile"))
     }
 
     @Test fun installedCampaignV2KeepsIdentityFrontierStarsWordsAndPurchasedLadderAcrossNewStore() = runTest {

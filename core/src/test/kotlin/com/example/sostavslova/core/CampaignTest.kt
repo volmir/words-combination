@@ -166,6 +166,58 @@ class CampaignTest {
         assertTrue("stages.size" in fields)
     }
 
+    @Test fun multiCampaignProfilesUseExplicitSizesAndAllowAllTaskTypesWithOrWithoutGroups() {
+        val tasks = listOf(
+            CampaignTask.T1("t1", 1), CampaignTask.T2("t2", 'а', 1),
+            CampaignTask.T3("t3", 3, "аба"), CampaignTask.T4("t4", listOf("баа")),
+            CampaignTask.T5("t5", "аб", 3, 2), CampaignTask.T6("t6", "animals", 1, listOf("баб")),
+            CampaignTask.T7("t7", 'а', 1), CampaignTask.T8("t8", 1, 6), CampaignTask.T9("t9", 2),
+        )
+        val profiles = mapOf("short10-all-stars-v1" to 10, "normal15-all-stars-v1" to 15,
+            "long20-all-stars-v1" to 20)
+        for ((profile, size) in profiles) {
+            val levels = (1..size).map { number ->
+                val levelTasks = when (number) {
+                    1 -> tasks.takeLast(5)
+                    2 -> tasks.take(4)
+                    else -> listOf(CampaignTask.T1("count-$number", 1))
+                }
+                CampaignLevel(number, "ааабббв" + Alphabet.LETTERS[number - 1], null,
+                    levelTasks.size, levelTasks, initialHintBudget = 3 + number % 3)
+            }
+            val ungrouped = Campaign(emptyList(), levels)
+            assertEquals(emptyList(), ProductionCampaignValidator.validate(ungrouped, profile), profile)
+            assertTrue(ProductionCampaignValidator.validate(ungrouped).any { it.field == "levels.size" })
+            for (other in profiles.keys - profile) {
+                assertTrue(ProductionCampaignValidator.validate(ungrouped, other).any { it.field == "levels.size" })
+            }
+            val grouped = Campaign(
+                listOf(Stage(12, 1, 2, "stage_warmup"), Stage(4, 3, size, "stage_master")),
+                levels.map { it.copy(stage = if (it.number <= 2) 12 else 4) },
+            )
+            assertEquals(emptyList(), ProductionCampaignValidator.validate(grouped, profile), profile)
+            assertTrue(ProductionCampaignValidator.validate(
+                grouped.copy(stages = grouped.stages.dropLast(1)), profile
+            ).any { it.field == "stages.range" })
+
+            val first = levels.first()
+            val invalid = listOf(
+                first.copy(requiredStars = 4) to "requiredStars",
+                first.copy(initialHintBudget = 2) to "initialHintBudget",
+                first.copy(word = "ааабббв") to "word",
+                first.copy(word = "ааабббвввггггг") to "word",
+                first.copy(tasks = first.tasks.dropLast(1) + CampaignTask.T8("t8", 1, 7)) to "id",
+                first.copy(tasks = first.tasks.dropLast(1) + CampaignTask.T8("second-t8", 1)) to "type",
+                first.copy(tasks = first.tasks.dropLast(1) + CampaignTask.T9("t9", 30)) to "n",
+            )
+            for ((level, field) in invalid) {
+                val candidate = ungrouped.copy(levels = listOf(level) + levels.drop(1))
+                val errors = ProductionCampaignValidator.validate(candidate, profile)
+                assertTrue(errors.any { it.field == field && it.levelNumber == 1 }, "$profile: $field: $errors")
+            }
+        }
+    }
+
     /** Синтетические слова проверяют структуру, не заменяя аудит словаря генератором. */
     private fun production(): Campaign {
         val source = "электростанция"

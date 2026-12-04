@@ -17,13 +17,6 @@ import kotlinx.serialization.json.intOrNull
 
 /** Wire decoding only. Domain structure and task parameter validation belong to :core. */
 internal object CampaignJson {
-    private val legacyProfiles = setOf(
-        null, "", // Historical synthetic fixtures and the old default production profile.
-        ProductionCampaignProfile.RELEASE_30.id,
-        ProductionCampaignProfile.SHORT15_RELEASE_V1.id,
-        ProductionCampaignProfile.SHORT15_ALL_STARS_V1.id,
-    )
-
     private val legacyTitleKeys = listOf(
         "stage_warmup", "stage_initial", "stage_long", "stage_riddles", "stage_endings", "stage_master",
     )
@@ -33,11 +26,14 @@ internal object CampaignJson {
         productionProfile: String? = null,
         requireInitialHintBudget: Boolean = false,
     ): Campaign {
+        val profile = productionProfile?.let { id ->
+            requireNotNull(ProductionCampaignProfile.fromId(id)) { "Unknown production profile: $id" }
+        }
         val root = Json.parseToJsonElement(text) as? JsonObject
             ?: throw IllegalArgumentException("Expected campaign object")
         val stageRows = root.objects("stages")
         val levelRows = root.objects("levels")
-        val legacyStageFormat = productionProfile in legacyProfiles && stageRows.none { "titleKey" in it } &&
+        val legacyStageFormat = profile?.requiresExplicitInitialHintBudget != true && stageRows.none { "titleKey" in it } &&
             levelRows.all { "stage" in it }
         val stages = stageRows.map { row ->
             val number = row.integer("number")
@@ -74,8 +70,8 @@ internal object CampaignJson {
                 )
             },
         )
-        val errors = if (productionProfile == null) CampaignValidator.validate(campaign)
-            else ProductionCampaignValidator.validate(campaign, productionProfile)
+        val errors = if (profile == null) CampaignValidator.validate(campaign)
+            else ProductionCampaignValidator.validate(campaign, profile)
         require(errors.isEmpty()) { errors.joinToString("\n") }
         return campaign
     }

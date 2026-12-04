@@ -13,43 +13,66 @@ object CampaignDatasetAudit {
     private fun JSONArray.objects() = (0 until length()).map { getJSONObject(it) }
     private fun JSONObject.optionalStrings(key: String) = if (has(key)) getJSONArray(key).strings() else emptyList()
 
-    internal fun decode(json: JSONObject): Campaign = Campaign(
-        version = json.getInt("version"), countMinLength = json.getInt("countMinLength"),
-        stages = json.getJSONArray("stages").objects().map {
-            Stage(it.getInt("number"), it.getInt("firstLevel"), it.getInt("lastLevel"))
-        },
-        levels = json.getJSONArray("levels").objects().map { level ->
-            val number = level.getInt("number")
-            CampaignLevel(number, level.getString("word"), level.getInt("stage"), level.getInt("requiredStars"),
-                level.getJSONArray("tasks").objects().map { task ->
-                    val id = task.getString("id")
-                    try {
-                        when (TaskType.valueOf(task.getString("type"))) {
-                            TaskType.T1 -> CampaignTask.T1(id, task.getInt("n"))
-                            TaskType.T2 -> CampaignTask.T2(id, task.getString("letter").single(), task.getInt("n"))
-                            TaskType.T3 -> CampaignTask.T3(id, task.getInt("minLength"), task.getString("hintTarget"),
-                                task.optionalStrings("excludedWords"))
-                            TaskType.T4 -> CampaignTask.T4(id, task.getJSONArray("targets").strings())
-                            TaskType.T5 -> {
-                                val n = if (task.has("n")) task.opt("n") as? Int ?: error("Expected integer: n")
-                                    else CampaignTask.T5.DEFAULT_COUNT
-                                CampaignTask.T5(id, task.getString("ending"), task.getInt("minLength"), n)
+    private fun JSONObject.strictInt(key: String) = opt(key) as? Int
+        ?: throw IllegalArgumentException("Expected integer: $key")
+
+    internal fun decode(json: JSONObject, profile: ProductionCampaignProfile? = null): Campaign {
+        val explicitBudget = profile?.requiresExplicitInitialHintBudget == true
+        fun JSONObject.integer(key: String) = if (explicitBudget) strictInt(key) else getInt(key)
+
+        val stages = json.getJSONArray("stages").objects().map { row ->
+            val titleKey = if (explicitBudget || row.has("titleKey")) row.getString("titleKey") else null
+            require(titleKey == null || titleKey.isNotBlank()) { "Expected nonblank titleKey" }
+            Stage(row.integer("number"), row.integer("firstLevel"), row.integer("lastLevel"), titleKey)
+        }
+        return Campaign(
+            version = json.integer("version"),
+            countMinLength = json.integer("countMinLength"),
+            stages = stages,
+            levels = json.getJSONArray("levels").objects().map { level ->
+                val number = level.integer("number")
+                val reference = if (level.has("stage")) level.integer("stage") else null
+                val stage = reference ?: stages.singleOrNull { number in it }?.number
+                val budget = if (explicitBudget || level.has("initialHintBudget") || reference == null) {
+                    level.strictInt("initialHintBudget")
+                } else {
+                    HintEconomy.legacyInitialBudget(reference)
+                }
+                CampaignLevel(
+                    number = number,
+                    word = level.getString("word"),
+                    stage = stage,
+                    requiredStars = level.integer("requiredStars"),
+                    tasks = level.getJSONArray("tasks").objects().map { task ->
+                        val id = task.getString("id")
+                        try {
+                            when (TaskType.valueOf(task.getString("type"))) {
+                                TaskType.T1 -> CampaignTask.T1(id, task.integer("n"))
+                                TaskType.T2 -> CampaignTask.T2(id, task.getString("letter").single(), task.integer("n"))
+                                TaskType.T3 -> CampaignTask.T3(id, task.integer("minLength"), task.getString("hintTarget"),
+                                    task.optionalStrings("excludedWords"))
+                                TaskType.T4 -> CampaignTask.T4(id, task.getJSONArray("targets").strings())
+                                TaskType.T5 -> {
+                                    val n = if (task.has("n")) task.strictInt("n")
+                                        else CampaignTask.T5.DEFAULT_COUNT
+                                    CampaignTask.T5(id, task.getString("ending"), task.integer("minLength"), n)
+                                }
+                                TaskType.T6 -> CampaignTask.T6(id, task.getString("category"), task.integer("n"), task.getJSONArray("words").strings())
+                                TaskType.T7 -> CampaignTask.T7(id, task.getString("letter").single(), task.integer("n"))
+                                TaskType.T8 -> CampaignTask.T8(id, task.integer("n"),
+                                    if (task.has("minLength")) task.integer("minLength") else CampaignTask.T8.DEFAULT_MIN_LENGTH)
+                                TaskType.T9 -> CampaignTask.T9(id, task.strictInt("n"))
                             }
-                            TaskType.T6 -> CampaignTask.T6(id, task.getString("category"), task.getInt("n"), task.getJSONArray("words").strings())
-                            TaskType.T7 -> CampaignTask.T7(id, task.getString("letter").single(), task.getInt("n"))
-                            TaskType.T8 -> CampaignTask.T8(id, task.getInt("n"),
-                                if (task.has("minLength")) task.getInt("minLength") else CampaignTask.T8.DEFAULT_MIN_LENGTH)
-                            TaskType.T9 -> {
-                                val n = task.opt("n") as? Int ?: error("Expected integer: n")
-                                CampaignTask.T9(id, n)
-                            }
+                        } catch (error: RuntimeException) {
+                            throw IllegalArgumentException("level=$number task=$id: ${error.message}", error)
                         }
-                    } catch (error: RuntimeException) {
-                        throw IllegalArgumentException("level=$number task=$id: ${error.message}", error)
-                    }
-                }, level.optionalStrings("excludedHintTargets"))
-        },
-    )
+                    },
+                    excludedHintTargets = level.optionalStrings("excludedHintTargets"),
+                    initialHintBudget = budget,
+                )
+            },
+        )
+    }
 
     private fun <T> combinations(items: List<T>, count: Int): List<List<T>> {
         if (count == 0) return listOf(emptyList())
@@ -68,13 +91,20 @@ object CampaignDatasetAudit {
             errors.put(JSONObject().put("level", level?.number ?: JSONObject.NULL)
                 .put("task", task?.id ?: JSONObject.NULL).put("reason", reason))
         }
-        val campaign = try { decode(input.getJSONObject("campaign")) } catch (e: RuntimeException) {
+        val profileId = input.optJSONObject("profile")?.optString("id")?.takeIf { it.isNotBlank() }
+            ?: input.optString("profile", "").takeIf { it.isNotBlank() }
+        val profile = ProductionCampaignProfile.fromId(profileId)
+        if (profile == null) {
+            error("profile: Unknown production profile: $profileId")
+            return output
+        }
+        val campaign = try {
+            decode(input.getJSONObject("campaign"), profile)
+        } catch (e: RuntimeException) {
             error(e.message ?: "Invalid campaign JSON")
             return output
         }
-        val profileId = input.optJSONObject("profile")?.optString("id")?.takeIf { it.isNotBlank() }
-            ?: input.optString("profile", "").takeIf { it.isNotBlank() }
-        val structural = if (input.optBoolean("production", true)) ProductionCampaignValidator.validate(campaign, profileId)
+        val structural = if (input.optBoolean("production", true)) ProductionCampaignValidator.validate(campaign, profile)
             else CampaignValidator.validate(campaign)
         for (problem in structural) {
             errors.put(JSONObject().put("level", problem.levelNumber ?: JSONObject.NULL)

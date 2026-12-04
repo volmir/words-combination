@@ -9,6 +9,32 @@ import kotlin.test.assertTrue
 class CampaignDatasetAuditTest {
     private fun input(): JSONObject = JSONObject(File("../tools/campaign_validation_vectors.json").readText())
 
+    @Test fun newProfileRequiresExplicitIntegerBudgetAndSupportsOptionalGroups() {
+        val levels = (1..10).map { number ->
+            val task = JSONObject().put("id", "task-$number").put("type", "T9").put("n", 1)
+            JSONObject().put("number", number).put("word", "ааабббв" + Alphabet.LETTERS[number - 1])
+                .put("requiredStars", 1).put("tasks", listOf(task)).put("initialHintBudget", 3)
+        }
+        val campaign = JSONObject().put("version", 2).put("countMinLength", 4)
+            .put("levels", levels).put("stages", emptyList<JSONObject>())
+        val input = JSONObject().put("campaign", campaign)
+            .put("profile", JSONObject().put("id", "short10-all-stars-v1")).put("structureOnly", true)
+        fun errors() = CampaignDatasetAudit.audit(input).getJSONArray("errors")
+        assertEquals(0, errors().length(), errors().toString())
+        val group = JSONObject().put("number", 1).put("firstLevel", 1).put("lastLevel", 10)
+            .put("titleKey", "stage_riddles")
+        campaign.put("stages", listOf(group))
+        assertEquals(0, errors().length(), errors().toString())
+        val first = levels.first()
+        first.put("stage", 2)
+        assertTrue("stage" in errors().toString())
+        first.put("stage", 1)
+        first.remove("initialHintBudget")
+        assertTrue("initialHintBudget" in errors().toString())
+        first.put("initialHintBudget", "3")
+        assertTrue("initialHintBudget" in errors().toString())
+    }
+
     @Test fun syntheticCampaignUsesRuntimeForEveryAnswerAndEveryRSubset() {
         val result = CampaignDatasetAudit.audit(input())
         assertEquals(0, result.getJSONArray("errors").length(), result.toString(2))
