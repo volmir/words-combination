@@ -1,31 +1,22 @@
 #!/usr/bin/env python3
-"""ACH-01: воспроизводимая калибровка достижений на установленных данных.
-
-Скрипт читает только `data/words.txt`, `data/campaign.json`,
-`data/word_familiarity.txt` и `data/manifest.json`. Он не меняет словарь,
-кампанию, пороги, сохранения или production-код. Множество допустимых слов
-повторяет `AchievementRules.admissibleWords`/`WordIndex.findBuildable`:
-уникальные нормализованные слова от трёх букв, каждая буква не чаще, чем в
-исходном слове, само исходное слово исключено. Ограничения T1/T2/T3/T4 не
-применяются: это общий пул ответов уровня.
-
-Узнаваемость 2–3 — частотный сигнал FrequencyWords, а не доказательство
-знания игроком. Скрипт печатает Markdown-отчёт либо записывает его через
-`--write`. Сеть, сторонние библиотеки и Android SDK не нужны.
-"""
+"""Воспроизводимая калибровка достижений для установленного набора или staging."""
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import re
 import sys
 from collections import Counter
 from pathlib import Path
 
+import campaign_profiles
+from campaign_rules import MAX_WORD_LENGTH, MIN_ACHIEVEMENT_SHARE_LENGTH, MIN_INPUT_LENGTH, normalize
+
 ROOT = Path(__file__).resolve().parent.parent
-ALPHABET = "абвгдежзийклмнопрстуфхцчшщъыьэюя"
-MIN_WORD_LENGTH = 3
-MAX_WORD_LENGTH = 30
+DATA = ROOT / "data"
+ACTIVE_REPORT = ROOT / "docs/ACHIEVEMENT_CALIBRATION.md"
+NORMAL_BASELINE = ROOT / "docs/multi_campaign/normal-baseline.json"
 FAMILIAR_MIN = 2
 
 # Порядок и названия соответствуют LevelAchievement.active в :core.
@@ -42,17 +33,16 @@ ACTIVE_ACHIEVEMENTS = (
 # Старые действующие, альтернативные и утверждённые для ACH-02 доли.
 OLD_SHARES = ((1, 3), (1, 2), (2, 3))
 ALTERNATIVE_SHARES = ((1, 5), (1, 4), (1, 3))
-TARGET_SHARES = ((1, 8), (1, 5), (1, 3))
+SHARE_AWARDS = {"EXPERT": (1, 8), "COLLECTOR": (1, 5), "EXPLORER": (1, 3)}
+TARGET_SHARES = tuple(SHARE_AWARDS.values())
 ALL_SHARES = tuple(dict.fromkeys(OLD_SHARES + ALTERNATIVE_SHARES + TARGET_SHARES))
+
+# Минимальная длина, число кандидатов для доступности и число находок для выдачи.
+LONG_AWARDS = {"LONG_WORD": (7, 1, 1), "LONG_WORD_MASTER": (7, 6, 3), "GIANT": (9, 2, 1)}
 
 
 class CalibrationError(ValueError):
     """Входные данные не позволяют построить достоверный отчёт."""
-
-
-def normalize(raw: str) -> str:
-    """Как Alphabet.normalize: нижний регистр, ё→е, только русские буквы."""
-    return "".join(ch for ch in raw.lower().replace("ё", "е") if ch in ALPHABET)
 
 
 def sha256_bytes(body: bytes) -> str:
@@ -65,11 +55,31 @@ def sha256_text(text: str) -> str:
 
 def read_text(path: Path) -> str:
     try:
-        return path.read_text(encoding="utf-8")
+        # SHA относится к исходным байтам, включая переводы строк.
+        return path.read_bytes().decode("utf-8")
     except OSError as error:
         raise CalibrationError(f"не удалось прочитать {path}: {error}") from error
     except UnicodeDecodeError as error:
         raise CalibrationError(f"{path}: файл не в кодировке UTF-8") from error
+
+
+def read_json(path: Path) -> tuple[dict, str]:
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise CalibrationError(f"{path}: повторяющееся поле {key!r}")
+            result[key] = value
+        return result
+
+    text = read_text(path)
+    try:
+        value = json.loads(text, object_pairs_hook=unique)
+    except json.JSONDecodeError as error:
+        raise CalibrationError(f"{path}: некорректный JSON: {error}") from error
+    if not isinstance(value, dict):
+        raise CalibrationError(f"{path}: ожидался JSON-объект")
+    return value, text
 
 
 def load_dictionary(path: Path) -> tuple[list[str], str]:
@@ -85,7 +95,7 @@ def load_dictionary(path: Path) -> tuple[list[str], str]:
     if bad is not None:
         raise CalibrationError(f"{path}: неканоническое слово {bad!r}")
     bad = next((word for word in words
-                if not MIN_WORD_LENGTH <= len(word) <= MAX_WORD_LENGTH), None)
+                if not MIN_INPUT_LENGTH <= len(word) <= MAX_WORD_LENGTH), None)
     if bad is not None:
         raise CalibrationError(f"{path}: недопустимая длина слова {bad!r}")
     if words != sorted(words):
@@ -109,11 +119,7 @@ def load_familiarity(path: Path, words: list[str]) -> tuple[list[int], str]:
 
 
 def load_campaign(path: Path, words: list[str]) -> tuple[dict, str]:
-    text = read_text(path)
-    try:
-        campaign = json.loads(text)
-    except json.JSONDecodeError as error:
-        raise CalibrationError(f"{path}: некорректный JSON: {error}") from error
+    campaign, text = read_json(path)
     levels = campaign.get("levels")
     if not isinstance(levels, list) or not levels:
         raise CalibrationError(f"{path}: нет уровней")
@@ -134,7 +140,8 @@ def load_campaign(path: Path, words: list[str]) -> tuple[dict, str]:
         if word not in word_set:
             raise CalibrationError(f"L{number}: исходного слова {word!r} нет в словаре")
         tasks = level.get("tasks")
-        if not isinstance(tasks, list) or not tasks:
+        if not isinstance(tasks, list) or not 1 <= len(tasks) <= 5 or any(
+                not isinstance(task, dict) for task in tasks):
             raise CalibrationError(f"L{number}: нет заданий")
         required = level.get("requiredStars")
         if type(required) is not int or required != len(tasks):
@@ -145,38 +152,41 @@ def load_campaign(path: Path, words: list[str]) -> tuple[dict, str]:
         raise CalibrationError(f"{path}: повторяющиеся номера уровней")
     if numbers != list(range(1, len(numbers) + 1)):
         raise CalibrationError(f"{path}: уровни должны идти подряд с 1")
-    if campaign.get("version") != 2:
+    if type(campaign.get("version")) is not int or campaign["version"] != 2:
         raise CalibrationError(f"{path}: ожидается версия кампании 2")
+    if "maxStars" in campaign:
+        stars = campaign["maxStars"]
+        if type(stars) is not int or stars != sum(level["requiredStars"] for level in levels):
+            raise CalibrationError(f"{path}: maxStars не совпадает с суммой звёзд")
     return campaign, text
 
 
 def verify_manifest(manifest_path: Path, words_text: str, familiarity_text: str,
                     campaign_text: str) -> dict:
-    text = read_text(manifest_path)
-    try:
-        manifest = json.loads(text)
-    except json.JSONDecodeError as error:
-        raise CalibrationError(f"{manifest_path}: некорректный JSON: {error}") from error
+    manifest, _ = read_json(manifest_path)
+    verify_shared_inputs(manifest, words_text, familiarity_text)
+    source = manifest.get("campaign_source")
+    if not isinstance(source, dict) or source.get("sha256") != sha256_text(campaign_text):
+        raise CalibrationError("manifest: SHA-256 campaign.json не совпадает")
+    return manifest
+
+
+def verify_shared_inputs(manifest: dict, words_text: str, familiarity_text: str) -> None:
     words_sha = sha256_text(words_text)
     if manifest.get("sha256_words_txt") != words_sha:
         raise CalibrationError("manifest: SHA-256 words.txt не совпадает")
     word_count = len(words_text.splitlines())
-    if manifest.get("words") != word_count:
+    if type(manifest.get("words")) is not int or manifest["words"] != word_count:
         raise CalibrationError("manifest: число слов не совпадает с words.txt")
-    campaign_sha = sha256_text(campaign_text)
-    source = manifest.get("campaign_source")
-    if not isinstance(source, dict) or source.get("sha256") != campaign_sha:
-        raise CalibrationError("manifest: SHA-256 campaign.json не совпадает")
     familiarity = manifest.get("word_familiarity")
     if not isinstance(familiarity, dict):
         raise CalibrationError("manifest: нет метаданных word_familiarity")
     if familiarity.get("sha256") != sha256_text(familiarity_text):
         raise CalibrationError("manifest: SHA-256 word_familiarity.txt не совпадает")
-    if familiarity.get("word_count") != word_count:
+    if type(familiarity.get("word_count")) is not int or familiarity["word_count"] != word_count:
         raise CalibrationError("manifest: число слов узнаваемости не совпадает")
     if familiarity.get("words_sha256") != words_sha:
         raise CalibrationError("manifest: words_sha256 узнаваемости не совпадает")
-    return manifest
 
 
 def share_threshold(total: int, numerator: int, denominator: int) -> int:
@@ -191,19 +201,35 @@ def share_threshold(total: int, numerator: int, denominator: int) -> int:
 
 
 def admissible_words(source: str, words: list[str],
-                     counts: dict[str, Counter]) -> list[str]:
+                     counts: dict[str, Counter], *,
+                     min_length: int = MIN_ACHIEVEMENT_SHARE_LENGTH) -> list[str]:
     source_counts = Counter(source)
     return [word for word in words
-            if word != source and len(word) >= MIN_WORD_LENGTH
+            if word != source and len(word) >= min_length
             and not (counts[word] - source_counts)]
 
 
+def next_share_goal(share_words, found=(), earned=()) -> dict | None:
+    """Ближайшая несохранённая долевая ступень по AchievementRules.nextShareGoal."""
+    pool = {word for raw in share_words
+            if len(word := normalize(raw)) >= MIN_ACHIEVEMENT_SHARE_LENGTH}
+    if not pool:
+        return None
+    found_count = len(pool.intersection(map(normalize, found)))
+    for award, (numerator, denominator) in SHARE_AWARDS.items():
+        if award not in earned:
+            remaining = share_threshold(len(pool), numerator, denominator) - found_count
+            return {"achievement": award, "remainingWords": remaining} if remaining > 0 else None
+    return None
+
+
 def analyze_level(level: dict, words: list[str], familiar: dict[str, int],
-                  counts: dict[str, Counter]) -> dict:
+                  counts: dict[str, Counter], *, historical: bool = True) -> dict:
     source = level["word"]
-    all_words = admissible_words(source, words, counts)
+    input_words = admissible_words(source, words, counts, min_length=MIN_INPUT_LENGTH)
+    all_words = [word for word in input_words if len(word) >= MIN_ACHIEVEMENT_SHARE_LENGTH]
     total = len(all_words)
-    if total == 0:
+    if total == 0 and historical:
         raise CalibrationError(f"L{level['number']}: нет ни одного допустимого слова")
     familiar_words = [word for word in all_words if familiar[word] >= FAMILIAR_MIN]
     long7 = [word for word in all_words if len(word) >= 7]
@@ -213,25 +239,11 @@ def analyze_level(level: dict, words: list[str], familiar: dict[str, int],
     required = level["requiredStars"]
     maximum = len(level["tasks"])
     thresholds = {(n, d): share_threshold(total, n, d) for n, d in ALL_SHARES}
-    target = {
-        "NO_HINTS": total > 0 and required > 0,
-        "EXPERT": total > 0,
-        "COLLECTOR": total > 0,
-        "EXPLORER": total > 0,
-        "LONG_WORD": len(long7) >= 1,
-        "LONG_WORD_MASTER": len(long7) >= 6,
-        "GIANT": len(long9) >= 2,
-    }
-    current = {
-        "NO_HINTS": total > 0 and required > 0,
-        "EXPERT": total > 0,
-        "COLLECTOR": total > 0,
-        "EXPLORER": total > 0,
-        "LONG_WORD": len(long7) >= 1,
-        "LONG_WORD_MASTER": len(long7) >= 3,
-        "GIANT": len(long9) >= 1,
-    }
-    return {
+    length_counts = {7: len(long7), 9: len(long9)}
+    target = {"NO_HINTS": total > 0, **dict.fromkeys(SHARE_AWARDS, total > 0)}
+    target.update({award: length_counts[length] >= available
+                   for award, (length, available, _) in LONG_AWARDS.items()})
+    result = {
         "number": level["number"],
         "word": source,
         "requiredStars": required,
@@ -243,33 +255,39 @@ def analyze_level(level: dict, words: list[str], familiar: dict[str, int],
         "long7Familiar": len(long7_familiar),
         "long9": len(long9),
         "long9Familiar": len(long9_familiar),
-        "thresholds": {f"{n}/{d}": value for (n, d), value in thresholds.items()},
         "targetAvailable": target,
-        "currentAvailable": current,
         "long7Words": long7,
         "long7FamiliarWords": long7_familiar,
         "long9Words": long9,
         "long9FamiliarWords": long9_familiar,
         "admissible": all_words,
     }
+    if historical:
+        result["thresholds"] = {f"{n}/{d}": value for (n, d), value in thresholds.items()}
+        result["currentAvailable"] = {**target, "LONG_WORD_MASTER": len(long7) >= 3,
+                                      "GIANT": len(long9) >= 1}
+    else:
+        result.update(
+            total2=len(input_words),
+            familiar2=sum(familiar[word] >= FAMILIAR_MIN for word in input_words),
+            shareThresholds={award: thresholds[share] if total else None
+                             for award, share in SHARE_AWARDS.items()},
+            nextShareGoal=next_share_goal(all_words),
+            availableCount=sum(target.values()),
+        )
+    return result
 
 
 def analyze(words: list[str], familiarity: list[int], campaign: dict,
-            manifest: dict, inputs: dict) -> dict:
+            manifest: dict, inputs: dict, *, historical: bool = True) -> dict:
     familiar = dict(zip(words, familiarity))
     counts = {word: Counter(word) for word in words}
-    levels = [analyze_level(level, words, familiar, counts)
+    levels = [analyze_level(level, words, familiar, counts, historical=historical)
               for level in campaign["levels"]]
     union = set().union(*(set(level["admissible"]) for level in levels))
     total = sum(level["total"] for level in levels)
     familiar_total = sum(level["familiar"] for level in levels)
-    threshold_sums = {}
-    campaign_ceil = {}
-    for n, d in TARGET_SHARES:
-        threshold_sums[f"{n}/{d}"] = sum(level["thresholds"][f"{n}/{d}"]
-                                        for level in levels)
-        campaign_ceil[f"{n}/{d}"] = share_threshold(total, n, d)
-    return {
+    result = {
         "levels": levels,
         "campaign": {
             "levels": len(levels),
@@ -283,8 +301,6 @@ def analyze(words: list[str], familiarity: list[int], campaign: dict,
             "long7Familiar": sum(level["long7Familiar"] for level in levels),
             "long9": sum(level["long9"] for level in levels),
             "long9Familiar": sum(level["long9Familiar"] for level in levels),
-            "targetThresholdSums": threshold_sums,
-            "targetCampaignCeil": campaign_ceil,
         },
         "inputs": inputs,
         "manifest": {
@@ -292,6 +308,20 @@ def analyze(words: list[str], familiarity: list[int], campaign: dict,
             "campaignSha256": manifest.get("campaign_source", {}).get("sha256"),
         },
     }
+    summary = result["campaign"]
+    if historical:
+        summary["targetThresholdSums"] = {f"{n}/{d}": sum(row["thresholds"][f"{n}/{d}"]
+                                                       for row in levels)
+                                          for n, d in TARGET_SHARES}
+        summary["targetCampaignCeil"] = {f"{n}/{d}": share_threshold(total, n, d)
+                                         for n, d in TARGET_SHARES}
+    else:
+        summary["targetThresholdSums"] = {f"{n}/{d}": sum(row["shareThresholds"][award] or 0
+                                                       for row in levels)
+                                          for award, (n, d) in SHARE_AWARDS.items()}
+        for field in ("total2", "familiar2", "availableCount"):
+            summary[field] = sum(row[field] for row in levels)
+    return result
 
 
 def load_analysis(words_path: Path = ROOT / "data/words.txt",
@@ -644,21 +674,286 @@ def render_report(data: dict) -> str:
     return "\n".join(lines)
 
 
+def check_fields(value, required: set[str], optional: set[str], label: str) -> None:
+    if not isinstance(value, dict):
+        raise CalibrationError(f"{label}: ожидался объект")
+    missing = required - value.keys()
+    extra = value.keys() - (required | optional)
+    if missing or extra:
+        raise CalibrationError(f"{label}: отсутствующие поля {sorted(missing)}, лишние поля {sorted(extra)}")
+
+
+def check_key(value, label: str) -> None:
+    if not isinstance(value, str) or re.fullmatch(r"[a-z][a-z0-9_]*", value) is None:
+        raise CalibrationError(f"{label}: неверный идентификатор {value!r}")
+
+
+def campaign_catalog(manifest: dict, directory: Path) -> list[tuple[dict, Path]]:
+    entries = manifest["campaigns"]
+    if not isinstance(entries, list) or not entries:
+        raise CalibrationError("manifest.campaigns: ожидается непустой массив")
+    ids, paths = set(), set()
+    result = []
+    for index, descriptor in enumerate(entries):
+        label = f"manifest.campaigns[{index}]"
+        check_fields(descriptor, {"id", "profile", "title_key", "levels", "max_stars", "campaign"},
+                     {"riddles", "evidence"}, label)
+        key = descriptor["id"]
+        check_key(key, label)
+        check_key(descriptor["title_key"], label)
+        if not isinstance(descriptor["profile"], str):
+            raise CalibrationError(f"{label}: неверный профиль")
+        profile = campaign_profiles.get(descriptor["profile"])
+        if type(descriptor["levels"]) is not int or descriptor["levels"] != profile["levels"]:
+            raise CalibrationError(f"{label}: число уровней не совпадает с профилем")
+        if type(descriptor["max_stars"]) is not int or descriptor["max_stars"] < descriptor["levels"]:
+            raise CalibrationError(f"{label}: неверное число звёзд")
+        reference = descriptor["campaign"]
+        check_fields(reference, {"path", "sha256"}, set(), f"{label}.campaign")
+        filename = reference["path"]
+        if not isinstance(filename, str) or re.fullmatch(r"campaign(?:_[a-z0-9_]+)?\.json", filename) is None:
+            raise CalibrationError(f"{label}: недопустимый путь кампании {filename!r}")
+        digest = reference["sha256"]
+        if not isinstance(digest, str) or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+            raise CalibrationError(f"{label}: неверный SHA-256 кампании")
+        path = (directory / filename).resolve()
+        if path.parent != directory.resolve():
+            raise CalibrationError(f"{label}: файл кампании вне каталога манифеста")
+        if key in ids or path in paths:
+            raise CalibrationError(f"{label}: повтор идентификатора или пути кампании")
+        ids.add(key)
+        paths.add(path)
+        result.append((descriptor, path))
+
+    normal = next((descriptor for descriptor, _ in result if descriptor["id"] == "normal15"), None)
+    if "campaign_source" in manifest:
+        alias = manifest["campaign_source"]
+        if normal is None or not isinstance(alias, dict) or any(
+                alias.get(field) != normal[field] for field in ("profile", "levels", "max_stars")
+        ) or alias.get("sha256") != normal["campaign"]["sha256"]:
+            raise CalibrationError("manifest.campaign_source: алиас Обычной расходится с каталогом")
+    return result
+
+
+def input_record(path: Path, text: str, count: int | None = None) -> dict:
+    absolute = path.resolve()
+    record = {"path": absolute.relative_to(ROOT).as_posix() if absolute.is_relative_to(ROOT) else str(absolute),
+              "sha256": sha256_text(text)}
+    if count is not None:
+        record["count"] = count
+    return record
+
+
+def normal_diff(levels: list[dict]) -> dict:
+    baseline, baseline_text = read_json(NORMAL_BASELINE)
+    if [row["word"] for row in levels] != [row["word"] for row in baseline["campaign"]["levels"]]:
+        raise CalibrationError("normal15: порядок или исходники отличаются от принятого базиса")
+    delta_rows = []
+    for row, original in zip(levels, baseline["campaign"]["levels"]):
+        old = original["achievementBaseline"]
+        old_available = set(old["available"])
+        new_available = {award for award, available in row["targetAvailable"].items() if available}
+        delta_rows.append({
+            "number": row["number"],
+            "word": row["word"],
+            "delta": {
+                "total2": row["total2"] - old["admissibleWordCount"],
+                "total3": row["total"] - old["admissibleWordCount"],
+                "long7": row["long7"] - old["candidatesAtLeast7Letters"],
+                "long9": row["long9"] - old["candidatesAtLeast9Letters"],
+                "availableCount": len(new_available) - len(old_available),
+            },
+            "shareThresholds": {
+                award: {"before": old["shareThresholds"][award], "after": row["shareThresholds"][award]}
+                for award in SHARE_AWARDS
+            },
+            "addedAwards": [award for award in ACTIVE_ACHIEVEMENTS if award in new_available - old_available],
+            "removedAwards": [award for award in ACTIVE_ACHIEVEMENTS if award in old_available - new_available],
+        })
+    return {"input": input_record(NORMAL_BASELINE, baseline_text), "levels": delta_rows}
+
+
+def load_catalog_analysis(words_path: Path, familiarity_path: Path,
+                          entries: list[tuple[dict, Path]], *,
+                          manifest_path: Path | None = None,
+                          manifest: dict | None = None, manifest_text: str | None = None,
+                          installed: bool = False) -> dict:
+    words, words_text = load_dictionary(words_path)
+    familiarity, familiarity_text = load_familiarity(familiarity_path, words)
+    inputs = {"words": input_record(words_path, words_text, len(words)),
+              "familiarity": input_record(familiarity_path, familiarity_text, len(familiarity))}
+    if manifest_path is not None:
+        verify_shared_inputs(manifest, words_text, familiarity_text)
+        inputs["manifest"] = input_record(manifest_path, manifest_text)
+        if "campaigns" in manifest:
+            profiles_path = campaign_profiles.CONFIG
+            inputs["profiles"] = input_record(profiles_path, read_text(profiles_path))
+    sections = {}
+    source_words = set()
+    seen_paths = set()
+    for descriptor, path in entries:
+        key = descriptor["id"]
+        check_key(key, "campaign id")
+        if key in sections or path.resolve() in seen_paths:
+            raise CalibrationError("повтор идентификатора или пути кампании")
+        seen_paths.add(path.resolve())
+        campaign, campaign_text = load_campaign(path, words)
+        campaign_input = input_record(path, campaign_text, len(campaign["levels"]))
+        reference = descriptor.get("campaign")
+        if reference is not None and reference["sha256"] != campaign_input["sha256"]:
+            raise CalibrationError(f"{key}: SHA-256 кампании не совпадает")
+        sources = {level["word"] for level in campaign["levels"]}
+        if len(sources) != len(campaign["levels"]) or sources & source_words:
+            raise CalibrationError(f"{key}: повтор исходного слова в каталоге")
+        source_words.update(sources)
+        analysis = analyze(words, familiarity, campaign, {}, {}, historical=False)
+        summary = analysis["campaign"]
+        for field, summary_field in (("levels", "levels"), ("max_stars", "maxStars")):
+            if field in descriptor and (type(descriptor[field]) is not int
+                                        or descriptor[field] != summary[summary_field]):
+                raise CalibrationError(f"{key}: {field} не совпадает с манифестом")
+        sections[key] = {"input": campaign_input, "profile": descriptor.get("profile"),
+                         "summary": summary, "levels": analysis["levels"]}
+    if installed and "normal15" not in sections:
+        raise CalibrationError("в установленном каталоге отсутствует normal15")
+    result = {
+        "status": "installed" if installed else "staging",
+        "inputs": inputs,
+        "shareRules": {award: {"numerator": n, "denominator": d} for award, (n, d) in SHARE_AWARDS.items()},
+        "longRules": {award: {"minLength": length, "availableCount": available, "earnedCount": earned}
+                      for award, (length, available, earned) in LONG_AWARDS.items()},
+        "campaigns": sections,
+        "normalDiff": normal_diff(sections["normal15"]["levels"]) if "normal15" in sections else None,
+    }
+    if not installed:
+        result["installable"] = False
+    return result
+
+
+def render_catalog_report(data: dict) -> str:
+    lines = ["# Калибровка достижений по кампаниям", "",
+             ("Статус — **installed**. SHA входов сверены с установленным манифестом."
+              if data["status"] == "installed" else "Статус — **staging**, `installable=false`."),
+             "",
+             "Ввод и общая статистика используют пул 2+. Обе стороны доли используют "
+             "уникальные допустимые слова 3+. Порог округляется вверх, у пустого пула цели нет.",
+             "«Без подсказок» доступно при непустом пуле 3+. Для выдачи требуется пройти "
+             "уровень без платных подсказок. Бесплатная первая буква T4 разрешена.",
+             "Узнаваемость 2–3 используется для диагностики. Восклицательный знак у доли "
+             "отмечает порог выше знакомого пула.", "",
+             "| Длинная награда | Длина | Кандидатов для доступности | Находок для выдачи |",
+             "|---|---:|---:|---:|"]
+    for award, rule in data["longRules"].items():
+        lines.append(f"| {award} | {rule['minLength']}+ | {rule['availableCount']} | {rule['earnedCount']} |")
+    lines.extend(["", "## Общие входы", ""])
+    for item in data["inputs"].values():
+        lines.append(f"- `{item['path']}` — `{item['sha256']}`")
+    for key, section in data["campaigns"].items():
+        item = section["input"]
+        summary = section["summary"]
+        lines.extend(["", f"## {key}", "", f"`{item['path']}` — `{item['sha256']}`", "",
+                      f"Уровней **{summary['levels']}**, звёзд R/M **{summary['requiredStars']}/"
+                      f"{summary['maxStars']}**, доступных наград **{summary['availableCount']}**.",
+                      "", "| L | Слово | R/M | 2+ | 3+ | 4+ | Знакомых 2+/3+ | 7+ "
+                      "(знакомых) | 9+ (знакомых) | 1/8 | 1/5 | 1/3 | Первая цель | Доступно |",
+                      "|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|"])
+        for row in section["levels"]:
+            shares = " | ".join(ratio_cell(goal, row["familiar"]) if goal is not None else "—"
+                                for goal in row["shareThresholds"].values())
+            goal = row["nextShareGoal"]
+            first = f"{goal['achievement']} ({goal['remainingWords']})" if goal else "—"
+            awards = ", ".join(award for award, available in row["targetAvailable"].items()
+                               if available) or "—"
+            lines.append(f"| {row['number']} | {row['word']} | {row['requiredStars']}/{row['maxStars']} | "
+                         f"{row['total2']} | {row['total']} | {row['total4']} | "
+                         f"{row['familiar2']}/{row['familiar']} | {row['long7']} ({row['long7Familiar']}) | "
+                         f"{row['long9']} ({row['long9Familiar']}) | {shares} | {first} | "
+                         f"{row['availableCount']} · {awards} |")
+        risks = []
+        for row in section["levels"]:
+            for award, rule in data["longRules"].items():
+                familiar = row[f"long{rule['minLength']}Familiar"]
+                if row["targetAvailable"][award] and familiar < rule["earnedCount"]:
+                    risks.append(f"L{row['number']} {award} ({familiar}/{rule['earnedCount']})")
+        lines.extend(["", "Доступные длинные цели с нехваткой знакомых кандидатов — "
+                      + (", ".join(risks) if risks else "—") + "."])
+    diff = data["normalDiff"]
+    if diff is not None:
+        item = diff["input"]
+        lines.extend(["", "## Изменения Обычной относительно базиса ACH-09", "",
+                      f"`{item['path']}` — `{item['sha256']}`", "",
+                      "| L | Слово | Δ 2+ | Δ 3+ | Δ 7+ | Δ 9+ | 1/8 | 1/5 | 1/3 | Δ наград | Изменения доступности |",
+                      "|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---|"])
+        for row in diff["levels"]:
+            delta = row["delta"]
+            shares = " | ".join(f"{change['before'] or '—'} → {change['after'] or '—'}"
+                                for change in row["shareThresholds"].values())
+            awards = ", ".join([f"+{award}" for award in row["addedAwards"]]
+                               + [f"−{award}" for award in row["removedAwards"]]) or "—"
+            lines.append(f"| {row['number']} | {row['word']} | {delta['total2']:+} | {delta['total3']:+} | "
+                         f"{delta['long7']:+} | {delta['long9']:+} | {shares} | "
+                         f"{delta['availableCount']:+} | {awards} |")
+    return "\n".join(lines) + "\n"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--words", type=Path, default=ROOT / "data/words.txt")
-    parser.add_argument("--campaign", type=Path, default=ROOT / "data/campaign.json")
-    parser.add_argument("--familiarity", type=Path,
-                        default=ROOT / "data/word_familiarity.txt")
-    parser.add_argument("--manifest", type=Path, default=ROOT / "data/manifest.json")
+    parser.add_argument("--words", type=Path)
+    parser.add_argument("--campaign", type=Path, help="файл для однокампанийного манифеста")
+    parser.add_argument("--familiarity", type=Path)
+    parser.add_argument("--manifest", type=Path,
+                        help="манифест набора, по умолчанию data/manifest.json")
+    parser.add_argument("--staging-campaign", action="append", nargs=2, metavar=("ID", "PATH"),
+                        help="кандидат без манифеста, можно указать несколько раз")
     parser.add_argument("--write", type=Path,
                         help="записать Markdown-отчёт в указанный файл")
     parser.add_argument("--json", type=Path,
                         help="записать машинно-читаемые данные в указанный файл")
     args = parser.parse_args(argv)
     try:
-        data = load_analysis(args.words, args.campaign, args.familiarity, args.manifest)
-        report = render_report(data)
+        output_paths = [path.resolve() for path in (args.write, args.json) if path is not None]
+        if any(path.is_relative_to(DATA) for path in output_paths):
+            raise CalibrationError("отчёт нельзя записать в data/")
+        if args.staging_campaign:
+            if args.manifest or args.campaign or not (args.words and args.familiarity):
+                raise CalibrationError("--staging-campaign требует --words и --familiarity "
+                                       "и используется отдельно от --manifest и --campaign")
+            entries = [({"id": key}, Path(path)) for key, path in args.staging_campaign]
+            data = load_catalog_analysis(args.words, args.familiarity, entries)
+            report = render_catalog_report(data)
+        else:
+            manifest_path = (args.manifest or DATA / "manifest.json").resolve()
+            directory = manifest_path.parent
+            words = args.words or directory / "words.txt"
+            familiarity = args.familiarity or directory / "word_familiarity.txt"
+            manifest, manifest_text = read_json(manifest_path)
+            installed = (manifest_path == DATA / "manifest.json"
+                         and words.resolve() == DATA / "words.txt"
+                         and familiarity.resolve() == DATA / "word_familiarity.txt"
+                         and (args.campaign is None or args.campaign.resolve() == DATA / "campaign.json"))
+            if "campaigns" in manifest or not installed:
+                if "campaigns" in manifest:
+                    if args.campaign:
+                        raise CalibrationError("--campaign применяется только с однокампанийным манифестом")
+                    entries = campaign_catalog(manifest, directory)
+                else:
+                    source = manifest.get("campaign_source")
+                    if not isinstance(source, dict) or not source.get("sha256"):
+                        raise CalibrationError("manifest: нет SHA-256 одиночной кампании")
+                    key = "normal15" if source.get("profile") == campaign_profiles.ALL_STARS_PROFILE else "single"
+                    descriptor = {field: source[field] for field in ("profile", "levels", "max_stars")
+                                  if field in source}
+                    descriptor.update(id=key, campaign={"sha256": source["sha256"]})
+                    entries = [(descriptor, args.campaign or directory / "campaign.json")]
+                data = load_catalog_analysis(words, familiarity, entries, manifest_path=manifest_path,
+                                             manifest=manifest, manifest_text=manifest_text, installed=installed)
+                report = render_catalog_report(data)
+            else:
+                data = load_analysis(words, args.campaign or directory / "campaign.json",
+                                     familiarity, manifest_path)
+                report = render_report(data)
+        if data.get("status") == "staging" and ACTIVE_REPORT in output_paths:
+            raise CalibrationError("staging нельзя записать в действующий отчёт")
         if args.json is not None:
             args.json.parent.mkdir(parents=True, exist_ok=True)
             args.json.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n",
