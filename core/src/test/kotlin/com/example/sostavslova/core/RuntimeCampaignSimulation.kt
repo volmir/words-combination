@@ -21,7 +21,16 @@ internal object RuntimeCampaignSimulation {
         val requests: Int,
         val reveals: Int,
         val riddleAttempts: Int,
-    )
+    ) {
+        val noHints: Boolean
+            get() {
+                val progress = CampaignLevelProgress(
+                    found = state.game.found, completedTaskIds = state.completedTaskIds, hints = state.hints,
+                    paidHintsUsed = state.hints.paidUnits > 0,
+                )
+                return LevelAchievement.NO_HINTS in AchievementRules.evaluate(state.level, state.game, progress)
+            }
+    }
 
     fun trial(
         initial: CurrentCampaignLevel,
@@ -68,8 +77,8 @@ internal object RuntimeCampaignSimulation {
         }
         while (canSubmit() && requests < policy.hintRequests) {
             val hint = HintRules.next(current, wordData, countMinLength, actions, hinted)
-            if (hint.status != HintStatus.SHOWN) break
             current = hint.state
+            if (hint.status != HintStatus.SHOWN) break
             requests++
             val word = checkNotNull(current.hints.ladder.target).word
             val stage = checkNotNull(hint.step).stage
@@ -81,7 +90,10 @@ internal object RuntimeCampaignSimulation {
     }
 
     fun simulate(input: JSONObject): JSONObject {
-        val campaign = CampaignDatasetAudit.decode(input.getJSONObject("campaign"))
+        val profile = requireNotNull(ProductionCampaignProfile.fromId(
+            input.optString("profile").takeIf { it.isNotBlank() },
+        )) { "Unknown runtime simulation profile" }
+        val campaign = CampaignDatasetAudit.decode(input.getJSONObject("campaign"), profile)
         val dictionary = input.getJSONArray("dictionary").let { words -> List(words.length(), words::getString) }
         val index = WordIndex(dictionary)
         val familiarity = WordFamiliarity.fromText(dictionary, input.getString("familiarity"))
@@ -103,6 +115,7 @@ internal object RuntimeCampaignSimulation {
             val histogram = LongArray(level.maxStars + 1)
             val actions = linkedMapOf("attempts" to 0L, "search_words" to 0L, "hint_requests" to 0L,
                 "paid" to 0L, "earned" to 0L, "answer_shown" to 0L, "riddle_attempts" to 0L)
+            var noHints = 0
             fun add(key: String, amount: Int) { actions[key] = actions.getValue(key) + amount }
             repeat(runs) { iteration ->
                 val trialSeed = seed xor (level.number.toLong() shl 32) xor iteration.toLong()
@@ -116,9 +129,10 @@ internal object RuntimeCampaignSimulation {
                 add("earned", budget.earned)
                 add("answer_shown", result.reveals)
                 add("riddle_attempts", result.riddleAttempts)
+                if (result.noHints) noHints++
             }
             levels.put(JSONObject().put("level", level.number).put("histogram", JSONArray(histogram))
-                .put("actions", JSONObject(actions)))
+                .put("actions", JSONObject(actions)).put("no_hints", noHints))
         }
         return JSONObject().put("levels", levels)
     }

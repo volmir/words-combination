@@ -1,16 +1,21 @@
 """Shared Python/JVM campaign vectors and editorial assembly checks."""
 from copy import deepcopy
 from pathlib import Path
+from types import SimpleNamespace
 import json
+import shlex
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 import campaign_profiles
 import campaign_review_import
+import rebalance_campaign
 import validate_campaign
+from tools.build_owned_hints import encoded
 
 
 class ExplicitCampaignTest(unittest.TestCase):
@@ -38,6 +43,64 @@ class ExplicitCampaignTest(unittest.TestCase):
         self.assertEqual(5, t9['coverage'])
         self.assertGreater(len(t9['accepted']), t9['coverage'])
         self.assertEqual(self.vectors['expectedT9Witness'], t9['witness'])
+        for level in report['levels']:
+            bounds = level['witness_bounds']
+            self.assertEqual(len(level['witness']), bounds['upper'])
+            self.assertLessEqual(bounds['lower'], bounds['upper'])
+            self.assertEqual(bounds['upper'] if bounds['lower'] == bounds['upper'] else None, bounds['exact'])
+
+    def test_unapproved_preview_has_runtime_success_but_cannot_emit_strict_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            args = SimpleNamespace(candidate_preview=root / 'campaign.json', words=root / 'words.txt',
+                approved_package=None, output=root / 'report', riddles=root / 'owned_riddles.json',
+                familiarity=root / 'word_familiarity.txt', category_words=root / 'categories.json',
+                profile=self.profile['id'], frequency_list=root / 'frequency.txt',
+                config=rebalance_campaign.simulation.CONFIG, jvm_classpath=None)
+            args.candidate_preview.write_bytes(encoded(self.campaign))
+            args.words.write_text('\n'.join(self.words) + '\n', encoding='utf-8')
+            args.familiarity.write_text(''.join(f'{2 if w in self.familiar else 0}\n' for w in self.words))
+            args.riddles.write_bytes(encoded(dict(schema='owned-riddles', version=1, license='CC0-1.0',
+                riddles={word: row['definitions'][0] for word, row in self.vectors['hintInputs'].items()})))
+            args.category_words.write_bytes(encoded(self.category_words))
+            args.frequency_list.write_text(''.join(f'{word} 30\n' for word in self.familiar), encoding='utf-8')
+
+            def jvm(command, **_):
+                source, output = map(Path, shlex.split(command[-1].removeprefix('--args=')))
+                bundle = json.loads(source.read_text())
+                if bundle.get('simulateRuntime'):
+                    self.assertEqual(self.profile['id'], bundle['profile'])
+                    result = dict(levels=[dict(level=row['number'], actions={}, no_hints=bundle['runs'],
+                        histogram=[0] * len(row['tasks']) + [bundle['runs']]) for row in self.campaign['levels']])
+                else:
+                    report = self.validate(self.campaign)
+                    for row in report['levels']:
+                        row.update(witness_stars=len(row['tasks']), witness_no_hints=True)
+                        for task in row['tasks']:
+                            task.update(target=task['needed'], singleton_progress=dict.fromkeys(task['accepted'], 1))
+                    self.assertEqual(len(self.campaign['levels']), len(bundle['witnesses']))
+                    result = dict(levels=report['levels'], hints={w: r['definitions'][0]
+                        for w, r in bundle['hintInputs'].items()}, errors=[], alphabet=validate_campaign.ALPHABET,
+                        r_combinations_checked=report['r_combinations_checked'], finale_reached=True,
+                        witness_stars=report['max_stars'], all_answer_stars=report['max_stars'])
+                output.write_bytes(encoded(result))
+                return SimpleNamespace(returncode=0, stdout='', stderr='')
+
+            with (patch.object(validate_campaign.subprocess, 'run', side_effect=jvm),
+                  patch('tools.build_owned_hints.verify', side_effect=AssertionError('preview must not require rights'))):
+                result = rebalance_campaign.run(args)
+            self.assertEqual('candidate-preview', result['mode'])
+            self.assertTrue(result['runtime_valid'])
+            self.assertFalse(result['installable'])
+            self.assertFalse(result['validation']['installable'])
+            self.assertEqual('measured', result['status'])
+            self.assertTrue((args.output / 'witnesses.json').is_file())
+            self.assertFalse((args.output / 'balanced_campaign.json').exists())
+            self.assertFalse((args.output / 'quality_report.json').exists())
+
+            args.approved_package, args.candidate_preview = root, None
+            with self.assertRaisesRegex(ValueError, 'requires an owned-hints contract'):
+                rebalance_campaign.run(args)
 
     def test_shared_negative_vectors(self):
         for example in self.vectors['negative']:

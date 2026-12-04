@@ -212,7 +212,9 @@ def verify_package(package: Path, *, contract_path: Path | None = None) -> dict:
     verify_familiarity(package, manifest, len(words))
     verify(package, contract_path=contract_path)
     validation = read_json(package / "validation_report.json")
+    preview_modes = {"candidate-preview", "runtime-preview", "editorial-candidate", "legacy-diagnostic"}
     if (validation.get("schema") != "campaign-validation-v1" or validation.get("installable") is not True or
+            validation.get("mode") in preview_modes or validation.get("status") in preview_modes or
             validation.get("unreachable") or validation.get("balance_deviations") or
             validation.get("parity_deviations")):
         raise ValueError("GEN-04 не подтвердил установку пакета")
@@ -220,6 +222,11 @@ def verify_package(package: Path, *, contract_path: Path | None = None) -> dict:
         raise ValueError("validation_report.json описывает не 15 уровней")
 
     quality = read_json(package / "quality_report.json")
+    simulation_path = package / "simulation_report.json"
+    if (quality.get("mode") in preview_modes or quality.get("status") in preview_modes or
+            quality.get("installable") is False or
+            (simulation_path.is_file() and read_json(simulation_path).get("mode") != "approved-runtime")):
+        raise ValueError("Отчёты preview и историческая симуляция не являются доказательством установки")
     campaign_block = quality.get("campaign") or {}
     if campaign_block.get("sha256") not in (None, campaign_sha):
         raise ValueError("quality_report.json относится к другой кампании")

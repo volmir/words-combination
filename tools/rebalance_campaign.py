@@ -4,14 +4,14 @@ import argparse
 from copy import deepcopy
 import json
 from pathlib import Path
-import shlex
-import subprocess
-import tempfile
 from types import SimpleNamespace
 
 import build_campaign as generation
+from build_game_data import frequencies
 import campaign_profiles
+from campaign_rules import MIN_HINT_TARGET_LENGTH
 from game_data_providers import atomic_json
+from prepare_frequency import validate as validate_frequency
 import simulate_campaign as simulation
 import validate_campaign as validation
 
@@ -26,6 +26,16 @@ def calibrate_knowledge(document, words, config):
     pool = {word for word in suitable.intersection(words) - validation.BANNED
             if metadata[word]['noun'] and not set(metadata[word]['labels']) & validation.HARD_LABELS
             and metadata[word]['observed_frequency']['frequency'] >= 10}
+    return simulation.Knowledge(metadata, pool, config['knowledge'])
+
+
+def calibrate_explicit_knowledge(words, familiarity, frequency, config):
+    observed = frequencies(dict.fromkeys(words, dict(eligible=True, forms=[])), frequency_list=frequency)['words']
+    metadata = {word: dict(observed_frequency=value) for word, value in observed.items()}
+    pool = {word for word, tier in zip(words, familiarity.splitlines())
+            if len(word) >= MIN_HINT_TARGET_LENGTH and tier in {'2', '3'}
+            and word not in validation.BANNED and observed[word]['frequency'] > 0}
+    config['knowledge']['pool'] = 'familiar_dictionary_headwords_3plus'
     return simulation.Knowledge(metadata, pool, config['knowledge'])
 
 
@@ -173,7 +183,7 @@ def markdown(report):
     lines = ['# CAMPAIGN_REPORT — GEN-05', '',
              'Это оценки фиксированной модели, не измерения аудитории. Лимиты симуляции не ограничивают игрока.', '',
              f"Статус: **{report['status']}**, installable={report['installable']}. "
-             f"Проверено кандидатов: {len(report['attempts'])}; выбран №{report['selected_attempt']}. Только полный GEN-04 разрешает проверенную копию.", '',
+             f"Режим: {report['mode']}. Проверено кандидатов: {len(report['attempts'])}; выбран №{report['selected_attempt']}.", '',
              'Модель, бюджеты и правило сравнения: [CAMPAIGN_SIMULATION.md](CAMPAIGN_SIMULATION.md), '
              '[конфиг](../tools/campaign_simulation_config.json).', '',
              f"Seed {report['config']['seed']}; {report['config']['runs']} прогонов на уровень/кандидат; "
@@ -190,15 +200,16 @@ def markdown(report):
         return f"{item['probability']:.1%} [{lo:.1%}; {hi:.1%}]"
     for row in report['levels']:
         target = row['targets']
-        target_label = f"{target['required_min']:.2%}"
-        if report['config'].get('profile', {}).get('id') != campaign_profiles.ALL_STARS_PROFILE:
+        target_label = f"{target['required_min']:.2%}" if target else 'не заданы'
+        if (target and 'master_min' in target
+                and report['config'].get('profile', {}).get('id') != campaign_profiles.ALL_STARS_PROFILE):
             target_label += f"; {target['master_min']:.2%}–{target['master_max']:.2%}"
         deviation = '; '.join(f"{d['metric']} {d['actual']:.1%}: {d['rule']} {d['target']:.1%}" for d in row['deviations']) or 'нет'
         lines.append(f"| {row['level']} | {row['word']} | {row['M']}/{row['R']} | {row['runs']} | "
                      f"{probability(row['p_required'])} | {probability(row['p_master'])} | "
                      f"{target_label} | {deviation} |")
-    reserve_label = ('Резерв T4 состоит из проверенных авторских загадок пакета.'
-                     if report.get('mode') == 'approved-runtime' else 'Резерв T4 измеряется до назначения.')
+    reserve_label = ('Резерв T4 измеряется до назначения.' if report['mode'] == 'legacy-diagnostic'
+                     else 'Пул T4 состоит из заданных авторских загадок.')
     lines += ['', '## Задания и независимо пересчитанные резервы', '', reserve_label, '',
               '| № | Тип / ID | Параметры | Резерв / минимум |', '|---|---|---|---|']
     evidence = {r['number']: r for r in report['validation']['levels']}
@@ -210,7 +221,8 @@ def markdown(report):
                 params['words_count'] = len(task['words'])
                 params['words_sha256'] = validation.digest(task['words'])
             row = by_id.get(task['id'])
-            reserve = f"{len(row['reserve'])} / {row['reserve_required']}" if row else 'не проверен'
+            reserve = ('не проверен' if row is None else f"{row['coverage']} / {row['needed']}"
+                       if 'coverage' in row else f"{len(row['reserve'])} / {row['reserve_required']}")
             lines.append(f"| {level['number']} | {task['type']} / {task['id']} | {json.dumps(params, ensure_ascii=False)} | {reserve} |")
     lines += ['', '## Перебалансировка', '', '| Кандидат | Изменение | GEN-04 | Сумма отклонений | Уровни вне целей |', '|---|---|---|---|---|']
     for entry in report['attempts']:
@@ -229,19 +241,11 @@ def markdown(report):
 def simulate_runtime(args, candidate, words, familiarity, knowledge, config):
     bundle = dict(simulateRuntime=True, campaign=candidate, dictionary=words, familiarity=familiarity,
                   knowledge={word: knowledge(word) for word in words}, player=config['player'],
-                  runs=config['runs'], seed=config['seed'])
-    with tempfile.TemporaryDirectory(prefix='campaign-simulation-') as tmp:
-        input_path, output_path = Path(tmp) / 'input.json', Path(tmp) / 'output.json'
-        atomic_json(input_path, bundle)
-        paths = [str(input_path), str(output_path)]
-        command = ([args.java, '-cp', args.jvm_classpath, JVM_PACKAGE + '.CampaignDatasetAudit', *paths]
-                   if args.jvm_classpath else
-                   ['bash', str(ROOT / 'gradlew'), '--offline', ':core:auditCampaign', '--console=plain',
-                    '--args=' + shlex.join(paths)])
-        result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
-        if result.returncode or not output_path.is_file():
-            raise ValueError('Симуляция игровыми правилами JVM не выполнена: ' + (result.stdout + result.stderr)[-4000:])
-        stats = json.loads(output_path.read_text(encoding='utf-8'))['levels']
+                  runs=config['runs'], seed=config['seed'], profile=config['profile']['id'])
+    result, code, detail = validation.run_jvm_audit(bundle, getattr(args, 'jvm_classpath', None), getattr(args, 'java', 'java'))
+    if code or result is None:
+        raise ValueError('Симуляция игровыми правилами JVM не выполнена: ' + detail)
+    stats = result['levels']
     if [row['level'] for row in stats] != [level['number'] for level in candidate['levels']]:
         raise ValueError('Симуляция JVM не покрыла все уровни кампании')
     rows = []
@@ -250,68 +254,126 @@ def simulate_runtime(args, candidate, words, familiarity, knowledge, config):
         if (len(histogram) != len(level['tasks']) + 1 or sum(histogram) != config['runs']
                 or any(type(count) is not int or count < 0 for count in histogram)):
             raise ValueError(f"Неверная гистограмма симуляции уровня {level['number']}")
-        rows.append(simulation.summarize(level, histogram, row['actions'], config))
+        no_hints = row['no_hints']
+        if type(no_hints) is not int or not 0 <= no_hints <= sum(histogram[level['requiredStars']:]):
+            raise ValueError(f"Неверный счётчик NO_HINTS уровня {level['number']}")
+        rows.append(dict(simulation.summarize(level, histogram, row['actions'], config),
+                         p_no_hints=simulation.estimate(no_hints, config['runs'])))
     return rows
 
 
-def run_approved(args):
+def run_runtime(args, *, preview):
     from install_short15_package import verify_familiarity
 
-    package = args.approved_package
-    campaign, words_path, manifest_path, levels_path, familiarity_path = (
-        package / name for name in ('campaign.json', 'words.txt', 'manifest.json', 'levels.json', 'word_familiarity.txt'))
-    profile = campaign_profiles.get(campaign_profiles.ALL_STARS_PROFILE)
-    config = simulation.load_config(args.config, profile)
-    words = words_path.read_text(encoding='utf-8').splitlines()
-    manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
-    verify_familiarity(package, manifest, len(words))
-    document = generation.selection.load_snapshot(args.profiles, words_path, levels_path)
-    selection = manifest['selection']
-    expected = dict(dump=manifest['source']['sha256_input'], frequency=selection['frequency_source']['sha256'])
-    if 'editorial_layer' in selection:
-        expected['editorial_layer'] = selection['editorial_layer']['sha256']
-    if (validation.file_hash(levels_path) != manifest['sha256_levels_json']
-            or any(document['inputs'].get(key) != value for key, value in expected.items())):
-        raise ValueError('Измерения GEN-01 не соответствуют утверждённому пакету')
-    candidate, audit = validation.validate_installed(SimpleNamespace(
-        profile=profile['id'], campaign=campaign, words=words_path, manifest=manifest_path,
-        owned_hints_contract=args.owned_hints_contract,
-    ))
-    audit['status'] = 'valid' if valid(audit) else 'invalid'
+    profile = campaign_profiles.get(getattr(args, 'profile', None) or campaign_profiles.ALL_STARS_PROFILE)
+    explicit = campaign_profiles.is_explicit(profile)
+    targets = getattr(args, 'runtime_targets', None)
+    if not preview and getattr(args, 'owned_hints_contract', None) is None:
+        raise ValueError('Approved runtime requires an owned-hints contract')
+    if not preview and explicit and targets is None:
+        raise ValueError('Approved explicit runtime requires --runtime-targets')
+    if explicit and getattr(args, 'frequency_list', None) is None:
+        raise ValueError('Explicit runtime requires a local --frequency-list')
+    if explicit and getattr(args, 'jvm_classpath', None) is not None:
+        raise ValueError('Explicit runtime checks use the repository Gradle audit')
+    config_sha = validation.file_hash(args.config)
+    target_sha = validation.file_hash(targets) if targets is not None else None
+    config = simulation.load_runtime_config(args.config, profile, targets)
+    if preview:
+        campaign, words_path = args.candidate_preview, args.words
+        familiarity_path = args.familiarity
+        audit_args = SimpleNamespace(campaign=campaign, words=words_path, familiarity=familiarity_path,
+                                     riddles=args.riddles, category_words=args.category_words)
+        candidate, audit = validation.validate_explicit_runtime(audit_args, profile)
+    else:
+        package = args.approved_package
+        campaign, words_path, manifest_path, levels_path, familiarity_path = (
+            package / name for name in ('campaign.json', 'words.txt', 'manifest.json', 'levels.json', 'word_familiarity.txt'))
+        candidate, audit = validation.validate_installed(SimpleNamespace(
+            profile=profile['id'], campaign=campaign, words=words_path, manifest=manifest_path,
+            owned_hints_contract=args.owned_hints_contract, familiarity=familiarity_path,
+            category_words=getattr(args, 'category_words', None), riddles=package / 'owned_riddles.json',
+        ))
+    passed_audit = audit['runtime_valid'] if preview else valid(audit)
+    audit['status'] = 'valid' if passed_audit else 'invalid'
     atomic_json(args.output / 'validation_report.json', audit)
-    if not valid(audit):
-        raise ValueError('GEN-04 отклонил утверждённый пакет, см. validation_report.json')
-    knowledge = calibrate_knowledge(document, words, config)
+    if not passed_audit:
+        raise ValueError('Runtime audit failed, see validation_report.json')
+    if 'witnesses' in audit:
+        atomic_json(args.output / 'witnesses.json', audit['witnesses'])
+
+    words = words_path.read_text(encoding='utf-8').splitlines()
+    familiarity = familiarity_path.read_text(encoding='utf-8')
+    model_inputs = {}
+    if not preview:
+        manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+        if not explicit:
+            verify_familiarity(package, manifest, len(words))
+    if explicit:
+        expected_frequency = None if preview else manifest['selection']['frequency_source']['sha256']
+        model_inputs['frequency'] = validate_frequency(args.frequency_list, expected_frequency)
+        knowledge = calibrate_explicit_knowledge(words, familiarity, args.frequency_list, config)
+    else:
+        document = generation.selection.load_snapshot(args.profiles, words_path, levels_path)
+        selection = manifest['selection']
+        expected = dict(dump=manifest['source']['sha256_input'], frequency=selection['frequency_source']['sha256'])
+        if 'editorial_layer' in selection:
+            expected['editorial_layer'] = selection['editorial_layer']['sha256']
+        if (validation.file_hash(levels_path) != manifest['sha256_levels_json']
+                or any(document['inputs'].get(key) != value for key, value in expected.items())):
+            raise ValueError('Измерения GEN-01 не соответствуют утверждённому пакету')
+        knowledge = calibrate_knowledge(document, words, config)
+        model_inputs.update(profiles=validation.file_hash(args.profiles), previous_levels=validation.file_hash(levels_path))
     config['max_stars'] = config['profile']['max_stars'] = sum(len(level['tasks']) for level in candidate['levels'])
     config['runtime_player'] = dict(
+        policy='uniform search, authored riddle guess, then Kotlin letter ladder',
         riddle_guesses='one per unsolved authored T4 after search, using guess_success.DEFINITION; consumes input attempt only',
         hint_rules='core:HintRules/HintLadder/HintEconomy', random='Kotlin Random; independent knowledge and action streams',
+        trial_scope='independent level trials; found words and hint history persist within each trial',
     )
-    rows = simulate_runtime(args, candidate, words, familiarity_path.read_text(encoding='utf-8'), knowledge, config)
+    rows = simulate_runtime(args, candidate, words, familiarity, knowledge, config)
+    if (validation.file_hash(args.config) != config_sha
+            or (targets is not None and validation.file_hash(targets) != target_sha)
+            or (explicit and (validation.file_hash(args.frequency_list) != model_inputs['frequency']
+                              or validation.file_hash(campaign) != audit['inputs']['candidate']
+                              or validation.file_hash(words_path) != audit['inputs']['words']
+                              or validation.file_hash(familiarity_path) != audit['inputs']['familiarity']))):
+        raise ValueError('Simulation inputs changed during the runtime audit')
     passed = all(not row['deviations'] for row in rows)
+    status = ('measured' if config['targets'][0] is None else 'balanced' if passed else 'out_of_bounds')
+    installable = not preview and passed
     report = dict(
-        schema='campaign-simulation-report-v1', mode='approved-runtime', status='balanced' if passed else 'out_of_bounds',
-        installable=passed, campaign=candidate, levels=rows, validation=audit, selected_attempt=0,
-        attempts=[dict(attempt=0, change=dict(kind='approved_candidate'), gen04_valid=True, balance_gap=score(rows),
+        schema='campaign-simulation-report-v1', mode='candidate-preview' if preview else 'approved-runtime',
+        status=status, runtime_valid=True, installable=installable,
+        campaign=candidate, levels=rows, validation=audit, selected_attempt=0,
+        attempts=[dict(attempt=0, change=dict(kind='candidate_preview' if preview else 'approved_candidate'),
+                       gen04_valid=True, balance_gap=score(rows),
                        failing_levels=[row['level'] for row in rows if row['deviations']])], config=config,
         knowledge=dict(intercept=knowledge.intercept, mean=knowledge.mean, pool_size=knowledge.pool_size,
                        pool_sha256=knowledge.pool_sha256),
-        inputs={**audit['inputs'], 'campaign': audit['inputs']['candidate'], 'profiles': validation.file_hash(args.profiles),
-                'config': validation.file_hash(args.config), 'familiarity': validation.file_hash(familiarity_path),
+        inputs={**audit['inputs'], **model_inputs, 'campaign': audit['inputs']['candidate'],
+                'config': config_sha, 'familiarity': validation.file_hash(familiarity_path),
                 'campaign_profiles_sha256': campaign_profiles.profiles_file_sha256(),
                 'processors': runtime_processors()},
     )
+    if targets is not None:
+        report['inputs']['runtime_targets'] = target_sha
     report_path = args.output / 'simulation_report.json'
     atomic_json(report_path, report)
     (args.output / 'CAMPAIGN_REPORT.md').write_text(markdown(report), encoding='utf-8')
-    if passed:
+    if installable:
         (args.output / 'balanced_campaign.json').write_bytes(campaign.read_bytes())
         campaign_sha = audit['inputs']['candidate']
         atomic_json(args.output / 'quality_report.json', dict(
+            mode='approved-runtime', installable=True,
             campaign=dict(sha256=campaign_sha, levels=len(rows), master_stars=config['max_stars']),
             hashes={'campaign.json': campaign_sha, 'simulation_report.json': validation.file_hash(report_path)},
         ))
     return report
+
+
+def run_approved(args):
+    return run_runtime(args, preview=False)
 
 
 def runtime_processors():
@@ -320,8 +382,10 @@ def runtime_processors():
     runtime = core / 'main/kotlin' / relative
     audits = core / 'test/kotlin' / relative
     paths = [Path(__file__), Path(simulation.__file__), Path(validation.__file__),
+             ROOT / 'tools/campaign_rules.py', ROOT / 'tools/build_owned_hints.py',
              audits / 'RuntimeCampaignSimulation.kt', audits / 'CampaignDatasetAudit.kt']
     paths += [runtime / name for name in ('HintRules.kt', 'HintLadder.kt', 'HintEconomy.kt', 'TaskRules.kt',
+                                          'CampaignValidator.kt', 'CampaignRules.kt', 'AchievementRules.kt',
                                           'GameState.kt', 'WordIndex.kt', 'WordFamiliarity.kt', 'Campaign.kt')]
     return {path.name: validation.file_hash(path) for path in paths}
 
@@ -329,10 +393,12 @@ def runtime_processors():
 def run(args):
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / 'balanced_campaign.json').unlink(missing_ok=True)
-    if getattr(args, 'approved_package', None) is not None:
-        for name in ('quality_report.json', 'validation_report.json', 'CAMPAIGN_REPORT.md'):
+    preview = getattr(args, 'candidate_preview', None) is not None
+    if preview or getattr(args, 'approved_package', None) is not None:
+        for name in ('quality_report.json', 'validation_report.json', 'CAMPAIGN_REPORT.md',
+                     'witnesses.json', 'simulation_report.json'):
             (args.output / name).unlink(missing_ok=True)
-        return run_approved(args)
+        return run_runtime(args, preview=True) if preview else run_approved(args)
     profile = campaign_profiles.get(args.profile) if getattr(args, 'profile', None) else None
     all_stars = profile is not None and profile['id'] == campaign_profiles.ALL_STARS_PROFILE
     config = simulation.load_config(args.config, profile)
@@ -391,7 +457,7 @@ def run(args):
                 yield from mode(current, row, builder, knowledge, limit, profile)
 
     report = search(candidate, config, evaluate, alternatives)
-    report.update(schema='campaign-simulation-report-v1', config=config,
+    report.update(schema='campaign-simulation-report-v1', mode='legacy-diagnostic', production_evidence=False, config=config,
                   knowledge=dict(intercept=knowledge.intercept, mean=knowledge.mean, pool_size=knowledge.pool_size, pool_sha256=knowledge.pool_sha256),
                   inputs={name: validation.file_hash(getattr(args, name)) for name in
                           ('campaign', 'config', 'profiles', 'words', 'database', 'manifest', 'dump', 'hints')})
@@ -403,8 +469,11 @@ def run(args):
         report['inputs']['campaign_profiles_sha256'] = campaign_profiles.profiles_file_sha256()
     report['inputs']['processors'] = {name: validation.file_hash(Path(__file__).with_name(name)) for name in
                                      ('rebalance_campaign.py', 'simulate_campaign.py', 'validate_campaign.py', 'hint_text.py')}
-    atomic_json(args.output / 'simulation_report.json', report)
-    (args.output / 'CAMPAIGN_REPORT.md').write_text(markdown(report), encoding='utf-8')
+    # Keep the historical generator API and selected copy. Its saved report
+    # always excludes installation and production evidence.
+    diagnostic = {**report, 'installable': False}
+    atomic_json(args.output / 'simulation_report.json', diagnostic)
+    (args.output / 'CAMPAIGN_REPORT.md').write_text(markdown(diagnostic), encoding='utf-8')
     if report['installable']:
         atomic_json(args.output / 'balanced_campaign.json', report['campaign'])
     return report
@@ -413,15 +482,21 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', type=Path, default=simulation.CONFIG)
-    parser.add_argument('--profile', choices=campaign_profiles.legacy_names(),
-                        help='Исторический short15; без флага действует 30/100-контракт. '
-                             'Новые редакционные кампании: campaign_review_import.py --candidate')
-    parser.add_argument('--approved-package', type=Path, help='Утверждённый пакет R=M, проверяемый игровыми правилами')
+    parser.add_argument('--profile', choices=campaign_profiles.names(),
+                        help='Профиль кампании; Python-диагностика поддерживает исторические профили')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--approved-package', type=Path, help='Утверждённый пакет R=M, проверяемый игровыми правилами')
+    mode.add_argument('--candidate-preview', type=Path, help='Явный кандидат до согласования; файл campaign JSON')
     parser.add_argument('--owned-hints-contract', type=Path, help='Контракт прав утверждённого пакета')
     parser.add_argument('--campaign', type=Path, default=ROOT / 'build/reports/campaign/campaign.json')
     parser.add_argument('--profiles', type=Path)
     parser.add_argument('--proposal', type=Path, default=ROOT / 'build/reports/level_words_proposal.json')
     parser.add_argument('--words', type=Path, default=ROOT / 'data/words.txt')
+    parser.add_argument('--riddles', type=Path, help='Канонический T4 payload для preview')
+    parser.add_argument('--familiarity', type=Path, help='Узнаваемость по строкам --words для preview')
+    parser.add_argument('--category-words', type=Path, help='Полная локальная база категорий для T6')
+    parser.add_argument('--runtime-targets', type=Path, help='Внешние минимумы P(R=M) по уровням явного профиля')
+    parser.add_argument('--frequency-list', type=Path, help='Локальный FrequencyWords для модели узнавания явных профилей')
     parser.add_argument('--previous-levels', type=Path, default=ROOT / 'data/levels.json')
     parser.add_argument('--selection-config', type=Path, default=generation.selection.CONFIG)
     parser.add_argument('--database', type=Path, default=ROOT / 'data/lexical_data.json')
@@ -432,24 +507,40 @@ def main():
     parser.add_argument('--jvm-classpath')
     parser.add_argument('--java', default='java')
     args = parser.parse_args()
+    explicit = args.profile in campaign_profiles.EXPLICIT_LEVEL_COUNTS
     if args.approved_package is not None:
-        if args.profiles is None or args.owned_hints_contract is None:
-            parser.error('--approved-package требует --profiles и --owned-hints-contract')
-        if args.profile not in (None, campaign_profiles.ALL_STARS_PROFILE):
+        if args.owned_hints_contract is None or (not explicit and args.profiles is None):
+            parser.error('--approved-package требует --owned-hints-contract и --profiles для исторического профиля')
+        if not explicit and args.profile not in (None, campaign_profiles.ALL_STARS_PROFILE):
             parser.error('--approved-package требует профиль R=M')
         if args.output.resolve().is_relative_to(args.approved_package.resolve()):
             parser.error('--output должен находиться вне утверждённого пакета')
     elif args.owned_hints_contract is not None:
         parser.error('--owned-hints-contract требует --approved-package')
+    if args.candidate_preview is not None and (not explicit or args.familiarity is None or args.riddles is None):
+        parser.error('--candidate-preview требует явный --profile, --familiarity и --riddles')
+    if explicit and args.frequency_list is None:
+        parser.error('Явный профиль требует локальный --frequency-list')
+    if explicit and args.candidate_preview is None and args.approved_package is None:
+        parser.error('Явный профиль требует --candidate-preview или --approved-package')
+    if args.runtime_targets is not None and not explicit:
+        parser.error('--runtime-targets требует явный профиль')
+    if args.approved_package is not None and explicit and args.runtime_targets is None:
+        parser.error('Явный профиль с --approved-package требует --runtime-targets')
     try:
         report = run(args)
-    except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
+    except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as error:
         args.output.mkdir(parents=True, exist_ok=True)
         (args.output / 'balanced_campaign.json').unlink(missing_ok=True)
-        atomic_json(args.output / 'simulation_report.json', dict(status='input_error', installable=False, reason=str(error)))
+        mode = ('candidate-preview' if args.candidate_preview is not None else
+                'approved-runtime' if args.approved_package is not None else 'legacy-diagnostic')
+        atomic_json(args.output / 'simulation_report.json',
+                    dict(mode=mode, status='input_error', installable=False, reason=str(error)))
         parser.exit(2, str(error) + '\n')
-    print(json.dumps({k: report[k] for k in ('status', 'installable', 'selected_attempt')}, ensure_ascii=False))
-    return 0 if report['installable'] else 2
+    print(json.dumps(dict(mode=report['mode'], status=report['status'], selected_attempt=report['selected_attempt'],
+                          installable=report['installable'] and report['mode'] != 'legacy-diagnostic'),
+                     ensure_ascii=False))
+    return 0 if report['installable'] or (args.candidate_preview is not None and report['runtime_valid']) else 2
 
 
 if __name__ == '__main__':

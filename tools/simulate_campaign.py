@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Finite offline player model, mirroring core TaskRules/HintRules/HintLadder.
+"""Historical GEN-05 diagnostics and shared calibration/statistics.
 
-This is a model, not audience telemetry. No runtime player limits are introduced.
+The Python trial uses historical stages and hint prices and cannot serve as
+production evidence. Runtime trials use the Kotlin audit entry point.
 """
 from collections import Counter
 from copy import deepcopy
@@ -83,6 +84,29 @@ def load_profile_config(name, path=CONFIG):
     return load_config(path, campaign_profiles.get(name))
 
 
+def load_runtime_config(path, profile, target_path=None):
+    if not campaign_profiles.is_explicit(profile):
+        return load_config(path, profile)
+    config = load_config(path)
+    if not -(2**63) <= config['seed'] < 2**63:
+        raise ValueError('Runtime seed must fit a signed 64-bit integer')
+    config['profile'] = dict(id=profile['id'], digest=campaign_profiles.digest(profile),
+                             levels=profile['levels'], thresholds=profile['thresholds'])
+    config['levels'] = profile['levels']
+    if target_path is None:
+        config['targets'] = [None] * config['levels']
+        return config
+    targets = json.loads(target_path.read_text(encoding='utf-8'))
+    if (not isinstance(targets, list) or len(targets) != config['levels']
+            or any(not isinstance(row, dict) or set(row) != {'level', 'required_min'}
+                   or type(row['level']) is not int or row['level'] != number
+                   or type(row['required_min']) not in (int, float) or not 0 <= row['required_min'] <= 1
+                   for number, row in enumerate(targets, 1))):
+        raise ValueError('Expected ordered simulation targets with required_min in [0,1] for every R=M level')
+    config['targets'] = targets
+    return config
+
+
 class Knowledge:
     """One global calibration; never refit to a level or to simulation outcomes."""
     def __init__(self, metadata, pool, config):
@@ -90,7 +114,7 @@ class Knowledge:
         self.frequencies = {w: m.get('observed_frequency', {}).get('frequency', 0) for w, m in metadata.items()}
         pool = sorted(pool)
         if not pool:
-            raise ValueError('Empty GEN-01 recognizable calibration pool')
+            raise ValueError('Empty recognizable calibration pool')
         lo, hi = -100., 100.
         for _ in range(80):
             mid = (lo + hi) / 2
@@ -291,6 +315,8 @@ def deviations(row, target, all_stars=False):
 
 
 def simulate(model, probability, config):
+    if config.get('profile', {}).get('id') in campaign_profiles.EXPLICIT_LEVEL_COUNTS:
+        raise ValueError('Legacy Python simulation is unavailable for explicit profiles; use the JVM runtime')
     if (config.get('profile', {}).get('id') == campaign_profiles.ALL_STARS_PROFILE
             and not campaign_profiles.has_all_stars(model.level)):
         raise ValueError(f"Level {model.level['number']}: R must equal task count (M)")
@@ -306,11 +332,12 @@ def simulate(model, probability, config):
 
 def summarize(level, histogram, totals, config):
     runs = config['runs']
-    all_stars = config.get('profile', {}).get('id') == campaign_profiles.ALL_STARS_PROFILE
+    profile = config.get('profile', {}).get('id')
+    all_stars = profile in {campaign_profiles.ALL_STARS_PROFILE, *campaign_profiles.EXPLICIT_LEVEL_COUNTS}
     row = dict(level=level['number'], word=level['word'], M=len(level['tasks']), R=level['requiredStars'],
                runs=runs, p_required=estimate(sum(histogram[level['requiredStars']:]), runs),
                p_master=estimate(histogram[-1], runs), stars_histogram=histogram,
                mean_actions={k: v/runs for k, v in sorted(totals.items())})
     row['targets'] = config['targets'][row['level'] - 1]
-    row['deviations'] = deviations(row, row['targets'], all_stars)
+    row['deviations'] = deviations(row, row['targets'], all_stars) if row['targets'] is not None else []
     return row

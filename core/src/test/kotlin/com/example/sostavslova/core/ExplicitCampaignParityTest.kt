@@ -59,4 +59,30 @@ class ExplicitCampaignParityTest {
             }, "Vector $example returned $errors")
         }
     }
+
+    @Test fun submittedWitnessMustReachEveryStarWithoutPurchases() {
+        val input = vectors()
+        val campaign = input.getJSONObject("campaign").getJSONArray("levels").objects()
+        val baseline = CampaignDatasetAudit.audit(input)
+        val witness = JSONArray()
+        for ((level, row) in campaign.zip(baseline.getJSONArray("levels").objects())) {
+            val words = row.getJSONArray("tasks").objects().flatMap { task ->
+                val accepted = task.getJSONArray("accepted").toList().map { it as String }
+                val pool = if (task.getString("id") == "l2-t9") accepted.distinctBy { it.first() } else accepted
+                pool.take(task.getInt("target"))
+            }.distinct()
+            witness.put(JSONObject().put("number", level.getInt("number")).put("source", level.getString("word"))
+                .put("words", words))
+        }
+        val checked = CampaignDatasetAudit.audit(input.put("witnesses", witness))
+        assertEquals(0, checked.getJSONArray("errors").length(), checked.toString(2))
+        assertEquals(checked.getInt("all_answer_stars"), checked.getInt("witness_stars"))
+        assertTrue(checked.getJSONArray("levels").objects().all { it.getBoolean("witness_no_hints") })
+        val initials = checked.getJSONArray("levels").getJSONObject(1).getJSONArray("tasks").getJSONObject(2)
+        assertEquals(5, initials.getInt("coverage"))
+        witness.getJSONObject(1).put("words", listOf("ка", "кара", "карта", "карета", "кот", "крот"))
+        val bad = CampaignDatasetAudit.audit(input).getJSONArray("errors").objects()
+        assertTrue(bad.any { it.getString("reason").contains("Invalid witness answer") })
+        assertTrue(bad.any { it.getString("reason").contains("R branch fails") })
+    }
 }

@@ -17,7 +17,7 @@ from tools.check_text_storage import check as check_text_storage
 from tools.owned_hints import validate, sha, targets
 from tools.owned_hints_rights import owner_decision, publication_fields, exact, read_json
 from build_game_data import publish
-from campaign_profiles import ALL_STARS_PROFILE
+from campaign_profiles import ALL_STARS_PROFILE, EXPLICIT_LEVEL_COUNTS, get as campaign_profile
 from game_data_providers import atomic_json
 
 INDEX = ROOT / 'tools/owned_hint_index.json'
@@ -51,12 +51,15 @@ def production_contract(contract_path):
 
 def source_contract(manifest, contract_path, profile):
     actual = manifest.get('campaign_source', {}).get('profile')
-    if actual not in (HISTORICAL_PROFILE, ALL_STARS_PROFILE) or (profile is not None and actual != profile):
+    if actual not in {HISTORICAL_PROFILE, ALL_STARS_PROFILE, *EXPLICIT_LEVEL_COUNTS} or (
+            profile is not None and actual != profile):
         raise ValueError('Unexpected campaign profile for owned riddles')
     if actual == HISTORICAL_PROFILE:
         if contract_path is not None:
             raise ValueError('An explicit source contract requires the all-stars profile')
         return read_json(CONTRACT), None
+    if actual in EXPLICIT_LEVEL_COUNTS and contract_path is None:
+        raise ValueError('Explicit profile requires its own approved source contract')
     path = (contract_path or STRICT_CONTRACT).resolve()
     contract = read_json(path)
     if (not isinstance(contract, dict) or contract.get('schema') != 'owned-riddles-source-contract-v2'
@@ -123,9 +126,14 @@ def validate_inputs(data, candidate_path, index_path, manifest, strict):
     campaign = read_json(data / 'campaign.json')
     campaign_sha = sha(data / 'campaign.json')
     source = manifest['campaign_source']
+    explicit = source['profile'] in EXPLICIT_LEVEL_COUNTS
     if strict:
-        from tools.install_short15_package import verify_campaign
-        verify_campaign(campaign, profile=ALL_STARS_PROFILE)
+        if explicit:
+            from validate_campaign import validate_explicit_structure
+            validate_explicit_structure(campaign, campaign_profile(source['profile']))
+        else:
+            from tools.install_short15_package import verify_campaign
+            verify_campaign(campaign, profile=ALL_STARS_PROFILE)
         levels = campaign['levels']
         if not exact(source.get('levels'), len(levels)) or not exact(
                 source.get('max_stars'), sum(len(level['tasks']) for level in levels)):
@@ -142,7 +150,8 @@ def validate_inputs(data, candidate_path, index_path, manifest, strict):
                       'license', 'source', 'candidate_sha256', 'screening', 'word_metadata'}:
         raise ValueError('Unexpected lexical index fields; no hidden prose permitted')
     if (manifest.get('sha256_words_txt') != words_sha or not exact(manifest.get('words'), len(words)) or
-            word_rows != sorted(words) or (strict and any(not re.fullmatch(r'[а-я]{3,30}', w) for w in words)) or
+            word_rows != sorted(words) or (strict and any(
+                not re.fullmatch(r'[а-я]{2,30}' if explicit else r'[а-я]{3,30}', w) for w in words)) or
             source.get('sha256') != campaign_sha or
             index['schema'] != 'owned-hint-category-index-v1' or index['license'] != 'CC-BY-SA-4.0' or
             not (index['words_sha256'] == words_sha if strict else
@@ -180,6 +189,9 @@ def validate_inputs(data, candidate_path, index_path, manifest, strict):
                 pool = {w for w in words if w != level['word'] and not (Counter(w) - Counter(level['word']))
                         and metadata[w]['category'] == task['category']
                         and w not in level.get('excludedHintTargets', ())}
+                if explicit:
+                    from validate_campaign import BANNED, MIN_HINT_TARGET_LENGTH
+                    pool = {w for w in pool - BANNED if len(w) >= MIN_HINT_TARGET_LENGTH}
                 if pool != set(task['words']):
                     raise ValueError('T6 pool differs from full category')
     return candidate, index, metadata, manifest

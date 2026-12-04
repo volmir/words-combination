@@ -127,6 +127,12 @@ object CampaignDatasetAudit {
         var checked = 0
         var chain = CampaignProgress()
         var fullChain = CampaignProgress()
+        val submittedWitnesses = input.optJSONArray("witnesses")?.objects()
+        if (submittedWitnesses != null && (submittedWitnesses.map { it.getInt("number") } !=
+                campaign.levels.map { it.number } || campaign.levels.any { it.requiredStars != it.maxStars })) {
+            error("Submitted witnesses must cover the ordered R=M campaign")
+            return output
+        }
         for (level in campaign.levels) {
             if (level.word in forbidden) error("Prohibited source", level)
             for (word in level.excludedHintTargets) {
@@ -188,25 +194,42 @@ object CampaignDatasetAudit {
                             }
                             // Only the first informative letter step is free.
                             val hint = HintRules.next(state, mapOf(word to data), campaign.countMinLength, Random(0))
-                            if (hint.status != HintStatus.SHOWN || hint.state.hints.paidUnits != 0) {
+                            if (hint.status != HintStatus.SHOWN || hint.step?.stage != HintStage.FIRST_LETTER ||
+                                hint.state.hints.paidUnits != 0) {
                                 error("T4 free hint unavailable: $word", level, task)
                             }
                         }
                     }
                 }
                 taskRows.put(JSONObject().put("id", task.id).put("accepted", accepted)
-                    .put("target", target).put("singleton_progress", singletonProgress))
+                    .put("coverage", witnessPool.size).put("target", target)
+                    .put("singleton_progress", singletonProgress))
             }
-            levels.put(JSONObject().put("number", level.number).put("answers", game.allWords.sorted()).put("tasks", taskRows))
+            val row = JSONObject().put("number", level.number).put("answers", game.allWords.sorted()).put("tasks", taskRows)
+            levels.put(row)
             if (structural.isNotEmpty()) continue
+            val submitted = submittedWitnesses?.get(level.number - 1)
+            val route = submitted?.getJSONArray("words")?.strings()
+            if (submitted != null && (submitted.getString("source") != level.word ||
+                    route.orEmpty().distinct().size != route.orEmpty().size)) {
+                error("Submitted witness source or uniqueness mismatch", level)
+            }
+            fun replay(words: List<String>, trace: JSONArray? = null): CurrentCampaignLevel = words.fold(initial) { state, word ->
+                val submission = TaskRules.submit(state, word, campaign.countMinLength, index)
+                if (submission.result != AnswerResult.CORRECT || !TaskRules.acceptsWordLength(word.length)) {
+                    error("Invalid witness answer: $word", level)
+                }
+                trace?.put(submission.evaluation.progress.map { it.current })
+                submission.evaluation.state
+            }
+            val witnessTrace = JSONArray()
+            val submittedState = route?.let { replay(it, witnessTrace) }
+            if (submittedState != null) row.put("witness_progress", witnessTrace)
             // Each branch starts at the same reachable frontier. Only local words/IDs affect it;
             // thus all branches can be composed across 30 levels without a Cartesian explosion.
             for (chosen in combinations(level.tasks, level.requiredStars)) {
                 checked++
-                val words = chosen.flatMap { witnesses.getValue(it.id) }.distinct()
-                val current = words.fold(initial) { state, word ->
-                    TaskRules.submit(state, word, campaign.countMinLength, index).evaluation.state
-                }
+                val current = submittedState ?: replay(chosen.flatMap { witnesses.getValue(it.id) }.distinct())
                 val recorded = CampaignRules.recordLevel(campaign, chain, current)
                 if (current.completedTaskIds.size < level.requiredStars ||
                     (level.number == campaign.levels.size && !recorded.finaleReached) ||
@@ -214,11 +237,13 @@ object CampaignDatasetAudit {
                     error("R branch fails to reach next level/finale: ${chosen.map { it.id }}", level)
                 }
             }
-            val firstR = level.tasks.take(level.requiredStars).flatMap { witnesses.getValue(it.id) }.distinct()
-            val current = firstR.fold(initial) { state, word ->
-                TaskRules.submit(state, word, campaign.countMinLength, index).evaluation.state
-            }
+            val current = submittedState ?: replay(level.tasks.take(level.requiredStars)
+                .flatMap { witnesses.getValue(it.id) }.distinct())
             chain = CampaignRules.recordLevel(campaign, chain, current)
+            val saved = chain.levels.getValue(level.word)
+            val noHints = LevelAchievement.NO_HINTS in AchievementRules.evaluate(level, current.game, saved)
+            row.put("witness_stars", current.completedTaskIds.size).put("witness_no_hints", noHints)
+            if (route != null && !noHints) error("Submitted witness did not earn NO_HINTS", level)
             fullChain = CampaignRules.recordLevel(campaign, fullChain, all)
             if (!CampaignRules.isPassed(level, chain)) break
         }
@@ -226,6 +251,7 @@ object CampaignDatasetAudit {
             error("R chain/finale or all-answers master failed")
         }
         return output.put("r_combinations_checked", checked).put("finale_reached", chain.finaleReached)
+            .put("witness_stars", CampaignRules.summary(campaign, chain).stars)
             .put("all_answer_stars", CampaignRules.summary(campaign, fullChain).stars)
     }
 

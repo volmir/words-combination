@@ -599,7 +599,8 @@ def validate_installed(args):
     manifest = json.loads(args.manifest.read_text(encoding='utf-8'))
     words = args.words.read_text(encoding='utf-8').splitlines()
     profile = campaign_profiles.get(args.profile)
-    campaign_profiles.legacy_only(profile)
+    if campaign_profiles.is_explicit(profile):
+        return validate_explicit_runtime(args, profile, manifest)
     manifest_profile = manifest['campaign_source'].get('profile')
     if (campaign_profiles.ALL_STARS_PROFILE in (args.profile, manifest_profile)
             and manifest_profile != args.profile):
@@ -616,10 +617,16 @@ def validate_installed(args):
     riddles = read_json(riddles_path)['riddles']
     expected_keys = {word for task in t4_tasks(campaign) for word in task['targets']}
     contract = getattr(args, 'owned_hints_contract', None)
+    runtime_preview = getattr(args, 'runtime_preview', False)
+    if runtime_preview and (args.profile != campaign_profiles.ALL_STARS_PROFILE
+                            or args.manifest.resolve() == ROOT / 'data/manifest.json' or contract is not None):
+        if args.profile != campaign_profiles.ALL_STARS_PROFILE:
+            raise ValueError('Strict staged/installed validation requires matching all-stars profiles')
+        raise ValueError('Runtime preview requires separate staging without a rights contract')
     if args.manifest.resolve() == ROOT / 'data/manifest.json':
         contract = production_contract(contract)
     elif (args.profile == campaign_profiles.ALL_STARS_PROFILE and contract is None
-            and not getattr(args, 'runtime_preview', False)):
+            and not runtime_preview):
         contract = STRICT_CONTRACT
     if contract is not None:
         directory = args.manifest.parent
@@ -630,7 +637,8 @@ def validate_installed(args):
         verify(directory, contract_path=contract, profile=args.profile)
     preview = args.profile == campaign_profiles.ALL_STARS_PROFILE and contract is None
     report = dict(schema='campaign-validation-v1', mode='runtime-preview' if preview else 'installed-runtime',
-                  installable=True, jvm_checked=False, unreachable=[], balance_deviations=[], parity_deviations=[], levels=[])
+                  installable=not preview, jvm_checked=False, unreachable=[], balance_deviations=[],
+                  parity_deviations=[], levels=[])
     if extra_keys := sorted(set(riddles) - expected_keys):
         issue(report, 'unreachable', 'extra_riddles', 'Unexpected runtime T4 texts: ' + ', '.join(extra_keys))
     if any(not isinstance(text, str) or not text.strip() for text in riddles.values()):
@@ -695,6 +703,7 @@ def validate_installed(args):
                             manifest=file_hash(args.manifest), riddles=file_hash(riddles_path))
     if contract is not None:
         report['inputs']['owned_hints_contract'] = file_hash(contract)
+    report['runtime_valid'] = runtime_valid(report)
     return campaign, report
 
 
@@ -891,6 +900,7 @@ def validate_editorial_campaign(campaign, profile, dictionary, category_words=No
                 raise ValueError(f'{address}: T5 n=2 requires 6 answers including 4 familiar')
             row['tasks'].append(dict(id=key, accepted=sorted(accepted), coverage=coverage, needed=needed,
                                      hint_coverage=task_coverage(task, accepted & hint_pool),
+                                     familiar_hint_coverage=task_coverage(task, accepted & hint_pool & familiar),
                                      witness=task_witness(task, accepted)))
         # R=M gives exactly one combination. The union can satisfy overlapping tasks.
         witness = set().union(*(set(task['witness']) for task in row['tasks']))
@@ -898,9 +908,118 @@ def validate_editorial_campaign(campaign, profile, dictionary, category_words=No
             if task_coverage(task, witness.intersection(result['accepted'])) < result['needed']:
                 raise ValueError(f'L{number}/{task["id"]}: all-star witness does not reach the threshold')
         row['witness'] = sorted(witness)
+        prefix = set()
+        row['witness_progress'] = []
+        for word in row['witness']:
+            prefix.add(word)
+            row['witness_progress'].append([
+                min(result['needed'], task_coverage(task, prefix.intersection(result['accepted'])))
+                for task, result in zip(level['tasks'], row['tasks'])
+            ])
+        lower = max(task['needed'] for task in row['tasks'])
+        row['witness_bounds'] = dict(lower=lower, upper=len(witness),
+                                     exact=(lower if len(witness) == lower else None))
         report['levels'].append(row)
         report['r_combinations_checked'] += 1
     return report
+
+
+def runtime_valid(report):
+    return report['jvm_checked'] and not any(report[key] for key in
+        ('unreachable', 'balance_deviations', 'parity_deviations'))
+
+
+def run_jvm_audit(document, classpath=None, java='java'):
+    with tempfile.TemporaryDirectory(prefix='campaign-runtime-audit-') as temporary:
+        bundle, output = Path(temporary) / 'input.json', Path(temporary) / 'output.json'
+        bundle.write_text(json.dumps(document, ensure_ascii=False), encoding='utf-8')
+        paths = [str(bundle), str(output)]
+        command = ([java, '-cp', classpath, 'com.example.sostavslova.core.CampaignDatasetAudit', *paths]
+                   if classpath else
+                   ['bash', str(ROOT / 'gradlew'), '--offline', ':core:auditCampaign', '--console=plain',
+                    '--args=' + shlex.join(paths)])
+        process = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+        result = json.loads(output.read_text(encoding='utf-8')) if output.is_file() else None
+        return result, process.returncode, (process.stdout + process.stderr)[-4000:]
+
+
+def validate_explicit_runtime(args, profile, manifest=None):
+    """Audit the same gameplay in both modes. Only the installed path verifies rights."""
+    from tools.build_owned_hints import encoded, t4_tasks, verify
+    from tools.owned_hints_rights import exact, read_json
+    from tools.install_short15_package import verify_familiarity
+
+    strict = manifest is not None
+    campaign = read_json(args.campaign)
+    words = args.words.read_text(encoding='utf-8').splitlines()
+    if not words or words != sorted(set(words)):
+        raise ValueError('Expected a nonempty sorted dictionary without duplicates')
+    category_path = getattr(args, 'category_words', None)
+    paths = dict(candidate=args.campaign, words=args.words, familiarity=args.familiarity, riddles=args.riddles)
+    if category_path is not None:
+        paths['category_words'] = category_path
+    inputs = {name: file_hash(path) for name, path in paths.items()}
+    if strict:
+        contract = getattr(args, 'owned_hints_contract', None)
+        if getattr(args, 'runtime_preview', False) or contract is None:
+            raise ValueError('Strict explicit runtime requires an approved owned-hints contract')
+        directory = args.manifest.parent
+        if any(path.resolve() != (directory / name).resolve() for path, name in (
+                (args.campaign, 'campaign.json'), (args.words, 'words.txt'),
+                (args.riddles, 'owned_riddles.json'), (args.familiarity, 'word_familiarity.txt'))):
+            raise ValueError('Strict runtime requires campaign, dictionary, riddles and familiarity in one staging directory')
+        source = manifest['campaign_source']
+        if (source['profile'] != profile['id'] or source['sha256'] != inputs['candidate']
+                or not exact(manifest['words'], len(words)) or manifest['sha256_words_txt'] != inputs['words']
+                or manifest['owned_riddles']['sha256'] != inputs['riddles']
+                or manifest['source']['license'] != 'CC-BY-SA-4.0'):
+            raise ValueError('Strict runtime dictionary, campaign or riddles integrity mismatch')
+        verify_familiarity(directory, manifest, len(words))
+        verify(directory, contract_path=contract, profile=profile['id'])
+        inputs.update(manifest=file_hash(args.manifest), owned_hints_contract=file_hash(contract))
+    scores = args.familiarity.read_text(encoding='utf-8').splitlines()
+    if len(scores) != len(words) or set(scores) - {'0', '1', '2', '3'}:
+        raise ValueError('Familiarity scores 0–3 must align with the dictionary')
+    familiar = {word for word, score in zip(words, scores) if score in {'2', '3'}}
+    category_words = read_json(category_path) if category_path is not None else None
+    report = validate_editorial_campaign(campaign, profile, words, category_words, familiar)
+    riddles = read_json(args.riddles)
+    texts = riddles['riddles']
+    targets = {word for task in t4_tasks(campaign) for word in task['targets']}
+    if (not exact({k: v for k, v in riddles.items() if k != 'riddles'},
+                  dict(schema='owned-riddles', version=1, license='CC0-1.0'))
+            or not isinstance(texts, dict) or set(texts) != targets
+            or any(not isinstance(text, str) or not text.strip() for text in texts.values())
+            or args.riddles.read_bytes() != encoded(riddles)):
+        raise ValueError('Expected canonical riddle payload with exactly the campaign T4 texts')
+    hints = {word: dict(forms=[word], related=[], definitions=[text]) for word, text in texts.items()}
+    if any(prepared_hint(word, hints[word]) != text for word, text in texts.items()):
+        raise ValueError('T4 texts must pass masking and formatting as actually displayed')
+    witnesses = [dict(number=row['number'], source=level['word'], words=row['witness'])
+                 for level, row in zip(campaign['levels'], report['levels'])]
+    report.update(schema='campaign-validation-v1', mode='installed-runtime' if strict else 'candidate-preview',
+                  installable=False, jvm_checked=False, unreachable=[], balance_deviations=[],
+                  parity_deviations=[], inputs=inputs, witnesses=witnesses,
+                  profile_sha256=campaign_profiles.digest(profile))
+    bundle = dict(campaign=campaign, dictionary=words, profile=profile['id'], hintInputs=hints, witnesses=witnesses)
+    jvm, code, detail = run_jvm_audit(bundle)
+    if jvm is not None:
+        compare_jvm(report, jvm, hints)
+        report['jvm']['witness_stars'] = jvm.get('witness_stars')
+        if jvm.get('witness_stars') != report['max_stars']:
+            issue(report, 'parity_deviations', 'jvm_witness', 'Witness did not reach all stars')
+        for row, other in zip(report['levels'], jvm['levels']):
+            if (other.get('witness_stars') != len(row['tasks']) or other.get('witness_no_hints') is not True
+                    or other.get('witness_progress') != row['witness_progress']
+                    or [task['coverage'] for task in row['tasks']] != [task.get('coverage') for task in other['tasks']]):
+                issue(report, 'parity_deviations', 'jvm_coverage', 'JVM/Python witness or coverage differs', row['number'])
+    if code or jvm is None:
+        issue(report, 'parity_deviations', 'jvm_execution', detail)
+    if any(file_hash(path) != inputs[name] for name, path in paths.items()):
+        raise ValueError('Runtime audit inputs changed during validation')
+    report['runtime_valid'] = runtime_valid(report)
+    report['installable'] = strict and report['runtime_valid']
+    return campaign, report
 
 
 def check_candidate_structure(path, profile_id=campaign_profiles.ALL_STARS_PROFILE, registry=campaign_profiles.CONFIG):
@@ -939,6 +1058,8 @@ def main():
                         help='Validate historical short15 installed runtime pools and JVM parity without the definition DB')
     mode.add_argument('--candidate-structure', action='store_true',
                       help='Strict Python/JVM structural validation before reachability and rights checks')
+    mode.add_argument('--candidate-preview', action='store_true',
+                      help='Audit explicit candidate gameplay before approval; always non-installable')
     parser.add_argument('--campaign', type=Path)
     parser.add_argument('--profile', choices=campaign_profiles.names(),
                         help='Версионированный профиль кампании (например, short15-release-v1); '
@@ -951,6 +1072,9 @@ def main():
     rights.add_argument('--runtime-preview', action='store_true',
                         help='Audit all-stars reachability before approval, without producing installable evidence')
     parser.add_argument('--words', type=Path, default=ROOT / 'data/words.txt')
+    parser.add_argument('--riddles', type=Path, help='Canonical T4 payload for explicit runtime audit')
+    parser.add_argument('--familiarity', type=Path, help='Dictionary-aligned familiarity scores for explicit runtime audit')
+    parser.add_argument('--category-words', type=Path, help='Editorial category-to-words JSON for T6')
     parser.add_argument('--previous-levels', type=Path, default=ROOT / 'data/levels.json')
     parser.add_argument('--database', type=Path, default=ROOT / 'data/lexical_data.json')
     parser.add_argument('--manifest', type=Path, default=ROOT / 'data/manifest.json')
@@ -982,27 +1106,49 @@ def main():
         except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as error:
             print(str(error), file=sys.stderr)
             return 2
-    if args.profile in campaign_profiles.EXPLICIT_LEVEL_COUNTS:
-        parser.error('New profiles require --candidate-structure or campaign_review_import.py --candidate')
+    explicit = args.profile in campaign_profiles.EXPLICIT_LEVEL_COUNTS
+    if explicit and args.jvm_classpath is not None:
+        parser.error('Explicit runtime checks use the repository Gradle audit')
+    if args.candidate_preview and (not explicit or args.riddles is None or args.familiarity is None):
+        parser.error('--candidate-preview requires an explicit --profile, --riddles and --familiarity')
+    if explicit and not (args.candidate_preview or args.installed_data):
+        parser.error('Explicit profiles require --candidate-preview, --installed-data or --candidate-structure')
+    if explicit and args.installed_data:
+        if args.owned_hints_contract is None:
+            parser.error('Strict explicit --installed-data requires --owned-hints-contract')
+        args.riddles = args.riddles or args.manifest.parent / 'owned_riddles.json'
+        args.familiarity = args.familiarity or args.manifest.parent / 'word_familiarity.txt'
     args.output.mkdir(parents=True, exist_ok=True)
     target = args.output / 'validated_campaign.json'
     # Remove old success BEFORE parsing or starting JVM. A failed rerun is fail-closed.
     target.unlink(missing_ok=True)
+    if explicit:
+        (args.output / 'witnesses.json').unlink(missing_ok=True)
     try:
-        candidate, report = validate_installed(args) if args.installed_data else run(args)
-    except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
+        if args.candidate_preview:
+            candidate, report = validate_explicit_runtime(args, campaign_profiles.get(args.profile))
+        else:
+            candidate, report = validate_installed(args) if args.installed_data else run(args)
+    except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as error:
         candidate = None
         report = dict(schema='campaign-validation-v1', installable=False, jvm_checked=False,
                       unreachable=[dict(code='input_error', level=None, task=None, reason=str(error))],
                       balance_deviations=[], parity_deviations=[])
-    report['status'] = 'valid' if report['installable'] and report['jvm_checked'] else 'invalid'
-    report['installable'] = report['status'] == 'valid' and report.get('mode') != 'runtime-preview'
+    if args.candidate_preview:
+        report['mode'] = 'candidate-preview'
+        report['installable'] = False
+    passed = report.get('runtime_valid', report['installable'] and report['jvm_checked'])
+    report['status'] = 'valid' if passed else 'invalid'
+    report['installable'] = passed and report['installable']
     (args.output / 'validation_report.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     for name in ('unreachable', 'balance_deviations', 'parity_deviations'):
         (args.output / (name + '.json')).write_text(json.dumps(report[name], ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     if report['installable']:
         # This is a checked COPY in build/, not an application installation.
         target.write_text(json.dumps(candidate, ensure_ascii=False, sort_keys=True, indent=2) + '\n', encoding='utf-8')
+    if 'witnesses' in report and passed:
+        (args.output / 'witnesses.json').write_text(
+            json.dumps(report['witnesses'], ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print(json.dumps({k: report[k] for k in ('status', 'installable', 'jvm_checked', 'unreachable',
                                            'balance_deviations', 'parity_deviations')}, ensure_ascii=False))
     return 0 if report['status'] == 'valid' else 2

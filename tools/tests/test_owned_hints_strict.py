@@ -3,6 +3,7 @@ from copy import deepcopy
 import hashlib
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -12,6 +13,7 @@ from tools.build_game_data import require_release_audit
 from tools.owned_hints import targets
 from tools.owned_hints_rights import read_json
 from tools.tests.test_short15_install import campaign_json, write_package
+import validate_campaign as validator
 
 
 def write(path, value):
@@ -171,6 +173,58 @@ class StrictOwnedHintsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Owner approval does not match'):
             self.verify()
 
+    def stage_explicit_package(self):
+        explicit = 'short10-all-stars-v1'
+        campaign = self.campaign
+        campaign['stages'] = []
+        campaign['levels'] = campaign['levels'][:10]
+        for level, suffix in zip(campaign['levels'], 'бвгджзийлм'):
+            level.pop('stage')
+            level['initialHintBudget'] = 3
+            if level['number'] not in (2, 3):
+                level['word'] = 'каротека' + suffix
+        campaign['introductions'] = validator.first_introductions(campaign)
+        write(self.campaign_path, campaign)
+        words_path = self.package / 'words.txt'
+        familiarity = self.package / 'word_familiarity.txt'
+        words = sorted(set(words_path.read_text().splitlines()) |
+                       {level['word'] for level in campaign['levels']} | {'ка'})
+        words_path.write_text('\n'.join(words) + '\n')
+        familiarity.write_bytes(b'2\n' * len(words))
+        manifest = read_json(self.manifest_path)
+        manifest.update(words=len(words), sha256_words_txt=owned.sha(words_path))
+        manifest['campaign_source'].update(profile=explicit, sha256=owned.sha(self.campaign_path),
+                                           levels=10, max_stars=12)
+        manifest['word_familiarity'].update(sha256=owned.sha(familiarity), words_sha256=owned.sha(words_path),
+                                            word_count=len(words))
+        write(self.manifest_path, manifest)
+        write(self.candidate_path, dict(read_json(self.candidate_path), campaign_sha256=owned.sha(self.campaign_path)))
+        write(self.index_path, dict(self.index, words_sha256=owned.sha(words_path),
+                                    candidate_sha256=owned.sha(self.candidate_path)))
+        bindings = dict(candidate_sha256=owned.sha(self.candidate_path), campaign_sha256=owned.sha(self.campaign_path),
+                        dictionary_words_sha256=owned.sha(words_path), category_index_sha256=owned.sha(self.index_path))
+        write(self.approval_path, dict(read_json(self.approval_path), **bindings))
+        write(self.audit_path, dict(read_json(self.audit_path), owner_approval_sha256=owned.sha(self.approval_path),
+                                    **bindings))
+        self.contract.update(candidate_sha256=owned.sha(self.candidate_path), index_sha256=owned.sha(self.index_path),
+                             campaign_sha256=owned.sha(self.campaign_path), approval_sha256=owned.sha(self.approval_path),
+                             audit_sha256=owned.sha(self.audit_path))
+        write(self.contract_path, self.contract)
+        owned.install(self.package, contract_path=self.contract_path, profile=explicit)
+        return SimpleNamespace(profile=explicit, campaign=self.campaign_path, words=words_path,
+            manifest=self.manifest_path, familiarity=familiarity, riddles=self.riddles_path,
+            owned_hints_contract=self.contract_path, category_words=None)
+
+    def test_explicit_runtime_checks_actual_owner_act_before_jvm(self):
+        args = self.stage_explicit_package()
+        self.assertEqual('approved', self.verify()['publication_status'])
+        write(self.approval_path, dict(read_json(self.approval_path), owner_confirms_rights=False))
+        write(self.contract_path, dict(self.contract, approval_sha256=owned.sha(self.approval_path)))
+        with patch.object(validator.subprocess, 'run') as jvm:
+            with self.assertRaisesRegex(ValueError, 'Owner approval does not match'):
+                validator.validate_installed(args)
+            jvm.assert_not_called()
+
     def test_runtime_and_manifest_are_compared_to_verified_data(self):
         original = read_json(self.riddles_path)
         for riddles in ({'катер': original['riddles']['катер']}, dict(original['riddles'], кот='Лишняя цель')):
@@ -262,4 +316,19 @@ class StrictOwnedHintsTest(unittest.TestCase):
             installer.verify_package(self.package, contract_path=self.contract_path)
         familiarity.unlink()
         with self.assertRaisesRegex(ValueError, 'word_familiarity.txt'):
+            installer.verify_package(self.package, contract_path=self.contract_path)
+
+    def test_preview_mode_is_rejected_even_with_strict_hashes_and_installable_flag(self):
+        self.write_reports()
+        report_path = self.package / 'validation_report.json'
+        report = read_json(report_path)
+        write(report_path, dict(report, mode='candidate-preview'))
+        self.write_checksums()
+        with self.assertRaisesRegex(ValueError, 'GEN-04'):
+            installer.verify_package(self.package, contract_path=self.contract_path)
+
+        self.write_reports()
+        write(self.package / 'simulation_report.json', dict(mode='candidate-preview', installable=False))
+        self.write_checksums('simulation_report.json')
+        with self.assertRaisesRegex(ValueError, 'preview'):
             installer.verify_package(self.package, contract_path=self.contract_path)
