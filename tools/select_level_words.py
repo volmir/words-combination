@@ -1538,9 +1538,9 @@ def main():
     parser.add_argument('--reports', type=Path, default=ROOT / 'build/reports')
     parser.add_argument('--policy', action='append', choices=list(PROVISIONAL_POLICY_ORDER),
                         help='STRICT или последовательность с повтором флага: сначала STRICT, затем SOFT-A/SOFT-B')
-    parser.add_argument('--profile', choices=campaign_profiles.names(),
-                        help='Версионированный профиль кампании (например, short15-release-v1); '
-                             'без него действует 30-уровневый конвейер')
+    parser.add_argument('--profile', choices=campaign_profiles.legacy_names(),
+                        help='Исторический short15; без флага действует 30-уровневый конвейер. '
+                             'Новые кампании: campaign_review_import.py --candidate')
     parser.add_argument('--pinned', type=Path,
                         help='JSON pinned-кандидата: точный порядок 15 исходников без поиска')
     parser.add_argument('--policy-sequence', action='store_true',

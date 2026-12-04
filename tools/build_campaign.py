@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pick_level_words as profiles
 import campaign_profiles
-from campaign_rules import t3_accepts, valid_exclusions
+from campaign_rules import t3_accepts, task_accepted, valid_exclusions
 import select_level_words as selection
 from build_dictionary import read_list, sha256_file
 from game_data_providers import atomic_json, json_digest
@@ -57,6 +57,7 @@ def schedule(config, profile=None):
     seen = Counter()
     if isinstance(profile, str):
         profile = campaign_profiles.get(profile)
+    campaign_profiles.legacy_only(profile)
     if profile is not None:
         rows = profile['schedule']
         for number in range(1, profile['levels'] + 1):
@@ -371,20 +372,7 @@ class CampaignBuilder:
 
     def accepted(self, source, task):
         """The runtime predicate, deliberately independent of uniqueness of assignments."""
-        t, words = task['type'], self.answers(source)
-        if t == 'T1':
-            return [w for w in words if len(w) >= self.count_min_length]
-        if t == 'T2':
-            return [w for w in words if len(w) >= self.count_min_length and w.startswith(task['letter'])]
-        if t == 'T3':
-            return [w for w in words if t3_accepts(task, w)]
-        if t == 'T4':
-            return sorted(task['targets'])
-        if t == 'T5':
-            return [w for w in words if len(w) >= task['minLength'] and w.endswith(task['ending'])]
-        if t == 'T6':
-            return sorted(task['words'])
-        return [w for w in words if task['letter'] in w]
+        return sorted(task_accepted(task, self.answers(source), self.count_min_length))
 
 
 def search(builder, selector, proposal):
@@ -597,9 +585,9 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', type=Path, default=CONFIG)
-    parser.add_argument('--profile', choices=campaign_profiles.names(),
-                        help='Версионированный профиль кампании (например, short15-release-v1); '
-                             'без него действует 30-уровневое расписание')
+    parser.add_argument('--profile', choices=campaign_profiles.legacy_names(),
+                        help='Исторический short15; без флага действует 30-уровневое расписание. '
+                             'Новые кампании: campaign_review_import.py --candidate')
     parser.add_argument('--profiles', type=Path)
     parser.add_argument('--proposal', type=Path, default=ROOT / 'build/reports/level_words_proposal.json')
     parser.add_argument('--words', type=Path, default=ROOT / 'data/words.txt')

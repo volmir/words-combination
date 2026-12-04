@@ -1,0 +1,514 @@
+{
+  "profile": "short10-all-stars-v1",
+  "campaign": {
+    "version": 2,
+    "countMinLength": 4,
+    "stages": [],
+    "levels": [
+      {
+        "number": 1,
+        "word": "каротекаб",
+        "initialHintBudget": 3,
+        "requiredStars": 1,
+        "tasks": [
+          {
+            "id": "l1-t1",
+            "type": "T1",
+            "n": 1
+          }
+        ]
+      },
+      {
+        "number": 2,
+        "word": "каротекав",
+        "initialHintBudget": 5,
+        "requiredStars": 4,
+        "tasks": [
+          {
+            "id": "l2-t1",
+            "type": "T1",
+            "n": 1
+          },
+          {
+            "id": "l2-t8",
+            "type": "T8",
+            "n": 2
+          },
+          {
+            "id": "l2-t9",
+            "type": "T9",
+            "n": 5
+          },
+          {
+            "id": "l2-t5",
+            "type": "T5",
+            "n": 2,
+            "minLength": 4,
+            "ending": "ра"
+          }
+        ]
+      },
+      {
+        "number": 3,
+        "word": "каротекаг",
+        "initialHintBudget": 4,
+        "requiredStars": 5,
+        "tasks": [
+          {
+            "id": "l3-t1",
+            "type": "T1",
+            "n": 1
+          },
+          {
+            "id": "l3-t8",
+            "type": "T8",
+            "n": 1,
+            "minLength": 6
+          },
+          {
+            "id": "l3-t6",
+            "type": "T6",
+            "n": 2,
+            "category": "animals",
+            "words": [
+              "кот",
+              "крот"
+            ]
+          },
+          {
+            "id": "l3-t3",
+            "type": "T3",
+            "minLength": 5,
+            "hintTarget": "карета",
+            "excludedWords": [
+              "карта"
+            ]
+          },
+          {
+            "id": "l3-t7",
+            "type": "T7",
+            "n": 3,
+            "letter": "р"
+          }
+        ],
+        "excludedHintTargets": [
+          "рак"
+        ]
+      },
+      {
+        "number": 4,
+        "word": "каротекад",
+        "initialHintBudget": 3,
+        "requiredStars": 3,
+        "tasks": [
+          {
+            "id": "l4-t1",
+            "type": "T1",
+            "n": 1
+          },
+          {
+            "id": "l4-t4",
+            "type": "T4",
+            "targets": [
+              "карта"
+            ]
+          },
+          {
+            "id": "l4-t2",
+            "type": "T2",
+            "n": 2,
+            "letter": "к"
+          }
+        ]
+      },
+      {
+        "number": 5,
+        "word": "каротекаж",
+        "initialHintBudget": 5,
+        "requiredStars": 2,
+        "tasks": [
+          {
+            "id": "l5-t1",
+            "type": "T1",
+            "n": 1
+          },
+          {
+            "id": "l5-t5",
+            "type": "T5",
+            "minLength": 5,
+            "ending": "та"
+          }
+        ]
+      },
+      {
+        "number": 6,
+        "word": "каротеказ",
+        "initialHintBudget": 4,
+        "requiredStars": 1,
+        "tasks": [
+          {
+            "id": "l6-t1",
+            "type": "T1",
+            "n": 1
+          }
+        ]
+      },
+      {
+        "number": 7,
+        "word": "каротекаи",
+        "initialHintBudget": 3,
+        "requiredStars": 1,
+        "tasks": [
+          {
+            "id": "l7-t1",
+            "type": "T1",
+            "n": 1
+          }
+        ]
+      },
+      {
+        "number": 8,
+        "word": "каротекай",
+        "initialHintBudget": 5,
+        "requiredStars": 1,
+        "tasks": [
+          {
+            "id": "l8-t1",
+            "type": "T1",
+            "n": 1
+          }
+        ]
+      },
+      {
+        "number": 9,
+        "word": "каротекал",
+        "initialHintBudget": 4,
+        "requiredStars": 1,
+        "tasks": [
+          {
+            "id": "l9-t1",
+            "type": "T1",
+            "n": 1
+          }
+        ]
+      },
+      {
+        "number": 10,
+        "word": "каротекам",
+        "initialHintBudget": 3,
+        "requiredStars": 1,
+        "tasks": [
+          {
+            "id": "l10-t1",
+            "type": "T1",
+            "n": 1
+          }
+        ]
+      }
+    ],
+    "introductions": [
+      {
+        "type": "T1",
+        "taskId": "l1-t1",
+        "levelNumber": 1
+      },
+      {
+        "type": "T8",
+        "taskId": "l2-t8",
+        "levelNumber": 2
+      },
+      {
+        "type": "T9",
+        "taskId": "l2-t9",
+        "levelNumber": 2
+      },
+      {
+        "type": "T5",
+        "taskId": "l2-t5",
+        "levelNumber": 2
+      },
+      {
+        "type": "T6",
+        "taskId": "l3-t6",
+        "levelNumber": 3
+      },
+      {
+        "type": "T3",
+        "taskId": "l3-t3",
+        "levelNumber": 3
+      },
+      {
+        "type": "T7",
+        "taskId": "l3-t7",
+        "levelNumber": 3
+      },
+      {
+        "type": "T4",
+        "taskId": "l4-t4",
+        "levelNumber": 4
+      },
+      {
+        "type": "T2",
+        "taskId": "l4-t2",
+        "levelNumber": 4
+      }
+    ]
+  },
+  "dictionary": [
+    "актора",
+    "ка",
+    "кара",
+    "карета",
+    "каротекаб",
+    "каротекав",
+    "каротекаг",
+    "каротекад",
+    "каротекаж",
+    "каротеказ",
+    "каротекаи",
+    "каротекай",
+    "каротекал",
+    "каротекам",
+    "карта",
+    "кора",
+    "кот",
+    "крот",
+    "кто",
+    "окатра",
+    "рак",
+    "тара",
+    "ток",
+    "тора"
+  ],
+  "categoryWords": {
+    "animals": [
+      "кот",
+      "крот",
+      "рак"
+    ]
+  },
+  "familiar": [
+    "кара",
+    "кора",
+    "тара",
+    "тора"
+  ],
+  "hintInputs": {
+    "карта": {
+      "forms": [
+        "карта"
+      ],
+      "related": [],
+      "definitions": [
+        "Плоский лист со схемой местности."
+      ]
+    }
+  },
+  "expectedAnswers": [
+    "актора",
+    "ка",
+    "кара",
+    "карета",
+    "карта",
+    "кора",
+    "кот",
+    "крот",
+    "кто",
+    "окатра",
+    "рак",
+    "тара",
+    "ток",
+    "тора"
+  ],
+  "expectedTasks": {
+    "l1-t1": {
+      "accepted": [
+        "актора",
+        "кара",
+        "карета",
+        "карта",
+        "кора",
+        "крот",
+        "окатра",
+        "тара",
+        "тора"
+      ],
+      "needed": 1
+    },
+    "l2-t5": {
+      "accepted": [
+        "актора",
+        "кара",
+        "кора",
+        "окатра",
+        "тара",
+        "тора"
+      ],
+      "needed": 2
+    },
+    "l2-t8": {
+      "accepted": [
+        "актора",
+        "карета",
+        "карта",
+        "окатра"
+      ],
+      "needed": 2
+    },
+    "l2-t9": {
+      "accepted": [
+        "актора",
+        "кара",
+        "карета",
+        "карта",
+        "кора",
+        "кот",
+        "крот",
+        "кто",
+        "окатра",
+        "рак",
+        "тара",
+        "ток",
+        "тора"
+      ],
+      "needed": 5
+    },
+    "l3-t3": {
+      "accepted": [
+        "актора",
+        "карета",
+        "окатра"
+      ],
+      "needed": 1
+    },
+    "l3-t6": {
+      "accepted": [
+        "кот",
+        "крот"
+      ],
+      "needed": 2
+    },
+    "l3-t7": {
+      "accepted": [
+        "актора",
+        "кара",
+        "карета",
+        "карта",
+        "кора",
+        "крот",
+        "окатра",
+        "рак",
+        "тара",
+        "тора"
+      ],
+      "needed": 3
+    },
+    "l3-t8": {
+      "accepted": [
+        "актора",
+        "карета",
+        "окатра"
+      ],
+      "needed": 1
+    },
+    "l4-t4": {
+      "accepted": [
+        "карта"
+      ],
+      "needed": 1
+    },
+    "l4-t2": {
+      "accepted": [
+        "кара",
+        "карета",
+        "карта",
+        "кора",
+        "крот"
+      ],
+      "needed": 2
+    },
+    "l5-t5": {
+      "accepted": [
+        "карета",
+        "карта"
+      ],
+      "needed": 1
+    }
+  },
+  "expectedT9Witness": [
+    "актора",
+    "кара",
+    "окатра",
+    "рак",
+    "тара"
+  ],
+  "negative": [
+    {
+      "level": 1,
+      "field": "initialHintBudget",
+      "value": "3",
+      "pythonError": "initialHintBudget",
+      "jvmError": "initialHintBudget"
+    },
+    {
+      "level": 1,
+      "field": "word",
+      "value": "кароте",
+      "pythonError": "length 8..13",
+      "jvmError": "8..13"
+    },
+    {
+      "level": 2,
+      "field": "requiredStars",
+      "value": 3,
+      "pythonError": "R=M",
+      "jvmError": "R must equal"
+    },
+    {
+      "level": 2,
+      "task": "l2-t9",
+      "field": "n",
+      "value": 6,
+      "pythonError": "coverage 5 < 6",
+      "jvmError": "Task individually unreachable",
+      "reachability": true
+    },
+    {
+      "level": 2,
+      "task": "l2-t8",
+      "field": "minLength",
+      "value": 4,
+      "pythonError": "5 or 6",
+      "jvmError": "5 or 6"
+    },
+    {
+      "level": 2,
+      "task": "l2-t5",
+      "field": "n",
+      "value": 3,
+      "pythonError": "1 or 2",
+      "jvmError": "1 or 2"
+    },
+    {
+      "level": 3,
+      "task": "l3-t6",
+      "field": "words",
+      "value": [
+        "ка",
+        "кот"
+      ],
+      "pythonError": "invalid or excluded",
+      "jvmError": "canonical game word"
+    },
+    {
+      "level": 4,
+      "task": "l4-t4",
+      "field": "targets",
+      "value": [
+        "ка"
+      ],
+      "pythonError": "invalid or excluded",
+      "jvmError": "canonical game word"
+    }
+  ]
+}

@@ -27,8 +27,10 @@ import sys
 from xml.etree import ElementTree as ET
 from zipfile import BadZipFile, ZipFile
 
+import campaign_profiles
 from campaign_profiles import ALL_STARS_PROFILE, has_all_stars
-from campaign_rules import t3_accepts, valid_exclusions
+from campaign_rules import t3_accepts, task_accepted, task_coverage, task_needed, valid_exclusions
+from game_data_providers import atomic_json
 
 
 NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
@@ -659,23 +661,17 @@ def _validate_candidate(campaign: dict, original_campaign: dict, dictionary: set
             kind = task.get("type")
             if kind not in {f"T{i}" for i in range(1, 8)}:
                 raise ValueError(f"{task_id}: неизвестный тип задания")
-            accepted: set[str]
-            if kind == "T1":
-                accepted = {word for word in available if len(word) >= count_min}
-            elif kind == "T2":
+            if kind in {"T2", "T7"}:
                 letter = task.get("letter")
                 if (not isinstance(letter, str) or letter != word_norm(letter)
                         or len(letter) != 1 or letter not in source):
-                    raise ValueError(f"{task_id}: буква T2 отсутствует в исходнике")
-                accepted = {word for word in available
-                            if len(word) >= count_min and word.startswith(letter)}
+                    raise ValueError(f"{task_id}: буква {kind} отсутствует в исходнике")
             elif kind == "T3":
                 min_length = task.get("minLength")
                 if type(min_length) is not int or not 3 <= min_length <= len(source):
                     raise ValueError(f"{task_id}: неверная minLength T3")
                 if not valid_exclusions(task.get("excludedWords", []), available):
                     raise ValueError(f"{task_id}: неверный список excludedWords")
-                accepted = {word for word in available if t3_accepts(task, word)}
                 target = task.get("hintTarget")
                 if not isinstance(target, str) or not target:
                     raise ValueError(f"{task_id}: отсутствует цель T3")
@@ -690,7 +686,6 @@ def _validate_candidate(campaign: dict, original_campaign: dict, dictionary: set
                 if set(normalized).intersection(excluded):
                     raise ValueError(f"{task_id}: назначена исключённая цель T4")
                 assigned_targets.extend((task_id, target) for target in normalized)
-                accepted = set(normalized)
             elif kind == "T5":
                 ending = task.get("ending")
                 min_length = task.get("minLength")
@@ -698,8 +693,6 @@ def _validate_candidate(campaign: dict, original_campaign: dict, dictionary: set
                         or not 2 <= len(ending) <= 4 or type(min_length) is not int
                         or not 3 <= min_length <= len(source)):
                     raise ValueError(f"{task_id}: неверные окончание/длина T5")
-                accepted = {word for word in available
-                            if len(word) >= min_length and word.endswith(ending)}
             elif kind == "T6":
                 if not isinstance(task.get("category"), str) or not task["category"]:
                     raise ValueError(f"{task_id}: нет категории T6")
@@ -709,13 +702,7 @@ def _validate_candidate(campaign: dict, original_campaign: dict, dictionary: set
                 normalized = [word_norm(word) for word in words]
                 if set(normalized).intersection(excluded):
                     raise ValueError(f"{task_id}: назначена исключённая цель T6")
-                accepted = set(normalized)
-            else:  # T7
-                letter = task.get("letter")
-                if (not isinstance(letter, str) or letter != word_norm(letter)
-                        or len(letter) != 1 or letter not in source):
-                    raise ValueError(f"{task_id}: буква T7 отсутствует в исходнике")
-                accepted = {word for word in available if letter in word}
+            accepted = task_accepted(task, available, count_min)
             accepted_by_task[task_id] = accepted
             if kind in {"T1", "T2", "T6", "T7"}:
                 threshold = task.get("n")
@@ -744,10 +731,8 @@ def _validate_candidate(campaign: dict, original_campaign: dict, dictionary: set
             for task in chosen:
                 union.update(accepted_by_task[task["id"]])
             for task in chosen:
-                kind = task["type"]
-                needed = (len(task.get("targets", [])) if kind == "T4"
-                          else 1 if kind in {"T3", "T5"} else task.get("n"))
-                if type(needed) is not int or len(union & accepted_by_task[task["id"]]) < needed:
+                needed = task_needed(task)
+                if type(needed) is not int or task_coverage(task, union & accepted_by_task[task["id"]]) < needed:
                     raise ValueError(
                         f"Уровень {number}: набор R не достигает задания {task['id']}")
 
@@ -850,6 +835,8 @@ def stage(root: Path, snapshot_path: Path, workbook_path: Path, out: Path,
         root, snapshot_path, workbook_path, snapshot,
         expected_workbook_sha256, expected_snapshot_sha256)
     installed_profile = (manifest.get("campaign_source") or {}).get("profile")
+    if {installed_profile, profile} & campaign_profiles.EXPLICIT_LEVEL_COUNTS.keys():
+        raise ValueError("Книга правок поддерживает исторический short15. Укажите --candidate для нового профиля")
     if installed_profile == ALL_STARS_PROFILE and profile not in (None, installed_profile):
         raise ValueError("Для действующей кампании требуется строгий профиль R=M")
     profile = profile or installed_profile or "short15-release-v1"
@@ -929,13 +916,69 @@ def stage(root: Path, snapshot_path: Path, workbook_path: Path, out: Path,
     return report
 
 
+def stage_editorial(root: Path, source: Path, words_path: Path, out: Path, *,
+                    profile_id: str, registry=campaign_profiles.CONFIG,
+                    category_words_path: Path | None = None, familiarity_path: Path | None = None) -> dict:
+    """Assemble a candidate with explicit inputs and persist its independent recount."""
+    from validate_campaign import first_introductions, validate_editorial_campaign
+
+    root = root.resolve()
+    output = _resolve(root, out).resolve()
+    _ensure_output(root, output)
+    paths = dict(editorial_source=source, words=words_path, profiles=registry,
+                 category_keys=campaign_profiles.CATEGORIES)
+    if category_words_path is not None:
+        paths["category_words"] = category_words_path
+    if familiarity_path is not None:
+        paths["familiarity"] = familiarity_path
+    paths = {name: _resolve(root, path) for name, path in paths.items()}
+    candidate_path = output / "campaign.candidate.json"
+    report_path = output / "campaign_validation.json"
+    if any(path.resolve() in {candidate_path.resolve(), report_path.resolve()} for path in paths.values()):
+        raise ValueError("Редакционные входы и выходы должны находиться в разных файлах")
+    profile = campaign_profiles.get(profile_id, paths["profiles"])
+    if not campaign_profiles.is_explicit(profile):
+        raise ValueError("Для --candidate требуется новый явный профиль")
+    campaign = json.loads(paths["editorial_source"].read_bytes())
+    campaign.setdefault("stages", [])
+    if "introductions" not in campaign:
+        campaign["introductions"] = first_introductions(campaign)
+    words = paths["words"].read_text(encoding="utf-8").splitlines()
+    if words != sorted(set(words)):
+        raise ValueError("Ожидается отсортированный словарь без повторов")
+    category_words = (json.loads(paths["category_words"].read_bytes()) if "category_words" in paths else None)
+    familiar = set()
+    if "familiarity" in paths:
+        scores = paths["familiarity"].read_text(encoding="utf-8").splitlines()
+        if len(words) != len(scores) or set(scores) - {"0", "1", "2", "3"}:
+            raise ValueError("Частотные метки 0–3 должны соответствовать строкам словаря")
+        familiar = {word for word, score in zip(words, scores) if score in {"2", "3"}}
+    report = validate_editorial_campaign(campaign, profile, words, category_words, familiar)
+    campaign.setdefault("maxStars", report["max_stars"])
+    report.update(status="editorial-candidate", installable=False,
+                  profile_sha256=campaign_profiles.digest(profile),
+                  inputs={name: sha256_file(path) for name, path in paths.items()})
+    atomic_json(candidate_path, campaign)
+    report["candidate_sha256"] = sha256_file(candidate_path)
+    atomic_json(report_path, report)
+    return report
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, epilog="Для нового явного профиля передайте --candidate, --profile и --words. "
+        "Тематическим заданиям нужен --category-words, T5 на два ответа требует --familiarity.")
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="корень проекта")
-    parser.add_argument("--snapshot", required=True, type=Path,
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--snapshot", type=Path,
                         help="JSON-снимок из tools/campaign_review_export.py")
-    parser.add_argument("--workbook", required=True, type=Path,
+    source.add_argument("--candidate", type=Path, help="редакционный JSON нового профиля")
+    parser.add_argument("--workbook", type=Path,
                         help="редактируемая книга CAMPAIGN_REVIEW_15.xlsx")
+    parser.add_argument("--words", type=Path, help="отсортированный словарь кандидата для --candidate")
+    parser.add_argument("--profiles", type=Path, help="реестр профилей JSON для --candidate")
+    parser.add_argument("--category-words", type=Path, help="JSON-объект с полными списками слов по ключам T6")
+    parser.add_argument("--familiarity", type=Path, help="файл частотных меток, выровненный по --words")
     parser.add_argument("--output", required=True, type=Path,
                         help="отдельный staging-каталог (не data/)")
     parser.add_argument("--expected-workbook-sha256", "--workbook-sha256",
@@ -950,6 +993,26 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--validator", type=Path,
                         help="путь к tools/validate_campaign.py (для тестов/локальной копии)")
     args = parser.parse_args(argv)
+    if args.candidate is not None:
+        if args.profile is None or args.words is None:
+            parser.error("--candidate требует --profile и --words")
+        if any((args.workbook, args.expected_workbook_sha256, args.expected_snapshot_sha256,
+                args.validate, args.validator)):
+            parser.error("Параметры исторического импорта книги требуют --snapshot")
+        try:
+            report = stage_editorial(
+                args.root, args.candidate, args.words, args.output, profile_id=args.profile,
+                registry=args.profiles or campaign_profiles.CONFIG,
+                category_words_path=args.category_words, familiarity_path=args.familiarity)
+        except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as error:
+            parser.exit(2, f"ERROR: {error}\n")
+        print(json.dumps({key: report[key] for key in ("status", "profile", "max_stars",
+                                                      "candidate_sha256", "installable")}, ensure_ascii=False))
+        return 0
+    if args.workbook is None:
+        parser.error("--snapshot требует --workbook")
+    if any((args.words, args.profiles, args.category_words, args.familiarity)):
+        parser.error("--words, --profiles, --category-words и --familiarity требуют --candidate")
     try:
         report = stage(
             args.root, args.snapshot, args.workbook, args.output,

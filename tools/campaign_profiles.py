@@ -44,13 +44,32 @@ def load(path=CONFIG):
         raise ValueError('Неизвестная схема реестра профилей')
     if not isinstance(document.get('profiles'), dict) or not document['profiles']:
         raise ValueError('Реестр профилей пуст')
-    for key, profile in document['profiles'].items():
-        if not isinstance(profile, dict) or profile.get('id') != key:
-            raise ValueError('Профиль не совпадает с ключом реестра: ' + str(key))
+    for section in ('profiles', 'explicit_profiles'):
+        entries = document.get(section, {})
+        if not isinstance(entries, dict):
+            raise ValueError('Ожидался объект ' + section)
+        for key, profile in entries.items():
+            if not isinstance(profile, dict) or profile.get('id') != key:
+                raise ValueError('Профиль не совпадает с ключом реестра: ' + str(key))
     return document
 
 
 ALL_STARS_PROFILE = 'short15-all-stars-v1'
+EXPLICIT_LEVEL_COUNTS = {
+    'short10-all-stars-v1': 10,
+    'normal15-all-stars-v1': 15,
+    'long20-all-stars-v1': 20,
+}
+
+
+def is_explicit(profile):
+    return profile['id'] in EXPLICIT_LEVEL_COUNTS
+
+
+def legacy_only(profile):
+    if profile is not None and is_explicit(profile):
+        raise ValueError('Исторический конвейер 30/short15. Для нового профиля используйте '
+                         'campaign_review_import.py --candidate.')
 
 
 def has_all_stars(level):
@@ -62,6 +81,12 @@ def has_all_stars(level):
 def get(name, path=CONFIG):
     """Проверенный профиль по ID; возвращает независимую копию."""
     document = load(path)
+    if name in EXPLICIT_LEVEL_COUNTS:
+        profile = document.get('explicit_profiles', {}).get(name)
+        if profile is None:
+            raise ValueError('Явный профиль отсутствует в реестре: ' + name)
+        validate_profile(profile)
+        return profile
     base_name = 'short15-release-v1' if name == ALL_STARS_PROFILE else name
     if base_name not in document['profiles']:
         raise ValueError('Неизвестный профиль кампании: ' + str(name))
@@ -77,6 +102,10 @@ def get(name, path=CONFIG):
 
 
 def names(path=CONFIG):
+    return [*legacy_names(path), *load(path).get('explicit_profiles', {})]
+
+
+def legacy_names(path=CONFIG):
     return [*load(path)['profiles'], ALL_STARS_PROFILE]
 
 
@@ -104,7 +133,18 @@ def expanded_stages(stages):
 
 
 def validate_profile(profile):
-    """Структурная проверка профиля: 15 уровней, 6 этапов, гибкое расписание."""
+    """Проверить структуру явного или исторического профиля."""
+    if is_explicit(profile):
+        levels = EXPLICIT_LEVEL_COUNTS[profile['id']]
+        if type(profile.get('levels')) is not int or profile['levels'] != levels:
+            raise ValueError(f'Профиль {profile["id"]} требует {levels} уровней')
+        expected = {'source_min_length': 8, 'source_max_length': 13}
+        if profile.get('thresholds') != expected or any(
+                type(value) is not int for value in profile['thresholds'].values()):
+            raise ValueError('Новые профили требуют длину исходника 8–13 букв')
+        if profile.get('require_t1_progression') is not (levels != 15):
+            raise ValueError('Короткая и Длинная требуют T1 в каждом уровне и только T1 на первом')
+        return True
     levels = profile['levels']
     if type(levels) is not int or levels != 15:
         raise ValueError('Профиль поддерживает ровно 15 уровней')
@@ -291,6 +331,7 @@ def selection_config_for(name, base, path=CONFIG):
     предложение GEN-02 оставалось воспроизводимым вместе с профилем.
     """
     profile = get(name, path)
+    legacy_only(profile)
     config = deepcopy(base)
     config['profile_id'] = profile['id']
     config['profile_sha256'] = digest(profile)
@@ -328,6 +369,7 @@ def selection_config_for(name, base, path=CONFIG):
 def simulation_config_for(name, base, path=CONFIG):
     """Эффективный конфиг GEN-04/05: общая модель и бюджеты, цели из профиля."""
     profile = get(name, path)
+    legacy_only(profile)
     config = deepcopy(base)
     config['profile'] = dict(id=profile['id'], digest=digest(profile),
                              levels=profile['levels'], max_stars=profile['max_stars'],
@@ -364,6 +406,19 @@ def diagnostics(name, path=CONFIG):
     """Воспроизводимый JSON готовности профиля: ID, digest, SHA входов и пороги."""
     profile = get(name, path)
     thresholds = profile['thresholds']
+    if is_explicit(profile):
+        from campaign_rules import (COUNT_MIN_LENGTH, MIN_ACHIEVEMENT_SHARE_LENGTH,
+                                    MIN_HINT_EARNING_LENGTH, MIN_HINT_TARGET_LENGTH,
+                                    MIN_INPUT_LENGTH, MIN_TASK_LENGTH)
+        return {
+            'schema': 'campaign-profile-diagnostic-v1',
+            'profile': {**profile, 'digest': digest(profile)},
+            'source_sha256': {'campaign_profiles': profiles_file_sha256(path)},
+            'thresholds': dict(input=MIN_INPUT_LENGTH, task=MIN_TASK_LENGTH, count=COUNT_MIN_LENGTH,
+                               hint_target=MIN_HINT_TARGET_LENGTH, hint_earning=MIN_HINT_EARNING_LENGTH,
+                               achievement_share=MIN_ACHIEVEMENT_SHARE_LENGTH),
+            'assembly': 'campaign_review_import.py --candidate',
+        }
     return {
         'schema': 'campaign-profile-diagnostic-v1',
         'profile': {

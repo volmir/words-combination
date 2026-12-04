@@ -413,8 +413,9 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', type=Path, default=simulation.CONFIG)
-    parser.add_argument('--profile', choices=campaign_profiles.names(),
-                        help='Версионированный профиль кампании; без него действует 30/100-контракт')
+    parser.add_argument('--profile', choices=campaign_profiles.legacy_names(),
+                        help='Исторический short15; без флага действует 30/100-контракт. '
+                             'Новые редакционные кампании: campaign_review_import.py --candidate')
     parser.add_argument('--approved-package', type=Path, help='Утверждённый пакет R=M, проверяемый игровыми правилами')
     parser.add_argument('--owned-hints-contract', type=Path, help='Контракт прав утверждённого пакета')
     parser.add_argument('--campaign', type=Path, default=ROOT / 'build/reports/campaign/campaign.json')

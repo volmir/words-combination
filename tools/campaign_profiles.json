@@ -4,6 +4,26 @@
     "id": "release-30",
     "note": "Действующее 30/100-расписание живёт в tools/level_selection_config.json, tools/campaign_config.json и tools/campaign_simulation_config.json и остаётся поведением по умолчанию без --profile. Этот ключ только описывает происхождение."
   },
+  "explicit_profiles": {
+    "short10-all-stars-v1": {
+      "id": "short10-all-stars-v1",
+      "levels": 10,
+      "thresholds": {"source_min_length": 8, "source_max_length": 13},
+      "require_t1_progression": true
+    },
+    "normal15-all-stars-v1": {
+      "id": "normal15-all-stars-v1",
+      "levels": 15,
+      "thresholds": {"source_min_length": 8, "source_max_length": 13},
+      "require_t1_progression": false
+    },
+    "long20-all-stars-v1": {
+      "id": "long20-all-stars-v1",
+      "levels": 20,
+      "thresholds": {"source_min_length": 8, "source_max_length": 13},
+      "require_t1_progression": true
+    }
+  },
   "profiles": {
     "short15-release-v1": {
       "id": "short15-release-v1",

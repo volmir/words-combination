@@ -20,6 +20,7 @@
 | `MULTI_CAMPAIGN_CONCEPT.md` | утверждённый базис следующего обновления; не текущая спецификация runtime | — |
 | `MULTI_CAMPAIGN_AUDIT.md` | технический аудит и исходная архитектура следующего обновления | — |
 | `multi_campaign/MECHANICS_OPTIONS.md` | аналитика механик T1–T9 и пул исходников MC-A03 | — |
+| `multi_campaign/MC-E10.md` | редакционная сборка кампаний по явным профилям | — |
 | `dictionary_campaign_review/INT-03.md` | установка и проверка текущего пакета | — |
 | `dictionary_campaign_review/BAL-08.md` | проверка полного маршрута и интерфейса установленной кампании | — |
 | `dictionary_campaign_review/INT-04.md` | воспроизводимость и регрессии текущего пакета | — |

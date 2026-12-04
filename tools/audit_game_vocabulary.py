@@ -20,7 +20,7 @@ import tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from campaign_rules import t3_accepts
+from campaign_rules import task_accepted, task_coverage, task_needed
 
 ROOT = Path(__file__).resolve().parents[1]
 ALPHABET = "абвгдежзийклмнопрстуфхцчшщъыьэюя"
@@ -206,35 +206,6 @@ def answers_for(source: str, dictionary: set[str], minimum: int = 3) -> set[str]
     }
 
 
-def task_needed(task: dict) -> int:
-    if task["type"] == "T4":
-        return len(task["targets"])
-    if task["type"] in ("T3", "T5"):
-        return 1
-    return task["n"]
-
-
-def task_accepted(task: dict, answers: set[str], count_min_length: int) -> set[str]:
-    kind = task["type"]
-    if kind == "T1":
-        return {word for word in answers if len(word) >= count_min_length}
-    if kind == "T2":
-        return {word for word in answers
-                if len(word) >= count_min_length and word.startswith(task["letter"])}
-    if kind == "T3":
-        return {word for word in answers if t3_accepts(task, word)}
-    if kind == "T4":
-        return answers & set(task["targets"])
-    if kind == "T5":
-        return {word for word in answers
-                if len(word) >= task["minLength"] and word.endswith(task["ending"])}
-    if kind == "T6":
-        return answers & set(task["words"])
-    if kind == "T7":
-        return {word for word in answers if task["letter"] in word}
-    raise ValueError("Неизвестный тип задания: " + str(kind))
-
-
 def task_parameter(task: dict) -> str:
     kind = task["type"]
     if kind == "T1":
@@ -323,15 +294,16 @@ def build_report(dictionary: set[str], campaign: dict, config: dict, inputs=None
         for task in level["tasks"]:
             accepted = task_accepted(task, answers, count_min_length)
             needed = task_needed(task)
-            margin = len(accepted) - needed
+            coverage = task_coverage(task, accepted)
+            margin = coverage - needed
             row = {
                 "id": task["id"],
                 "type": task["type"],
                 "parameter": task_parameter(task),
                 "needed": needed,
-                "count": len(accepted),
+                "count": coverage,
                 "margin": margin,
-                "threshold_share": round(needed / len(accepted), 6) if accepted else None,
+                "threshold_share": round(needed / coverage, 6) if coverage else None,
                 "exact_target": task["type"] == "T4",
             }
             rows.append(row)

@@ -15,21 +15,19 @@ import tempfile
 
 from hint_text import prepare
 import campaign_profiles
-from campaign_rules import t3_accepts, valid_exclusions
+from campaign_rules import (ALPHABET, COUNT_MIN_LENGTH, MAX_WORD_LENGTH, MIN_HINT_TARGET_LENGTH,
+                            MIN_INPUT_LENGTH, MIN_TASK_LENGTH, T8_DEFAULT_MIN_LENGTH, TASK_TYPES,
+                            normalize, t3_accepts, task_accepted, task_coverage, task_needed,
+                            task_witness, valid_exclusions)
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-ALPHABET = 'абвгдежзийклмнопрстуфхцчшщъыьэюя'
 BANNED = {'прелюбодейка', 'брудершафт', 'праймериз'}
 PREFERRED = {'хлопкопункт', 'реввоенсовет', 'селитроварня'}
 HARD_LABELS = {'offensive', 'proper_name', 'productive_diminutive'}
 PREFERRED_LABELS = {'rare', 'historical', 'obsolete', 'restricted_usage', 'abbreviation', 'specialist'}
 CURVES = {'T1': (6, 22), 'T2': (3, 7), 'T3': (5, 9), 'T5': (5, 8), 'T6': (3, 5), 'T7': (3, 5)}
 BANDS = [(40, 300), (70, 380), (100, 460), (130, 540), (160, 620), (250, 700)]
-
-
-def normalize(word):
-    return ''.join(c for c in word.lower().replace('ё', 'е') if c in ALPHABET)
 
 
 def digest(value):
@@ -45,11 +43,11 @@ def file_hash(path):
     return h.hexdigest()
 
 
-def answers_for(source, dictionary):
+def answers_for(source, dictionary, minimum=MIN_INPUT_LENGTH):
     """Counter subtraction, independent of GEN-01 index and GEN-03 predicates."""
     source = normalize(source)
     counts = Counter(source)
-    return {w for raw in dictionary if 3 <= len(w := normalize(raw)) <= 30
+    return {w for raw in dictionary if minimum <= len(w := normalize(raw)) <= MAX_WORD_LENGTH
             and w != source and not (Counter(w) - counts)}
 
 
@@ -58,23 +56,15 @@ def prepared_hint(word, row):
                  if (text := prepare(word, definition, row.get('forms', []), row.get('related', []))) is not None), None)
 
 
-def task_answers(task, answers, category, count_min_length=4, excluded_hint_targets=()):
+def task_answers(task, answers, category=None, count_min_length=COUNT_MIN_LENGTH, excluded_hint_targets=()):
+    """Historical GEN-04 independently recounts T6 via its lexical category provider."""
     kind = task['type']
-    if kind == 'T1':
-        return {w for w in answers if len(w) >= count_min_length}
-    if kind == 'T2':
-        return {w for w in answers if len(w) >= count_min_length and w.startswith(task['letter'])}
-    if kind == 'T3':
-        return {w for w in answers if t3_accepts(task, w)}
-    if kind == 'T4':
-        return answers & set(map(normalize, task['targets']))
-    if kind == 'T5':
-        return {w for w in answers if len(w) >= task['minLength'] and w.endswith(task['ending'])}
-    if kind == 'T6':
-        return {w for w in answers if category(w) == task['category'] and w not in excluded_hint_targets}
-    if kind == 'T7':
-        return {w for w in answers if task['letter'] in w}
-    raise ValueError('Unknown task type: ' + str(kind))
+    if category is not None and kind == 'T6':
+        task = {**task, 'words': [word for word in answers if category(word) == task['category']
+                                 and word not in excluded_hint_targets]}
+    elif category is not None and kind == 'T4':
+        task = {**task, 'targets': list(map(normalize, task['targets']))}
+    return task_accepted(task, answers, count_min_length)
 
 
 def issue(report, bucket, code, reason, level=None, task=None):
@@ -119,6 +109,7 @@ def validate(campaign, dictionary, payload, hints, previous, production=True, en
     """
     if isinstance(profile, str):
         profile = campaign_profiles.get(profile)
+    campaign_profiles.legacy_only(profile)
     report = dict(schema='campaign-validation-v1', installable=True, unreachable=[],
                   balance_deviations=[], parity_deviations=[], levels=[], r_combinations_checked=0,
                   jvm_checked=False, t4_quality=[], t6_quality=[])
@@ -257,7 +248,7 @@ def validate(campaign, dictionary, payload, hints, previous, production=True, en
             bad('task_types', 'Unexpected types for stage', n)
         if stage == 6:
             master_rows.append(set(kinds))
-        answers = answers_for(source, words)
+        answers = answers_for(source, words, minimum=MIN_TASK_LENGTH)
         if not check_exclusions(report, level, answers):
             continue
         excluded = set(level.get('excludedHintTargets', ()))
@@ -281,7 +272,7 @@ def validate(campaign, dictionary, payload, hints, previous, production=True, en
             if kind not in {f'T{i}' for i in range(1, 8)}:
                 fail('task_type', 'Unknown type: ' + str(kind))
                 continue
-            needed = task.get('n', len(task.get('targets', [])) if kind == 'T4' else 1)
+            needed = task_needed(task)
             param = task.get('minLength' if kind in ('T3', 'T5') else 'n')
             if profile is None and kind != 'T4':
                 start, end = CURVES[kind]
@@ -410,7 +401,7 @@ def validate(campaign, dictionary, payload, hints, previous, production=True, en
                     fail('rare_letter', f'Expected rarest feasible letter={rarest}, got {task["letter"]}')
             row['tasks'].append(dict(id=key, accepted=sorted(accepted), needed=needed,
                                      reserve=sorted(pool), reserve_required=minimum,
-                                     witness=sorted(accepted)[:needed]))
+                                     witness=task_witness(task, accepted)))
         # Monotone predicates: union of individual witnesses completes ANY chosen R;
         # simultaneous completions are allowed, so exact equality to R is not required.
         if type(r) is int and 1 <= r <= len(row['tasks']):
@@ -604,11 +595,11 @@ def validate_installed(args):
     This checks legal answer reserves, not the historical recognizability audit.
     The original GEN-04 mode and its semantic checks remain separate.
     """
-    from audit_game_vocabulary import answers_for, task_accepted, task_needed
     campaign = json.loads(args.campaign.read_text(encoding='utf-8'))
     manifest = json.loads(args.manifest.read_text(encoding='utf-8'))
     words = args.words.read_text(encoding='utf-8').splitlines()
     profile = campaign_profiles.get(args.profile)
+    campaign_profiles.legacy_only(profile)
     manifest_profile = manifest['campaign_source'].get('profile')
     if (campaign_profiles.ALL_STARS_PROFILE in (args.profile, manifest_profile)
             and manifest_profile != args.profile):
@@ -649,7 +640,7 @@ def validate_installed(args):
     for level in campaign['levels']:
         if args.profile == campaign_profiles.ALL_STARS_PROFILE and not campaign_profiles.has_all_stars(level):
             issue(report, 'unreachable', 'required_stars', 'R must equal task count (M)', level['number'])
-        answers = answers_for(level['word'], dictionary)
+        answers = answers_for(level['word'], dictionary, minimum=MIN_TASK_LENGTH)
         if not check_exclusions(report, level, answers):
             continue
         row = dict(number=level['number'], answers=sorted(answers), tasks=[])
@@ -707,11 +698,219 @@ def validate_installed(args):
     return campaign, report
 
 
-def check_candidate_structure(path):
+def first_introductions(campaign):
+    seen = set()
+    result = []
+    for level in campaign['levels']:
+        for task in level['tasks']:
+            kind = task['type']
+            if kind not in seen:
+                result.append(dict(type=kind, taskId=task['id'], levelNumber=level['number']))
+                seen.add(kind)
+    return result
+
+
+def _integer_in(value, low, high):
+    return type(value) is int and low <= value <= high
+
+
+def _role_words(values, source):
+    return (isinstance(values, list) and all(
+        isinstance(word, str) and word == normalize(word) for word in values)
+        and valid_exclusions(values, answers_for(source, values, minimum=MIN_HINT_TARGET_LENGTH)))
+
+
+def validate_explicit_structure(campaign, profile):
+    """Validate the JSON contract of an editorial candidate before loading its dictionary."""
+    campaign_profiles.validate_profile(profile)
+    levels, stages = campaign['levels'], campaign['stages']
+    if not _integer_in(campaign.get('version'), 2, 2) or not _integer_in(
+            campaign.get('countMinLength'), COUNT_MIN_LENGTH, COUNT_MIN_LENGTH):
+        raise ValueError(f'Expected version=2 and countMinLength={COUNT_MIN_LENGTH}')
+    if not isinstance(levels, list) or len(levels) != profile['levels']:
+        raise ValueError(f"Expected {profile['levels']} levels")
+    if not isinstance(stages, list):
+        raise ValueError('stages must be an array')
+    stage_numbers, stage_at = set(), {}
+    next_level = 1
+    for stage in stages:
+        number, first, last = stage['number'], stage['firstLevel'], stage['lastLevel']
+        title = stage.get('titleKey')
+        if type(number) is not int or number <= 0 or number in stage_numbers:
+            raise ValueError('Expected unique positive stage number')
+        if not _integer_in(first, next_level, next_level) or not _integer_in(last, first, len(levels)):
+            raise ValueError('Expected ordered and contiguous visual groups')
+        if not isinstance(title, str) or not title.strip():
+            raise ValueError('Expected nonblank stage titleKey')
+        stage_numbers.add(number)
+        stage_at.update((position, number) for position in range(first, last + 1))
+        next_level = last + 1
+    if stages and next_level != len(levels) + 1:
+        raise ValueError('Visual groups must cover every level')
+
+    sources, ids, targets, endings, categories = set(), set(), set(), set(), set()
+    minimum = profile['thresholds']['source_min_length']
+    maximum = profile['thresholds']['source_max_length']
+    for position, level in enumerate(levels, 1):
+        def fail(reason):
+            raise ValueError(f'L{position}: {reason}')
+
+        source, tasks = level['word'], level['tasks']
+        if not _integer_in(level.get('number'), position, position):
+            fail('Expected ordered level number')
+        if (not isinstance(source, str) or source != normalize(source) or source in sources
+                or source in BANNED or not minimum <= len(source) <= maximum):
+            fail(f'Expected unique permitted canonical source of length {minimum}..{maximum}')
+        sources.add(source)
+        if 'stage' in level and (type(level['stage']) is not int or level['stage'] != stage_at.get(position)):
+            fail('Inconsistent visual group')
+        if not _integer_in(level.get('initialHintBudget'), 3, 5):
+            fail('Expected explicit integer initialHintBudget in 3..5')
+        if not isinstance(tasks, list) or not 1 <= len(tasks) <= 5 or not campaign_profiles.has_all_stars(level):
+            fail('Expected 1..5 tasks and R=M')
+        excluded = level.get('excludedHintTargets', [])
+        if not _role_words(excluded, source):
+            fail('Invalid excludedHintTargets')
+        kinds = set()
+        for task in tasks:
+            key, kind = task.get('id'), task.get('type')
+            if not isinstance(key, str) or not key or key != key.strip() or key in ids:
+                fail('Expected globally unique nonblank task ID')
+            if not isinstance(kind, str) or kind not in TASK_TYPES or kind in kinds:
+                fail(f'{key}: unknown or repeated task type {kind}')
+            ids.add(key)
+            kinds.add(kind)
+            if kind in {'T1', 'T2', 'T6', 'T7', 'T8', 'T9'}:
+                count = task.get('n')
+                if type(count) is not int or count <= 0:
+                    fail(f'{key}: expected a positive integer n')
+            if kind in {'T2', 'T7'}:
+                letter = task.get('letter')
+                if not isinstance(letter, str) or len(letter) != 1 or letter not in source:
+                    fail(f'{key}: expected a canonical letter from the source')
+            if kind in {'T3', 'T5'} and not _integer_in(task.get('minLength'), MIN_TASK_LENGTH, len(source)):
+                fail(f'{key}: invalid minLength')
+            if kind == 'T8' and not _integer_in(task.get('minLength', T8_DEFAULT_MIN_LENGTH), 5, 6):
+                fail(f'{key}: T8 minLength must be 5 or 6')
+            if kind == 'T9' and task['n'] > len(set(source)):
+                fail(f'{key}: T9 n exceeds the number of distinct source letters')
+
+            assigned = []
+            if kind == 'T3':
+                assigned = [task.get('hintTarget')]
+                if not _role_words(task.get('excludedWords', []), source):
+                    fail(f'{key}: invalid excludedWords')
+            elif kind in {'T4', 'T6'}:
+                assigned = task.get('targets' if kind == 'T4' else 'words')
+                if not assigned:
+                    fail(f'{key}: expected a nonempty list of assigned words')
+            if not _role_words(assigned, source) or set(assigned) & (BANNED | set(excluded)):
+                fail(f'{key}: invalid or excluded assigned target')
+            if kind in {'T3', 'T4'}:
+                if targets.intersection(assigned):
+                    fail(f'{key}: repeated assigned T3/T4 target')
+                targets.update(assigned)
+            if kind == 'T3' and not t3_accepts(task, assigned[0]):
+                fail(f'{key}: T3 hintTarget is shorter than minLength or excluded')
+            if kind == 'T5':
+                needed, ending = task_needed(task), task.get('ending')
+                if not _integer_in(needed, 1, 2):
+                    fail(f'{key}: T5 n must be 1 or 2')
+                if (not isinstance(ending, str) or ending != normalize(ending)
+                        or not 1 <= len(ending) <= len(source) or ending in endings
+                        or (needed == 2 and not 2 <= len(ending) <= 3)):
+                    fail(f'{key}: invalid or repeated T5 ending')
+                endings.add(ending)
+            if kind == 'T6':
+                theme = task.get('category')
+                if (not isinstance(theme, str) or not theme or theme != theme.strip()
+                        or theme in categories):
+                    fail(f'{key}: missing or repeated category')
+                categories.add(theme)
+                if task['n'] > len(assigned):
+                    fail(f'{key}: T6 n exceeds its local list')
+        if profile['require_t1_progression'] and ('T1' not in kinds or (position == 1 and kinds != {'T1'})):
+            fail('T1 is required on all levels and must be alone on the first level')
+
+    introductions = campaign.get('introductions')
+    if (introductions != first_introductions(campaign)
+            or any(type(entry['levelNumber']) is not int for entry in introductions)):
+        raise ValueError('introductions must match the first occurrence of each task type')
+    total = sum(len(level['tasks']) for level in levels)
+    if 'maxStars' in campaign and not _integer_in(campaign['maxStars'], total, total):
+        raise ValueError(f'maxStars must equal sum of tasks ({total})')
+    return total
+
+
+def validate_editorial_campaign(campaign, profile, dictionary, category_words=None, familiar=()):
+    """Recount candidate pools against explicit, read-only editorial inputs."""
+    total = validate_explicit_structure(campaign, profile)
+    words = set(dictionary)
+    if any(not isinstance(word, str) or word != normalize(word)
+           or not MIN_INPUT_LENGTH <= len(word) <= MAX_WORD_LENGTH for word in words):
+        raise ValueError('Noncanonical words or wrong dictionary word lengths')
+    known_categories = json.loads(campaign_profiles.CATEGORIES.read_text(encoding='utf-8'))
+    category_words = {} if category_words is None else category_words
+    if not isinstance(category_words, dict):
+        raise ValueError('Category membership must be a JSON object')
+    for theme, members in category_words.items():
+        if (theme not in known_categories or theme == 'other' or not isinstance(members, list)
+                or not all(isinstance(word, str) and word in words for word in members)
+                or len(members) != len(set(members))):
+            raise ValueError(f'Invalid dictionary membership for T6 category {theme}')
+    familiar = set(familiar)
+    report = dict(profile=profile['id'], max_stars=total, levels=[], r_combinations_checked=0)
+    for level in campaign['levels']:
+        source, number = level['word'], level['number']
+        if source not in words:
+            raise ValueError(f'L{number}: source is missing from the dictionary')
+        answers = answers_for(source, words)
+        excluded = level.get('excludedHintTargets', [])
+        hint_pool = {word for word in answers if len(word) >= MIN_HINT_TARGET_LENGTH} - BANNED - set(excluded)
+        if not valid_exclusions(excluded, answers):
+            raise ValueError(f'L{number}: excludedHintTargets contains a word missing from the dictionary')
+        row = dict(number=number, answers=sorted(answers), tasks=[])
+        for task in level['tasks']:
+            kind, key = task['type'], task['id']
+            address = f'L{number}/{key}'
+            if kind == 'T3':
+                if task['hintTarget'] not in hint_pool or not valid_exclusions(task.get('excludedWords', []), answers):
+                    raise ValueError(f'{address}: unavailable T3 hintTarget or excludedWords')
+            elif kind == 'T4':
+                if not set(task['targets']) <= hint_pool - campaign_profiles.T4_STOPWORDS:
+                    raise ValueError(f'{address}: invalid T4 target role')
+            elif kind == 'T6':
+                theme = task['category']
+                if theme not in category_words or set(task['words']) != hint_pool.intersection(category_words[theme]):
+                    raise ValueError(f'{address}: T6 requires the complete eligible local list for {theme}')
+            accepted = task_answers(task, answers)
+            coverage, needed = task_coverage(task, accepted), task_needed(task)
+            if coverage < needed:
+                raise ValueError(f'{address}: unreachable {kind}: coverage {coverage} < {needed}')
+            if kind == 'T5' and needed == 2 and (coverage < 6 or len(accepted & familiar) < 4):
+                raise ValueError(f'{address}: T5 n=2 requires 6 answers including 4 familiar')
+            row['tasks'].append(dict(id=key, accepted=sorted(accepted), coverage=coverage, needed=needed,
+                                     hint_coverage=task_coverage(task, accepted & hint_pool),
+                                     witness=task_witness(task, accepted)))
+        # R=M gives exactly one combination. The union can satisfy overlapping tasks.
+        witness = set().union(*(set(task['witness']) for task in row['tasks']))
+        for task, result in zip(level['tasks'], row['tasks']):
+            if task_coverage(task, witness.intersection(result['accepted'])) < result['needed']:
+                raise ValueError(f'L{number}/{task["id"]}: all-star witness does not reach the threshold')
+        row['witness'] = sorted(witness)
+        report['levels'].append(row)
+        report['r_combinations_checked'] += 1
+    return report
+
+
+def check_candidate_structure(path, profile_id=campaign_profiles.ALL_STARS_PROFILE, registry=campaign_profiles.CONFIG):
     """Strict structural preflight before dictionary/riddle evidence is available."""
     content = path.read_bytes()
     candidate = json.loads(content)
     levels = candidate['levels']
+    profile = campaign_profiles.get(profile_id, registry)
+    if campaign_profiles.is_explicit(profile):
+        validate_explicit_structure(candidate, profile)
     if not levels or any(not campaign_profiles.has_all_stars(level) for level in levels):
         raise ValueError('Each level must have R equal to its positive task count (M)')
     total = sum(len(level['tasks']) for level in levels)
@@ -719,7 +918,7 @@ def check_candidate_structure(path):
         raise ValueError(f'maxStars must equal sum of tasks ({total})')
     with tempfile.TemporaryDirectory(prefix='campaign-structure-') as temporary:
         bundle, output = Path(temporary) / 'input.json', Path(temporary) / 'output.json'
-        bundle.write_text(json.dumps(dict(campaign=candidate, profile=campaign_profiles.ALL_STARS_PROFILE,
+        bundle.write_text(json.dumps(dict(campaign=candidate, profile=profile_id,
                                          structureOnly=True), ensure_ascii=False), encoding='utf-8')
         command = ['bash', str(ROOT / 'gradlew'), '--offline', ':core:auditCampaign', '--console=plain',
                    '--args=' + shlex.join([str(bundle), str(output)])]
@@ -729,7 +928,7 @@ def check_candidate_structure(path):
             raise ValueError('JVM structural check failed: ' + detail)
         if json.loads(output.read_text(encoding='utf-8'))['errors']:
             raise ValueError('JVM structural errors: ' + output.read_text(encoding='utf-8'))
-    return dict(profile=campaign_profiles.ALL_STARS_PROFILE, levels=len(levels),
+    return dict(profile=profile_id, levels=len(levels),
                 required_stars=total, max_stars=total, sha256=hashlib.sha256(content).hexdigest())
 
 
@@ -737,14 +936,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--installed-data', action='store_true',
-                        help='Validate installed runtime pools and JVM parity without the historical definition DB; requires --profile')
+                        help='Validate historical short15 installed runtime pools and JVM parity without the definition DB')
     mode.add_argument('--candidate-structure', action='store_true',
                       help='Strict Python/JVM structural validation before reachability and rights checks')
     parser.add_argument('--campaign', type=Path)
     parser.add_argument('--profile', choices=campaign_profiles.names(),
                         help='Версионированный профиль кампании (например, short15-release-v1); '
                              'без него проверяется 30/100-контракт')
-    parser.add_argument('--profiles', type=Path)
+    parser.add_argument('--profiles', type=Path,
+                        help='Historical GEN-01 cache, or profile registry JSON with --candidate-structure')
     rights = parser.add_mutually_exclusive_group()
     rights.add_argument('--owned-hints-contract', type=Path,
                         help='Bind approved all-stars evidence to the installed-data validation report')
@@ -772,14 +972,18 @@ def main():
     if args.runtime_preview and (not args.installed_data or args.profile != campaign_profiles.ALL_STARS_PROFILE):
         parser.error('--runtime-preview requires --installed-data and the all-stars profile')
     if args.candidate_structure:
-        if args.profile not in (None, campaign_profiles.ALL_STARS_PROFILE):
-            parser.error('--candidate-structure requires the all-stars profile')
+        profile_id = args.profile or campaign_profiles.ALL_STARS_PROFILE
+        if profile_id not in {campaign_profiles.ALL_STARS_PROFILE, *campaign_profiles.EXPLICIT_LEVEL_COUNTS}:
+            parser.error('--candidate-structure requires an all-stars profile')
         try:
-            print(json.dumps(check_candidate_structure(args.campaign), ensure_ascii=False))
+            print(json.dumps(check_candidate_structure(
+                args.campaign, profile_id, args.profiles or campaign_profiles.CONFIG), ensure_ascii=False))
             return 0
-        except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
+        except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as error:
             print(str(error), file=sys.stderr)
             return 2
+    if args.profile in campaign_profiles.EXPLICIT_LEVEL_COUNTS:
+        parser.error('New profiles require --candidate-structure or campaign_review_import.py --candidate')
     args.output.mkdir(parents=True, exist_ok=True)
     target = args.output / 'validated_campaign.json'
     # Remove old success BEFORE parsing or starting JVM. A failed rerun is fail-closed.

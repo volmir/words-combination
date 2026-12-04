@@ -18,7 +18,8 @@ import json
 from pathlib import Path
 import sys
 
-from campaign_rules import t3_accepts
+import campaign_profiles
+from campaign_rules import task_predicate
 
 
 INPUT_FILES = ("campaign.json", "words.txt", "owned_riddles.json", "manifest.json")
@@ -78,22 +79,7 @@ def task_criteria(task: dict, count_min_length: int) -> str:
 
 
 def applicable(word: str, task: dict, count_min_length: int) -> bool:
-    typ = task["type"]
-    if typ == "T1":
-        return len(word) >= count_min_length
-    if typ == "T2":
-        return len(word) >= count_min_length and word.startswith(task["letter"])
-    if typ == "T3":
-        return t3_accepts(task, word)
-    if typ == "T4":
-        return word in task["targets"]
-    if typ == "T5":
-        return len(word) >= task["minLength"] and word.endswith(task["ending"])
-    if typ == "T6":
-        return word in task["words"]
-    if typ == "T7":
-        return task["letter"] in word
-    return False
+    return task_predicate(task, count_min_length)(word)
 
 
 def _display(path: Path, root: Path) -> str:
@@ -252,6 +238,9 @@ def export(root: Path) -> dict:
             raise FileNotFoundError(f"Required installed input is absent: {_display(path, root)}")
     campaign = _read_json(paths["campaign.json"], root)
     manifest = _read_json(paths["manifest.json"], root)
+    if (manifest.get("campaign_source") or {}).get("profile") in campaign_profiles.EXPLICIT_LEVEL_COUNTS:
+        raise ValueError("Экспорт книги поддерживает исторический short15. "
+                         "Новые кампании собираются через campaign_review_import.py --candidate")
     campaign_sha = digest(paths["campaign.json"])
     words_sha = digest(paths["words.txt"])
     database_sha = digest(paths["owned_riddles.json"])
@@ -309,27 +298,15 @@ def export(root: Path) -> dict:
                 targets = [task["hintTarget"]]
             elif typ == "T6":
                 targets = list(task["words"])
-            if typ == "T3":
-                recounted = [word for word in local_words[num] if t3_accepts(task, word)]
-            elif typ == "T4":
-                recounted = sorted(set(targets) & set(local_words[num]))
-            elif typ == "T6":
+            if typ == "T6":
                 recounted = [
                     word for word in local_words[num]
                     if word not in level.get("excludedHintTargets", ())
                     and metadata.get(word, {}).get("category") == task["category"]
                     and not str(metadata.get(word, {}).get("category_source", "")).startswith("unknown:")
                 ]
-            elif typ == "T1":
-                recounted = [word for word in local_words[num] if len(word) >= count_min_length]
-            elif typ == "T2":
-                recounted = [word for word in local_words[num]
-                             if len(word) >= count_min_length and word.startswith(task["letter"])]
-            elif typ == "T5":
-                recounted = [word for word in local_words[num]
-                             if len(word) >= task["minLength"] and word.endswith(task["ending"])]
             else:
-                recounted = [word for word in local_words[num] if task["letter"] in word]
+                recounted = list(filter(task_predicate(task, count_min_length), local_words[num]))
             task_rows.append({
                 "level": num, "source": source, "task_id": task["id"], "type": typ,
                 "criteria": task_criteria(task, count_min_length), "letter": task.get("letter", ""),
@@ -508,7 +485,9 @@ def write_outputs(payload: dict, root: Path, output: Path, catalog_dir: Path | N
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, epilog="Книга относится к установленному short15. "
+        "Для новых профилей используйте campaign_review_import.py --candidate.")
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="project root")
     parser.add_argument("--output", "--out", type=Path, required=True,
                         help="JSON file or a directory for curation_snapshot.json")
