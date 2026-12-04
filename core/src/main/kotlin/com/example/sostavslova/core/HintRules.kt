@@ -19,7 +19,7 @@ object HintRules {
         word !in forbiddenTargets && word !in level.excludedHintTargets
 
     fun budget(current: CurrentCampaignLevel): HintBudget = HintBudget(
-        initial = HintEconomy.initialBudget(current.level.stage),
+        initial = current.level.initialHintBudget,
         earned = normalizedFound(current).size / HintEconomy.earnEvery,
         spent = current.hints.paidUnits,
     )

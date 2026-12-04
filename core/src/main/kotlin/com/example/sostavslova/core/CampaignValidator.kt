@@ -47,6 +47,7 @@ object CampaignValidator {
             if (!word(level.word) || !words.add(Alphabet.normalize(level.word))) error("word", "Expected unique canonical word", level)
             val stage = campaign.stages.singleOrNull { it.number == level.stage }
             if (stage == null || level.number !in stage.firstLevel..stage.lastLevel) error("stage", "Missing or inconsistent stage reference", level)
+            if (level.initialHintBudget !in 3..5) error("initialHintBudget", "Expected 3, 4 or 5", level)
             if (level.maxStars !in 1..5) error("tasks", "M must be in 1..5", level)
             if (level.requiredStars !in 1..level.maxStars) error("requiredStars", "R must be in 1..M", level)
             exclusions(level.excludedHintTargets, "excludedHintTargets")

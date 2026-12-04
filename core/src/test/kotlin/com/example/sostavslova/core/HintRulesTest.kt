@@ -525,16 +525,16 @@ class HintRulesTest {
         assertEquals(found.hints.shownSteps, changed.hints.shownSteps)
     }
 
-    @Test fun hintEconomyMatchesStageBudgetsAllowsUnknownStageAndEarnsByFoundCount() {
+    @Test fun legacyHintBudgetsAndEconomyConstantsArePreserved() {
         assertEquals(4, HintEconomy.earnEvery)
         assertEquals(1, HintEconomy.stepCost)
         assertTrue(HintEconomy.t4FirstStepFree)
         val expectedStages = listOf(5, 5, 4, 4, 3, 3)
         for (stage in 1..6) {
-            assertEquals(expectedStages[stage - 1], HintEconomy.initialBudget(stage))
+            assertEquals(expectedStages[stage - 1], HintEconomy.legacyInitialBudget(stage))
         }
         for (unknownStage in listOf(7, 8, 0, -1)) {
-            assertEquals(3, HintEconomy.initialBudget(unknownStage))
+            assertEquals(3, HintEconomy.legacyInitialBudget(unknownStage))
         }
 
         val elevenWords = listOf("кот", "рот", "ток", "торт", "рост", "нота", "елка", "станция", "сон", "нос", "тон")
@@ -554,5 +554,28 @@ class HintRulesTest {
         assertEquals(1, budgetWithFound(4).earned)
         assertEquals(2, budgetWithFound(11).earned)
         assertEquals(5, budgetWithFound(11).remaining)
+    }
+
+    @Test fun explicitBudgetSurvivesRegroupingEarningSpendingAndRestore() {
+        val legacy = start(CampaignTask.T4("riddle", listOf("станция")))
+        val explicit = legacy.copy(level = legacy.level.copy(initialHintBudget = 4))
+        val regrouped = explicit.copy(level = explicit.level.copy(stage = 6))
+        assertEquals(HintBudget(4, 0, 0), HintRules.budget(explicit))
+        assertEquals(HintRules.budget(explicit), HintRules.budget(regrouped))
+        assertEquals(HintBudget(5, 0, 0), HintRules.budget(
+            regrouped.copy(level = regrouped.level.copy(initialHintBudget = 5)),
+        ))
+
+        val found = words.take(4).fold(regrouped) { acc, word -> accept(acc, word) }
+        assertEquals(HintBudget(4, 1, 0), HintRules.budget(found))
+        val free = next(found)
+        assertEquals(HintStage.FIRST_LETTER, free.step?.stage)
+        assertEquals(HintBudget(4, 1, 0), HintRules.budget(free.state))
+        val paid = next(free.state)
+        assertEquals(HintStage.PATTERN, paid.step?.stage)
+        val restored = HintRules.restore(paid.state)
+        assertEquals(paid.step, HintRules.currentStep(restored))
+        assertEquals(HintBudget(4, 1, 1), HintRules.budget(restored))
+        assertEquals(4, HintRules.budget(restored).remaining)
     }
 }

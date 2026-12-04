@@ -4,6 +4,8 @@ import com.example.sostavslova.core.Campaign
 import com.example.sostavslova.core.CampaignLevel
 import com.example.sostavslova.core.CampaignTask
 import com.example.sostavslova.core.CampaignValidator
+import com.example.sostavslova.core.HintEconomy
+import com.example.sostavslova.core.ProductionCampaignProfile
 import com.example.sostavslova.core.ProductionCampaignValidator
 import com.example.sostavslova.core.Stage
 import com.example.sostavslova.core.TaskType
@@ -11,11 +13,23 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.int
+import kotlinx.serialization.json.intOrNull
 
 /** Wire decoding only. Domain structure and task parameter validation belong to :core. */
 internal object CampaignJson {
-    fun decode(text: String, productionProfile: String? = null): Campaign {
+    private val legacyHintBudgetProfiles = setOf(
+        null, "", // Historical synthetic fixtures and the old default production profile.
+        ProductionCampaignProfile.RELEASE_30.id,
+        ProductionCampaignProfile.SHORT15_RELEASE_V1.id,
+        ProductionCampaignProfile.SHORT15_ALL_STARS_V1.id,
+    )
+
+    fun decode(
+        text: String,
+        productionProfile: String? = null,
+        requireInitialHintBudget: Boolean = false,
+    ): Campaign {
+        val allowLegacyHintBudget = !requireInitialHintBudget && productionProfile in legacyHintBudgetProfiles
         val root = Json.parseToJsonElement(text) as? JsonObject
             ?: throw IllegalArgumentException("Expected campaign object")
         val campaign = Campaign(
@@ -25,13 +39,19 @@ internal object CampaignJson {
                 Stage(it.integer("number"), it.integer("firstLevel"), it.integer("lastLevel"))
             },
             levels = root.objects("levels").map { level ->
+                val stage = level.integer("stage")
                 CampaignLevel(
                     number = level.integer("number"),
                     word = level.string("word"),
-                    stage = level.integer("stage"),
+                    stage = stage,
                     requiredStars = level.integer("requiredStars"),
                     tasks = level.objects("tasks").map(::task),
                     excludedHintTargets = level.optionalStrings("excludedHintTargets"),
+                    initialHintBudget = if (allowLegacyHintBudget && "initialHintBudget" !in level) {
+                        HintEconomy.legacyInitialBudget(stage)
+                    } else {
+                        level.integer("initialHintBudget")
+                    },
                 )
             },
         )
@@ -56,9 +76,8 @@ internal object CampaignJson {
     }
 
     private fun JsonObject.integer(key: String): Int {
-        val value = get(key) as? JsonPrimitive
-        require(value != null && !value.isString) { "Expected integer: $key" }
-        return value.int
+        val value = (get(key) as? JsonPrimitive)?.takeUnless { it.isString }
+        return requireNotNull(value?.intOrNull) { "Expected integer: $key" }
     }
 
     private fun JsonObject.string(key: String): String = stringValue(get(key), key)

@@ -27,6 +27,8 @@ data class CampaignLevel(
     val tasks: List<CampaignTask>,
     /** Локальный запрет фиксированных целей и подсказок. Обычный ввод и зачёт заданий независимы. */
     val excludedHintTargets: List<String> = emptyList(),
+    /** Значение по умолчанию сохраняет поведение старых фикстур. Новые пакеты задают его явно. */
+    val initialHintBudget: Int = HintEconomy.legacyInitialBudget(stage),
 ) {
     /** M выводится из заданий и не может разойтись с их числом. */
     val maxStars: Int get() = tasks.size

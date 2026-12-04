@@ -25,11 +25,36 @@ import org.junit.rules.TemporaryFolder
 class CampaignJsonUpgradeTest {
     @get:Rule val temporary = TemporaryFolder()
 
+    @Test fun explicitBudgetIsRequiredForEveryLevelInNewPackages() {
+        fun withBudgets(first: Any, second: Any?): String {
+            val root = JSONObject(miniCampaignJson)
+            val levels = root.getJSONArray("levels")
+            levels.getJSONObject(0).put("initialHintBudget", first)
+            if (second != null) levels.getJSONObject(1).put("initialHintBudget", second)
+            return root.toString()
+        }
+
+        fun decodeExplicit(text: String) = CampaignJson.decode(text, requireInitialHintBudget = true)
+
+        assertEquals(listOf(3, 4), decodeExplicit(withBudgets(3, 4)).levels.map { it.initialHintBudget })
+        assertEquals(listOf(3, 5), CampaignJson.decode(withBudgets(3, null)).levels.map { it.initialHintBudget })
+        for (invalid in listOf(null, JSONObject.NULL, "3", 3.5, 2, 6)) {
+            val failure = runCatching { decodeExplicit(withBudgets(3, invalid)) }.exceptionOrNull()
+            assertTrue(failure is IllegalArgumentException && failure.message.orEmpty().contains("initialHintBudget"))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            CampaignJson.decode(withBudgets(3, 2))
+        }
+    }
+
     @Test fun installedCampaignV2KeepsIdentityFrontierStarsWordsAndPurchasedLadderAcrossNewStore() = runTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         fun asset(name: String) = context.assets.open(name).bufferedReader().use { it.readText() }
-        val levels = LevelsRepository(readCampaign = { asset("campaign.json") })
+        val levels = LevelsRepository(readCampaign = { asset("campaign.json") },
+            productionProfile = BuildConfig.CAMPAIGN_PROFILE)
         val campaign = requireNotNull(levels.getCampaign())
+        assertEquals(List(5) { 5 } + List(5) { 4 } + List(5) { 3 },
+            campaign.levels.map { it.initialHintBudget })
         val words = WordRepository({ asset("words.txt") }).requireIndex()
         assertEquals(BuildConfig.CAMPAIGN_SHA256, campaign.contentSha256)
         val entries = JSONObject()
