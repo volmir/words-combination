@@ -25,6 +25,23 @@ import org.junit.rules.TemporaryFolder
 class CampaignJsonUpgradeTest {
     @get:Rule val temporary = TemporaryFolder()
 
+    @Test fun t5DefaultsToOneAndAcceptsOnlyAnExplicitIntegerOneOrTwo() {
+        fun withCount(n: Any): String {
+            val root = JSONObject(miniCampaignJson)
+            val tasks = root.getJSONArray("levels").getJSONObject(0).getJSONArray("tasks")
+            tasks.getJSONObject(tasks.length() - 1).put("n", n)
+            return root.toString()
+        }
+
+        val legacy = CampaignJson.decode(miniCampaignJson)
+        assertEquals(legacy, CampaignJson.decode(withCount(1)))
+        assertEquals(CampaignTask.T5("ending", "ка", 3, n = 2),
+            CampaignJson.decode(withCount(2)).levels.first().tasks.last())
+        for (invalid in listOf(JSONObject.NULL, "2", 2.5, 0, -1, 3)) {
+            assertThrows(IllegalArgumentException::class.java) { CampaignJson.decode(withCount(invalid)) }
+        }
+    }
+
     @Test fun t8DecodesDefaultAndExplicitMinimumWithoutChangingLegacyTasks() {
         fun withT8(n: Any, minimum: Any?): String {
             val root = JSONObject(miniCampaignJson)

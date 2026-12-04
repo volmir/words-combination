@@ -67,8 +67,19 @@ sealed interface CampaignTask {
     data class T4(override val id: String, val targets: List<String>) : CampaignTask {
         override val type: TaskType get() = TaskType.T4
     }
-    data class T5(override val id: String, val ending: String, val minLength: Int) : CampaignTask {
+    data class T5(
+        override val id: String,
+        val ending: String,
+        val minLength: Int,
+        val n: Int = DEFAULT_COUNT,
+    ) : CampaignTask {
         override val type: TaskType get() = TaskType.T5
+
+        internal fun accepts(word: String): Boolean = word.length >= minLength && word.endsWith(ending)
+
+        companion object {
+            const val DEFAULT_COUNT = 1
+        }
     }
     /** category — ключ, а не подпись; words — полный локальный набор без зависимости от БД. */
     data class T6(override val id: String, val category: String, val n: Int, val words: List<String>) : CampaignTask {

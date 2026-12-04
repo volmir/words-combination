@@ -30,7 +30,11 @@ object CampaignDatasetAudit {
                             TaskType.T3 -> CampaignTask.T3(id, task.getInt("minLength"), task.getString("hintTarget"),
                                 task.optionalStrings("excludedWords"))
                             TaskType.T4 -> CampaignTask.T4(id, task.getJSONArray("targets").strings())
-                            TaskType.T5 -> CampaignTask.T5(id, task.getString("ending"), task.getInt("minLength"))
+                            TaskType.T5 -> {
+                                val n = if (task.has("n")) task.opt("n") as? Int ?: error("Expected integer: n")
+                                    else CampaignTask.T5.DEFAULT_COUNT
+                                CampaignTask.T5(id, task.getString("ending"), task.getInt("minLength"), n)
+                            }
                             TaskType.T6 -> CampaignTask.T6(id, task.getString("category"), task.getInt("n"), task.getJSONArray("words").strings())
                             TaskType.T7 -> CampaignTask.T7(id, task.getString("letter").single(), task.getInt("n"))
                             TaskType.T8 -> CampaignTask.T8(id, task.getInt("n"),

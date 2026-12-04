@@ -21,10 +21,12 @@ object HintRules {
 
     internal fun canRestoreTarget(level: CampaignLevel, target: HintTarget, task: CampaignTask?): Boolean {
         if (!isTargetAllowed(level, target.word)) return false
+        if (target.taskType == TaskType.T5 && task !is CampaignTask.T5) return false
         if (target.taskType == TaskType.T8 && task !is CampaignTask.T8) return false
         if ((target.taskType == TaskType.T9) != (task is CampaignTask.T9)) return false
         return when (task) {
             is CampaignTask.T3 -> task.accepts(target.word)
+            is CampaignTask.T5 -> task.accepts(target.word)
             is CampaignTask.T8 -> task.accepts(target.word)
             else -> true
         }
@@ -54,7 +56,8 @@ object HintRules {
         val ladder = current.hints.ladder
         val target = ladder.target ?: return current
         val task = current.level.tasks.firstOrNull { it.id == target.taskId }
-        val inDictionary = target.taskType != TaskType.T9 || target.word in current.game.allWords
+        val requiresDictionary = task is CampaignTask.T5 || target.taskType == TaskType.T9
+        val inDictionary = !requiresDictionary || target.word in current.game.allWords
         val restored = if (inDictionary && canRestoreTarget(current.level, target, task)) {
             ladder.lettersOnly(task, words[target.word]?.knownPositions.orEmpty())
         } else {

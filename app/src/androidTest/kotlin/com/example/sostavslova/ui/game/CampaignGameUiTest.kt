@@ -83,6 +83,24 @@ class CampaignGameUiTest {
         compose.onNodeWithTag("level_difficulty").assertDoesNotExist()
     }
 
+    @Test fun t5ShowsPluralTitlePartialProgressAndExplanation() {
+        val task = CampaignTask.T5("l1-t5", "ка", 4, n = 2)
+        val level = CampaignLevel(1, "электростанция", null, 1, listOf(task))
+        val game = GameState.start(level.word, WordIndex(listOf("елка", "леска")), listOf("елка"))
+        val evaluation = TaskRules.evaluate(CurrentCampaignLevel(level, game), 4)
+        val state = mutableStateOf(GameUiState(loading = false, game = game, campaignLevel = evaluation.state,
+            taskProgress = evaluation.progress, totalLevels = 1))
+        compose.setContent { WordsTheme { GameScreen(state.value, {}, {}, {}, {}) } }
+
+        compose.onNodeWithTag("level_task_t5").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Найдите 2 слова с окончанием «ка» длиной от 4 букв").assertIsDisplayed()
+        compose.onNode(hasText("Выполнено: 1 из 2") and hasAnyAncestor(hasTestTag("level_task_t5"))).assertExists()
+
+        compose.runOnIdle { state.value = state.value.copy(explanations = listOf(TaskType.T5)) }
+        compose.onNodeWithText("Найдите указанное количество разных слов с заданным окончанием и не короче указанной длины.")
+            .assertIsDisplayed()
+    }
+
     @Test fun t8ShowsItsCounterHintLabelAndExplanation() {
         val task = CampaignTask.T8("l1-t8", 2, 6)
         val index = WordIndex(listOf("лектор", "электрон"))

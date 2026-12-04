@@ -36,7 +36,7 @@ object TaskRules {
         is CampaignTask.T2 -> { word -> word.length >= countMinLength && word.firstOrNull() == task.letter }
         is CampaignTask.T3 -> task::accepts
         is CampaignTask.T4 -> task.targets.toHashSet()::contains
-        is CampaignTask.T5 -> { word -> word.length >= task.minLength && word.endsWith(task.ending) }
+        is CampaignTask.T5 -> task::accepts
         is CampaignTask.T6 -> task.words.toHashSet()::contains
         is CampaignTask.T7 -> { word -> task.letter in word }
         is CampaignTask.T8 -> task::accepts
@@ -81,7 +81,7 @@ object TaskRules {
                 is CampaignTask.T2 -> task.n
                 is CampaignTask.T3 -> 1
                 is CampaignTask.T4 -> task.targets.size
-                is CampaignTask.T5 -> 1
+                is CampaignTask.T5 -> task.n
                 is CampaignTask.T6 -> task.n
                 is CampaignTask.T7 -> task.n
                 is CampaignTask.T8 -> task.n

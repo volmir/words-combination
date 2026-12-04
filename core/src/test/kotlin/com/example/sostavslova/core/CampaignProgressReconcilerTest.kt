@@ -51,6 +51,39 @@ class CampaignProgressReconcilerTest {
         assertTrue(retypedSave.levels.getValue(source).completedTaskIds.isEmpty())
     }
 
+    @Test fun t5RestoresPartialProgressAndReevaluatesStarWhenCountChanges() {
+        val source = "рекуперация"
+        val index = WordIndex(listOf("река", "рука", "каре", "рак"))
+        val task = CampaignTask.T5("l1-t5", "ка", 4, n = 2)
+        val level = CampaignLevel(1, source, null, 1, listOf(task))
+        val campaign = Campaign(emptyList(), listOf(level))
+        val current = CurrentCampaignLevel(level, GameState.start(source, index, listOf("река", "РЁКА")))
+        val purchased = HintRules.next(current).state.hints
+        assertEquals(HintTarget("рука", task.id, TaskType.T5), purchased.ladder.target)
+        assertTrue(purchased.ladder.revealedPositions.containsAll(setOf(2, 3)))
+
+        val saved = CampaignProgress(levels = mapOf(source to levelProgress(
+            current.game.found, emptySet(), purchased)), campaignId = CampaignIdentity.of(campaign))
+        val restored = CampaignProgressReconciler.reconcile(saved, campaign, index).state
+        val reopened = requireNotNull(CampaignRules.openLevel(campaign, restored, 1, index))
+        assertEquals(TaskProgress(task.id, 1, 2, false), TaskRules.evaluate(reopened, 4).progress.single())
+        assertEquals(purchased, reopened.hints)
+        val finished = TaskRules.submit(reopened, "рука", 4).evaluation
+        assertEquals(setOf(task.id), finished.newlyCompletedTaskIds)
+
+        val legacy = campaign.copy(levels = listOf(level.copy(tasks = listOf(task.copy(n = 1)))))
+        val oldSave = saved.copy(levels = mapOf(source to levelProgress(listOf("река"), setOf(task.id), purchased)))
+        val upgraded = CampaignProgressReconciler.reconcile(oldSave, campaign, index, previousCampaign = legacy)
+        assertTrue(upgraded.state.levels.getValue(source).completedTaskIds.isEmpty())
+        assertEquals(purchased, upgraded.state.levels.getValue(source).hints)
+
+        val differentEnding = campaign.copy(levels = listOf(level.copy(tasks = listOf(task.copy(ending = "ре")))))
+        val reset = CampaignProgressReconciler.reconcile(saved, differentEnding, index).state.levels.getValue(source)
+        assertNull(reset.hints.ladder.target)
+        assertEquals(purchased.paidUnits, reset.hints.paidUnits)
+        assertEquals(purchased.shownSteps, reset.hints.shownSteps)
+    }
+
     @Test fun hintedWordsAreNormalizedAndFilteredEvenWithoutSavedLevels() {
         for (levels in listOf(emptyMap(), mapOf("рекуперация" to CampaignLevelProgress()),
             mapOf("прежний" to CampaignLevelProgress()))) {

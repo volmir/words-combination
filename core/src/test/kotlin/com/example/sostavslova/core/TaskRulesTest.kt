@@ -259,6 +259,30 @@ class TaskRulesTest {
         assertEquals(1, threeLettersAllowed.stars)
     }
 
+    @Test fun twoEndingAnswersCountOnceEachAndAwardOneStar() {
+        val task = CampaignTask.T5("ending", "ка", 4, n = 2)
+        val dictionary = WordIndex(listOf("ока", "нота", "елка", "леска", "стенка"))
+        val current = start(task).copy(game = GameState.start(source, dictionary))
+        val short = accept(current, "ока")
+        val wrongEnding = accept(short.state, "нота")
+        assertEquals(TaskProgress(task.id, 0, 2, false), wrongEnding.task(task.id))
+
+        val first = accept(wrongEnding.state, "ЁЛКА")
+        assertEquals(TaskProgress(task.id, 1, 2, false), first.task(task.id))
+        assertEquals(0, first.stars)
+        val duplicate = TaskRules.submit(first.state, "елка", 4)
+        assertEquals(AnswerResult.ALREADY_FOUND, duplicate.result)
+        assertEquals(first.progress, duplicate.evaluation.progress)
+
+        val second = accept(first.state, "леска")
+        assertEquals(TaskProgress(task.id, 2, 2, true), second.task(task.id))
+        assertEquals(setOf(task.id), second.newlyCompletedTaskIds)
+        assertEquals(1, second.stars)
+        val third = accept(second.state, "стенка")
+        assertEquals(second.progress, third.progress)
+        assertTrue(third.newlyCompletedTaskIds.isEmpty())
+    }
+
     @Test fun themeUsesOnlyItsLocalSetAndAllowsThreeLetterAnswers() {
         val current = start(CampaignTask.T6("theme", "animals", 2, listOf("кот", "крот")))
         val unrelated = accept(current, "торт")

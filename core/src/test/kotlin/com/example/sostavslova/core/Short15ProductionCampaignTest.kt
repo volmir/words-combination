@@ -38,6 +38,23 @@ class Short15ProductionCampaignTest {
         assertEquals(emptyList(), ProductionCampaignValidator.validate(candidate, "short15-all-stars-v1"))
     }
 
+    @Test fun ordinaryEndingsKeepTheirOriginalSingleAnswerPredicates() {
+        val levels = campaign.levels.filter { level -> level.tasks.any { it is CampaignTask.T5 } }
+        assertEquals(5, levels.size)
+        for (level in levels) {
+            val task = level.tasks.filterIsInstance<CampaignTask.T5>().single()
+            assertEquals(1, task.n)
+            val game = GameState.start(level.word, TestData.index)
+            val current = CurrentCampaignLevel(level, game)
+            for (answer in game.allWords) {
+                val expected = answer.length >= task.minLength && answer.endsWith(task.ending)
+                val progress = TaskRules.submit(current, answer, campaign.countMinLength)
+                    .evaluation.progress.single { it.id == task.id }
+                assertEquals(TaskProgress(task.id, if (expected) 1 else 0, 1, expected), progress, answer)
+            }
+        }
+    }
+
     @Test fun installedBalanceAndDictionaryMatchApprovedConditions() {
         assertEquals(listOf(9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24),
             campaign.levels.flatMap { it.tasks.filterIsInstance<CampaignTask.T1>() }.map { it.n })

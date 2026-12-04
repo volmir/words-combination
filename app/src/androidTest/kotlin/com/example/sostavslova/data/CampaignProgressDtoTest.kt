@@ -32,6 +32,36 @@ class CampaignProgressDtoTest {
         "второй" to CampaignLevelProgress(achievements = setOf(LevelAchievement.EXPERT), achievementLevelNumber = 2),
     ))
 
+    @Test fun t5RestoresPartialProgressAndPurchasedLadderUsingExistingFields() {
+        val campaign = CampaignJson.decode("""
+            {"version":2,"countMinLength":4,"stages":[],"levels":[
+              {"number":1,"word":"электростанция","initialHintBudget":3,"requiredStars":1,"tasks":[
+                {"id":"l1-t5","type":"T5","ending":"ка","minLength":4,"n":2}
+              ]}
+            ]}
+        """.trimIndent())
+        val index = WordIndex(listOf("елка", "леска", "нота"))
+        val empty = CampaignProgress(seenExplanations = setOf(TaskType.T5))
+        val current = requireNotNull(CampaignRules.openLevel(campaign, empty, 1, index))
+        val found = TaskRules.submit(current, "ЁЛКА", campaign.countMinLength).evaluation.state
+        val purchased = HintRules.next(found).state
+        assertEquals(HintTarget("леска", "l1-t5", TaskType.T5), purchased.hints.ladder.target)
+
+        val saved = CampaignRules.recordLevel(campaign, empty, purchased)
+        val raw = json.encodeToString(CampaignProgressDto.fromCore(saved))
+        val decoded = json.decodeFromString<CampaignProgressDto>(raw).toCore()
+        assertEquals(saved, decoded)
+        val restored = requireNotNull(CampaignRules.openLevel(campaign, decoded, 1, index))
+        assertEquals(purchased.hints, restored.hints)
+        val progress = TaskRules.evaluate(restored, campaign.countMinLength).progress.single()
+        assertEquals(1, progress.current)
+        assertEquals(2, progress.target)
+        assertFalse(progress.completed)
+        val finished = TaskRules.submit(restored, "леска", campaign.countMinLength).evaluation
+        assertEquals(setOf("l1-t5"), finished.newlyCompletedTaskIds)
+        assertEquals(1, finished.stars)
+    }
+
     @Test fun t8RestoresFoundProgressStarsExplanationsAndPurchasedLadder() {
         val campaign = CampaignJson.decode("""
             {"version":2,"countMinLength":4,"stages":[],"levels":[

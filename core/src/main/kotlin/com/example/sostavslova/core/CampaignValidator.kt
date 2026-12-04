@@ -91,6 +91,9 @@ object CampaignValidator {
                     }
                     is CampaignTask.T5 -> {
                         length(task.minLength)
+                        if (task.n !in 1..2) bad("n", "Expected 1 or 2 for T5")
+                        if (task.n == 2 && task.ending.length !in 2..3)
+                            bad("ending", "Expected 2 or 3 letters for a two-answer T5")
                         if (task.ending.isEmpty() || task.ending != Alphabet.normalize(task.ending) || task.ending.length > level.word.length) bad("ending", "Expected nonempty canonical ending within source length")
                         if (!endings.add(Alphabet.normalize(task.ending))) bad("ending", "Ending repeats across campaign")
                     }

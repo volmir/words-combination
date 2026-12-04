@@ -73,7 +73,12 @@ private fun taskTitle(task: CampaignTask, countMinLength: Int): String = when (t
         task.letter.toString(), countMinLength, letterForm(countMinLength))
     is CampaignTask.T3 -> stringResource(R.string.game_task_t3, task.minLength, letterForm(task.minLength))
     is CampaignTask.T4 -> stringResource(R.string.game_task_t4)
-    is CampaignTask.T5 -> stringResource(R.string.game_task_t5, task.ending, task.minLength, letterForm(task.minLength))
+    is CampaignTask.T5 -> if (task.n == CampaignTask.T5.DEFAULT_COUNT) {
+        stringResource(R.string.game_task_t5, task.ending, task.minLength, letterForm(task.minLength))
+    } else {
+        stringResource(R.string.game_task_t5_multiple, task.n, RussianPlural.words(task.n),
+            task.ending, task.minLength, letterForm(task.minLength))
+    }
     is CampaignTask.T6 -> stringResource(R.string.game_task_t6, task.n, RussianPlural.words(task.n), categoryName(task.category))
     is CampaignTask.T7 -> stringResource(R.string.game_task_t7, task.n, RussianPlural.words(task.n), task.letter.toString())
     is CampaignTask.T8 -> stringResource(R.string.game_task_t1, task.n, RussianPlural.words(task.n),
@@ -87,13 +92,20 @@ internal fun letterForm(n: Int) = RussianPlural.form(n, stringResource(R.string.
     stringResource(R.string.hint_letter_genitive_many), stringResource(R.string.hint_letter_genitive_many))
 
 @Composable
-internal fun explanationText(type: TaskType, countMinLength: Int, t3HasExclusions: Boolean = false): String = when (type) {
+internal fun explanationText(
+    type: TaskType,
+    countMinLength: Int,
+    task: CampaignTask?,
+): String = when (type) {
     TaskType.T1 -> stringResource(R.string.game_explain_t1, countMinLength, letterForm(countMinLength))
     TaskType.T2 -> stringResource(R.string.game_explain_t2, countMinLength, letterForm(countMinLength))
     TaskType.T3 -> stringResource(
-        if (t3HasExclusions) R.string.game_task_t3_exclusions else R.string.game_explain_t3)
+        if (task is CampaignTask.T3 && task.excludedWords.isNotEmpty())
+            R.string.game_task_t3_exclusions else R.string.game_explain_t3)
     TaskType.T4 -> stringResource(R.string.game_explain_t4)
-    TaskType.T5 -> stringResource(R.string.game_explain_t5)
+    TaskType.T5 -> stringResource(
+        if (task is CampaignTask.T5 && task.n > CampaignTask.T5.DEFAULT_COUNT)
+            R.string.game_explain_t5_multiple else R.string.game_explain_t5)
     TaskType.T6 -> stringResource(R.string.game_explain_t6)
     TaskType.T7 -> stringResource(R.string.game_explain_t7)
     TaskType.T8 -> stringResource(R.string.game_explain_t8)
