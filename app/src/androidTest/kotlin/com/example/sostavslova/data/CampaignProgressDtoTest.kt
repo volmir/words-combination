@@ -1,6 +1,12 @@
 package com.example.sostavslova.data
 
 import com.example.sostavslova.core.CampaignLevelProgress
+import com.example.sostavslova.core.CampaignRules
+import com.example.sostavslova.core.HintRules
+import com.example.sostavslova.core.HintTarget
+import com.example.sostavslova.core.TaskRules
+import com.example.sostavslova.core.TaskType
+import com.example.sostavslova.core.WordIndex
 import com.example.sostavslova.core.CampaignProgress
 import com.example.sostavslova.core.HintState
 import com.example.sostavslova.core.LevelAchievement
@@ -25,6 +31,36 @@ class CampaignProgressDtoTest {
         ),
         "второй" to CampaignLevelProgress(achievements = setOf(LevelAchievement.EXPERT), achievementLevelNumber = 2),
     ))
+
+    @Test fun t8RestoresFoundProgressStarsExplanationsAndPurchasedLadder() {
+        val campaign = CampaignJson.decode("""
+            {"version":2,"countMinLength":4,"stages":[],"levels":[
+              {"number":1,"word":"электростанция","initialHintBudget":3,"requiredStars":2,"tasks":[
+                {"id":"l1-t1","type":"T1","n":1},
+                {"id":"l1-t8","type":"T8","n":2,"minLength":6}
+              ]}
+            ]}
+        """.trimIndent())
+        val index = WordIndex(listOf("лектор", "электрон"))
+        val empty = CampaignProgress(seenExplanations = setOf(TaskType.T8))
+        val current = requireNotNull(CampaignRules.openLevel(campaign, empty, 1, index))
+        val found = TaskRules.submit(current, "лектор", campaign.countMinLength).evaluation.state
+        val purchased = HintRules.next(found).state
+        assertEquals(HintTarget("электрон", "l1-t8", TaskType.T8), purchased.hints.ladder.target)
+
+        val saved = CampaignRules.recordLevel(campaign, empty, purchased)
+        val raw = json.encodeToString(CampaignProgressDto.fromCore(saved))
+        val decoded = json.decodeFromString<CampaignProgressDto>(raw).toCore()
+        assertEquals(saved, decoded)
+        assertEquals(setOf(TaskType.T8), decoded.seenExplanations)
+        val restored = requireNotNull(CampaignRules.openLevel(campaign, decoded, 1, index))
+        assertEquals(listOf("лектор"), restored.game.found)
+        assertEquals(setOf("l1-t1"), restored.completedTaskIds)
+        assertEquals(purchased.hints, restored.hints)
+        val progress = TaskRules.evaluate(restored, campaign.countMinLength).progress.single { it.id == "l1-t8" }
+        assertEquals(1, progress.current)
+        assertEquals(2, progress.target)
+    }
 
     @Test fun hintedWordsRoundTripAndLegacyDefault() {
         val original = core().copy(hintedWords = setOf("станция", "колея"))

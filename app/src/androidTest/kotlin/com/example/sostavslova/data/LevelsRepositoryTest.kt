@@ -46,7 +46,7 @@ class LevelsRepositoryTest {
         assertEquals(7, campaign.maxStars)
         assertEquals(sha256(miniCampaignJson.toByteArray()), campaign.contentSha256)
         assertTrue(CampaignValidator.validate(campaign).isEmpty())
-        assertEquals(TaskType.entries.toSet(), campaign.levels.flatMap { it.tasks }.map { it.type }.toSet())
+        assertEquals(TaskType.entries.take(7).toSet(), campaign.levels.flatMap { it.tasks }.map { it.type }.toSet())
         assertEquals(listOf("рот", "торт"), (campaign.levels.last().tasks.first() as CampaignTask.T6).words)
     }
 
@@ -116,7 +116,7 @@ class LevelsRepositoryTest {
         assertEquals(15, campaign.levels.size)
         assertEquals(52, campaign.maxStars)
         assertEquals(listOf(3, 2, 3, 2, 3, 2), campaign.stages.map { it.lastLevel - it.firstLevel + 1 })
-        assertEquals(TaskType.entries.toSet(), campaign.levels.flatMap { it.tasks }.map { it.type }.toSet())
+        assertEquals(TaskType.entries.take(7).toSet(), campaign.levels.flatMap { it.tasks }.map { it.type }.toSet())
         assertEquals(BuildConfig.CAMPAIGN_SHA256, campaign.contentSha256)
         assertEquals(BuildConfig.CAMPAIGN_SHA256, sha256(bytes("campaign.json")))
         assertEquals(BuildConfig.WORDS_SHA256, sha256(bytes("words.txt")))

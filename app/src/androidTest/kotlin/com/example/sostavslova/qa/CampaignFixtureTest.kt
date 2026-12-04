@@ -21,7 +21,7 @@ class CampaignFixtureTest {
         assertTrue(CampaignValidator.validate(campaign).isEmpty())
         assertEquals(3, campaign.levels.size)
         assertEquals(8, campaign.maxStars)
-        assertEquals(TaskType.entries.toSet(), campaign.levels.flatMap { it.tasks }.map { it.type }.toSet())
+        assertEquals(TaskType.entries.take(7).toSet(), campaign.levels.flatMap { it.tasks }.map { it.type }.toSet())
         assertTrue(campaign.levels.all { it.requiredStars < it.maxStars })
         assertEquals(2, campaign.levels.last().requiredStars)
         for (level in campaign.levels) {

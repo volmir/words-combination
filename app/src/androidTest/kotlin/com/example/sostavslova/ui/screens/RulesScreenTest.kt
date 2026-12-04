@@ -163,6 +163,9 @@ class RulesScreenTest {
             compose.onNodeWithTag("rules_item_$index").performScrollTo().assertIsDisplayed()
         }
         compose.onNodeWithTag("rules_item_9").assertDoesNotExist()
+        compose.onNodeWithTag("rules_item_2").performScrollTo()
+            .assertTextContains("может продвинуть сразу несколько заданий", substring = true)
+            .assertTextContains("5 или 6 букв", substring = true)
         assertAllTasksRequired()
         val item3 = "3. Не все уменьшительные и разговорные формы слов включены в игровой словарь. " +
             "Некоторые слова, закрепившиеся в языке, принимаются."

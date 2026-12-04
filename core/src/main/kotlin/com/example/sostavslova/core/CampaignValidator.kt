@@ -104,6 +104,12 @@ object CampaignValidator {
                         if (task.n > task.words.distinct().size) bad("n", "Exceeds local answer count")
                     }
                     is CampaignTask.T7 -> { letter(task.letter); count(task.n) }
+                    is CampaignTask.T8 -> {
+                        count(task.n)
+                        length(task.minLength)
+                        if (task.minLength !in CampaignTask.T8.DEFAULT_MIN_LENGTH..CampaignTask.T8.MAX_MIN_LENGTH)
+                            bad("minLength", "Expected 5 or 6 for T8")
+                    }
                 }
             }
         }

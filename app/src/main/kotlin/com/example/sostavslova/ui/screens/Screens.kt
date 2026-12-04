@@ -31,6 +31,7 @@ import com.example.sostavslova.BuildConfig
 import com.example.sostavslova.R
 import com.example.sostavslova.di.appContainer
 import com.example.sostavslova.core.AchievementRules
+import com.example.sostavslova.core.CampaignTask
 import com.example.sostavslova.core.HintEconomy
 import com.example.sostavslova.core.LevelAchievement
 import com.example.sostavslova.core.RussianPlural
@@ -75,7 +76,8 @@ fun RulesScreen() {
 
                 val items = listOf(
                     stringResource(R.string.rules_item_1),
-                    stringResource(R.string.rules_item_2),
+                    stringResource(R.string.rules_item_2, CampaignTask.T8.DEFAULT_MIN_LENGTH,
+                        CampaignTask.T8.MAX_MIN_LENGTH),
                     stringResource(R.string.rules_item_3),
                     stringResource(R.string.rules_item_4),
                     stringResource(R.string.rules_item_5),

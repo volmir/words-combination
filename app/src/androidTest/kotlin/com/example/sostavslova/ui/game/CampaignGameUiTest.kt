@@ -83,6 +83,27 @@ class CampaignGameUiTest {
         compose.onNodeWithTag("level_difficulty").assertDoesNotExist()
     }
 
+    @Test fun t8ShowsItsCounterHintLabelAndExplanation() {
+        val task = CampaignTask.T8("l1-t8", 2, 6)
+        val index = WordIndex(listOf("лектор", "электрон"))
+        val level = CampaignLevel(1, "электростанция", null, 2, listOf(CampaignTask.T1("l1-t1", 1), task))
+        val game = GameState.start(level.word, index, listOf("лектор"))
+        val evaluation = TaskRules.evaluate(CurrentCampaignLevel(level, game), 4)
+        val purchase = HintRules.next(evaluation.state)
+        val state = mutableStateOf(GameUiState(loading = false, game = game, campaignLevel = purchase.state,
+            taskProgress = evaluation.progress, totalLevels = 1, hintRemaining = 2))
+        compose.setContent { WordsTheme { GameScreen(state.value.withHintPanel(), {}, {}, {}, {}) } }
+
+        compose.onNodeWithTag("level_task_t8").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Наберите 2 слова от 6 букв").assertIsDisplayed()
+        compose.onNode(hasText("Выполнено: 1 из 2") and hasAnyAncestor(hasTestTag("level_task_t8"))).assertExists()
+        compose.onNodeWithTag("game_hint_task").performScrollTo().assertTextContains("Слова от 6 букв", substring = true)
+
+        compose.runOnIdle { state.value = state.value.copy(explanations = listOf(TaskType.T8)) }
+        compose.onNodeWithText("Найдите указанное количество разных слов. Подходят слова указанной длины и длиннее.")
+            .assertIsDisplayed()
+    }
+
     @Test fun allSevenTasksRiddlesGroupsAndLengthTotalsAtNativeSize() {
         val state = mutableStateOf(initial)
         compose.setContent {
@@ -97,7 +118,7 @@ class CampaignGameUiTest {
         compose.onNodeWithTag("game_tasks_toggle").assertDoesNotExist()
         compose.onNodeWithTag("game_riddle_preview").assertDoesNotExist()
         compose.onNodeWithText("Задания").assertDoesNotExist()
-        TaskType.entries.forEach { type ->
+        tasks.map { it.type }.forEach { type ->
             compose.onNodeWithTag("level_task_${type.name.lowercase()}").performScrollTo().assertExists()
             val task = tasks.single { it.type == type }
             val progress = evaluated.progress.single { it.id == task.id }

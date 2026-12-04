@@ -21,6 +21,36 @@ class CampaignProgressReconcilerTest {
     private fun levelProgress(found: List<String>, tasks: Set<String>, hints: HintState = HintState()) =
         CampaignLevelProgress(found, tasks, hints)
 
+    @Test fun t8ReconciliationRechecksPurchasedTargetAndStarWhenTaskChanges() {
+        val source = "рекуперация"
+        val task = CampaignTask.T8("l1-t8", 2)
+        val level = CampaignLevel(1, source, null, 1, listOf(task))
+        val campaign = Campaign(emptyList(), listOf(level))
+        val current = CurrentCampaignLevel(level, GameState.start(source, index))
+        val purchased = HintRules.next(current).state.hints
+        assertEquals(HintTarget("перец", task.id, TaskType.T8), purchased.ladder.target)
+        val saved = CampaignProgress(levels = mapOf(source to levelProgress(
+            listOf("река"), setOf(task.id), purchased)), campaignId = CampaignIdentity.of(campaign))
+
+        val restored = CampaignProgressReconciler.reconcile(saved, campaign, index).state.levels.getValue(source)
+        assertEquals(setOf(task.id), restored.completedTaskIds)
+        assertEquals(purchased, restored.hints)
+
+        val stricter = campaign.copy(levels = listOf(level.copy(tasks = listOf(task.copy(minLength = 6)))))
+        val result = CampaignProgressReconciler.reconcile(saved, stricter, index, previousCampaign = campaign)
+        val changed = result.state.levels.getValue(source)
+        assertEquals(listOf("река"), changed.found)
+        assertTrue(changed.completedTaskIds.isEmpty())
+        assertNull(changed.hints.ladder.target)
+        assertEquals(purchased.paidUnits, changed.hints.paidUnits)
+        assertEquals(purchased.shownSteps, changed.hints.shownSteps)
+        assertTrue(result.changes.any { it.kind == ReconciliationChangeKind.HINT_LADDER_RESET })
+
+        val retyped = campaign.copy(levels = listOf(level.copy(tasks = listOf(CampaignTask.T1(task.id, 2)))))
+        val retypedSave = CampaignProgressReconciler.reconcile(saved, retyped, index).state
+        assertTrue(retypedSave.levels.getValue(source).completedTaskIds.isEmpty())
+    }
+
     @Test fun hintedWordsAreNormalizedAndFilteredEvenWithoutSavedLevels() {
         for (levels in listOf(emptyMap(), mapOf("рекуперация" to CampaignLevelProgress()),
             mapOf("прежний" to CampaignLevelProgress()))) {

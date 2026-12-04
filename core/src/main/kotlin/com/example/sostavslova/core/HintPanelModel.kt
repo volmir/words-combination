@@ -60,6 +60,7 @@ data class HintPanelModel(
             is CampaignTask.T1 -> HintPanelTask(task.id, HintPanelLabel.MIN_LENGTH, number = countMinLength)
             is CampaignTask.T2 -> HintPanelTask(task.id, HintPanelLabel.START_LETTER, argument = task.letter.uppercaseChar().toString())
             is CampaignTask.T3 -> HintPanelTask(task.id, HintPanelLabel.MIN_LENGTH, number = task.minLength)
+            is CampaignTask.T8 -> HintPanelTask(task.id, HintPanelLabel.MIN_LENGTH, number = task.minLength)
             is CampaignTask.T4 -> {
                 val index = task.targets.indexOf(targetWord)
                 if (index >= 0) HintPanelTask(task.id, HintPanelLabel.RIDDLE_NUMBER, number = index + 1)

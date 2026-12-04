@@ -30,6 +30,18 @@ object TaskRules {
     /** Нижняя граница для всех заданий, до проверки условий конкретного задания. */
     fun acceptsWordLength(length: Int): Boolean = length >= MIN_TASK_WORD_LENGTH
 
+    /** Условия зачёта для канонических слов. Фильтры подсказок применяются отдельно. */
+    internal fun wordPredicate(task: CampaignTask, countMinLength: Int): (String) -> Boolean = when (task) {
+        is CampaignTask.T1 -> { word -> word.length >= countMinLength }
+        is CampaignTask.T2 -> { word -> word.length >= countMinLength && word.firstOrNull() == task.letter }
+        is CampaignTask.T3 -> task::accepts
+        is CampaignTask.T4 -> task.targets.toHashSet()::contains
+        is CampaignTask.T5 -> { word -> word.length >= task.minLength && word.endsWith(task.ending) }
+        is CampaignTask.T6 -> task.words.toHashSet()::contains
+        is CampaignTask.T7 -> { word -> task.letter in word }
+        is CampaignTask.T8 -> task::accepts
+    }
+
     /** Проверка ответа остаётся в GameState; задания используют его итоговое состояние. */
     fun submit(
         current: CurrentCampaignLevel,
@@ -58,21 +70,16 @@ object TaskRules {
         val found = current.game.found.map(Alphabet::normalize)
             .filter { acceptsWordLength(it.length) }.toSet()
         val progress = current.level.tasks.map { task ->
-            val (count, target) = when (task) {
-                is CampaignTask.T1 -> found.count { it.length >= countMinLength } to task.n
-                is CampaignTask.T2 -> found.count {
-                    it.length >= countMinLength && it.firstOrNull() == task.letter
-                } to task.n
-                is CampaignTask.T3 -> found.count(task::accepts) to 1
-                is CampaignTask.T4 -> task.targets.count { it in found } to task.targets.size
-                is CampaignTask.T5 -> found.count {
-                    it.length >= task.minLength && it.endsWith(task.ending)
-                } to 1
-                is CampaignTask.T6 -> {
-                    val thematicWords = task.words.toHashSet()
-                    found.count { it in thematicWords } to task.n
-                }
-                is CampaignTask.T7 -> found.count { task.letter in it } to task.n
+            val count = found.count(wordPredicate(task, countMinLength))
+            val target = when (task) {
+                is CampaignTask.T1 -> task.n
+                is CampaignTask.T2 -> task.n
+                is CampaignTask.T3 -> 1
+                is CampaignTask.T4 -> task.targets.size
+                is CampaignTask.T5 -> 1
+                is CampaignTask.T6 -> task.n
+                is CampaignTask.T7 -> task.n
+                is CampaignTask.T8 -> task.n
             }
             TaskProgress(
                 id = task.id,

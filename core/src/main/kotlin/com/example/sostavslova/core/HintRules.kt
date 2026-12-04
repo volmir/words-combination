@@ -19,6 +19,16 @@ object HintRules {
     private fun isTargetAllowed(level: CampaignLevel, word: String): Boolean =
         word.length >= MIN_HINT_WORD_LENGTH && word !in forbiddenTargets && word !in level.excludedHintTargets
 
+    internal fun canRestoreTarget(level: CampaignLevel, target: HintTarget, task: CampaignTask?): Boolean {
+        if (!isTargetAllowed(level, target.word)) return false
+        if (target.taskType == TaskType.T8 && task !is CampaignTask.T8) return false
+        return when (task) {
+            is CampaignTask.T3 -> task.accepts(target.word)
+            is CampaignTask.T8 -> task.accepts(target.word)
+            else -> true
+        }
+    }
+
     fun budget(current: CurrentCampaignLevel): HintBudget = HintBudget(
         initial = current.level.initialHintBudget,
         earned = current.game.countedFoundCount(HintEconomy.MIN_EARNING_WORD_LENGTH) / HintEconomy.earnEvery,
@@ -30,8 +40,7 @@ object HintRules {
         val ladder = current.hints.ladder
         val target = ladder.target ?: return current
         val task = current.level.tasks.firstOrNull { it.id == target.taskId }
-        val restored = if (isTargetAllowed(current.level, target.word) &&
-            (task !is CampaignTask.T3 || task.accepts(target.word))) {
+        val restored = if (canRestoreTarget(current.level, target, task)) {
             ladder.lettersOnly(task, words[target.word]?.knownPositions.orEmpty())
         } else {
             HintLadder()
@@ -194,17 +203,7 @@ object HintRules {
     }
 
     private fun eligibleWords(task: CampaignTask, candidates: List<String>, countMinLength: Int): List<String> =
-        candidates.filter { word ->
-            when (task) {
-                is CampaignTask.T1 -> word.length >= countMinLength
-                is CampaignTask.T2 -> word.length >= countMinLength && word.first() == task.letter
-                is CampaignTask.T3 -> task.accepts(word)
-                is CampaignTask.T4 -> word in task.targets
-                is CampaignTask.T5 -> word.length >= task.minLength && word.endsWith(task.ending)
-                is CampaignTask.T6 -> word in task.words
-                is CampaignTask.T7 -> task.letter in word
-            }
-        }
+        candidates.filter(TaskRules.wordPredicate(task, countMinLength))
 
     private fun selectWord(
         task: CampaignTask,

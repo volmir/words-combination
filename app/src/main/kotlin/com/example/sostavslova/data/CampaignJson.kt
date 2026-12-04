@@ -91,6 +91,8 @@ internal object CampaignJson {
             TaskType.T5 -> CampaignTask.T5(id, task.string("ending"), task.integer("minLength"))
             TaskType.T6 -> CampaignTask.T6(id, task.string("category"), task.integer("n"), task.strings("words"))
             TaskType.T7 -> CampaignTask.T7(id, task.string("letter").single(), task.integer("n"))
+            TaskType.T8 -> CampaignTask.T8(id, task.integer("n"),
+                if ("minLength" in task) task.integer("minLength") else CampaignTask.T8.DEFAULT_MIN_LENGTH)
         }
     }
 

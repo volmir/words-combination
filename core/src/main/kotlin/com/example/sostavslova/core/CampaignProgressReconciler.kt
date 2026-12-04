@@ -277,11 +277,12 @@ object CampaignProgressReconciler {
         changes: MutableList<ReconciliationChange>,
     ): HintState {
         val target = hints.ladder.target
-        val taskExists = target?.taskId?.let { id -> level.tasks.any { it.id == id } } ?: true
-        val wordExists = target != null && target.word.length >= HintRules.MIN_HINT_WORD_LENGTH &&
-            target.word in game.allWords
+        val task = target?.taskId?.let { id -> level.tasks.firstOrNull { it.id == id } }
+        val taskExists = target?.taskId == null || task != null
+        val targetAllowed = target != null && target.word in game.allWords &&
+            HintRules.canRestoreTarget(level, target, task)
         val preferredExists = hints.preferredTaskId?.let { id -> level.tasks.any { it.id == id } } ?: true
-        if (taskExists && wordExists && preferredExists) return hints
+        if (taskExists && targetAllowed && preferredExists) return hints
         changes += ReconciliationChange(level.word, ReconciliationChangeKind.HINT_LADDER_RESET, target?.word)
         return hints.copy(ladder = HintLadder(), preferredTaskId = if (preferredExists) hints.preferredTaskId else null)
     }
@@ -291,8 +292,8 @@ object CampaignProgressReconciler {
      * заданию другого типа, звезда не переносится даже без прежней конфигурации.
      */
     private fun idMatchesTaskType(id: String, task: CampaignTask): Boolean {
-        val suffix = Regex("-t([1-7])$").find(id) ?: return true
-        return suffix.groupValues[1].toInt() == task.type.ordinal + 1
+        val suffix = Regex("-t([1-8])$").find(id) ?: return true
+        return task.type.name == "T${suffix.groupValues[1]}"
     }
 
     /** Перестановка слов и служебная цель T3 не меняют условие зачёта. */

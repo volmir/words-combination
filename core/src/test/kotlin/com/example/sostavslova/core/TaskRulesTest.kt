@@ -3,11 +3,12 @@ package com.example.sostavslova.core
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TaskRulesTest {
     private val source = "электростанция"
-    private val index = WordIndex(listOf("кот", "крот", "торт", "рост", "рот", "ток", "нота", "елка", "колея"))
+    private val index = WordIndex(listOf("кот", "крот", "торт", "рост", "рот", "ток", "нота", "елка", "колея", "лектор", "электрон"))
 
     private fun start(vararg tasks: CampaignTask, word: String = source): CurrentCampaignLevel =
         CurrentCampaignLevel(
@@ -58,6 +59,56 @@ class TaskRulesTest {
         assertEquals(1, longer.task("count").current)
         val initial = accept(start(CampaignTask.T2("initial", 'к', 1)), "колея", 5)
         assertEquals(TaskProgress("initial", 1, 1, true), initial.task("initial"))
+    }
+
+    @Test fun minimumLengthCountUsesUniqueWordsAndCanOverlapT1AndT3() {
+        for ((minimum, shorter, exact) in listOf(Triple(5, "крот", "колея"), Triple(6, "колея", "лектор"))) {
+            val current = start(CampaignTask.T1("count", 3), CampaignTask.T3("long", 8, "электрон"),
+                CampaignTask.T8("long-count", 2, minimum))
+            val below = accept(current, shorter)
+            assertEquals(1, below.task("count").current)
+            assertEquals(TaskProgress("long-count", 0, 2, false), below.task("long-count"))
+
+            val first = accept(below.state, exact)
+            val repeat = TaskRules.submit(first.state, exact.uppercase(), 4)
+            assertEquals(AnswerResult.ALREADY_FOUND, repeat.result)
+            val savedWithDuplicate = first.state.copy(game = first.state.game.copy(
+                found = first.state.game.found + exact.uppercase()))
+            assertEquals(TaskProgress("long-count", 1, 2, false),
+                TaskRules.evaluate(savedWithDuplicate, 4).task("long-count"))
+
+            val completed = accept(repeat.evaluation.state, "электрон")
+            assertEquals(TaskProgress("long-count", 2, 2, true), completed.task("long-count"))
+            assertEquals(setOf("count", "long", "long-count"), completed.newlyCompletedTaskIds)
+        }
+    }
+
+    @Test fun t8HintsUseUnfoundEligibleWordsAndOnlyLevelWideExclusions() {
+        val t3 = CampaignTask.T3("long", 6, "лектор", excludedWords = listOf("электрон"))
+        val t8 = CampaignTask.T8("long-count", 3, 6)
+        val index = WordIndex(listOf("колея", "лектор", "станция", "электрон"))
+        val level = CampaignLevel(1, source, null, 2, listOf(t3, t8), excludedHintTargets = listOf("станция"))
+        val game = GameState.start(source, index, listOf("лектор"))
+        val current = CurrentCampaignLevel(level, game)
+
+        val selected = HintRules.selectTask(current, t8.id)
+        val next = HintRules.next(selected)
+        assertEquals(HintStatus.SHOWN, next.status)
+        assertEquals(HintTarget("электрон", t8.id, TaskType.T8), next.state.hints.ladder.target)
+        assertEquals(HintStage.FIRST_LETTER, next.step?.stage)
+        assertEquals(1, next.state.hints.paidUnits)
+        val panel = HintPanelModel.of(next.state, cost = 1, remaining = 2, countMinLength = 4)
+        assertEquals(HintPanelTask(t8.id, HintPanelLabel.MIN_LENGTH, number = 6), panel.target)
+
+        val excludedFromT3 = accept(current.copy(game = game.copy(found = emptyList())), "электрон")
+        assertEquals(0, excludedFromT3.task(t3.id).current)
+        assertEquals(1, excludedFromT3.task(t8.id).current)
+        assertEquals(2, accept(excludedFromT3.state, "станция").task(t8.id).current)
+        val banned = current.copy(level = level.copy(excludedHintTargets = listOf("станция", "электрон")))
+        assertTrue(HintRules.taskOptions(banned).isEmpty())
+        val fallback = HintRules.next(banned).state.hints.ladder.target
+        assertEquals(HintTarget("колея"), fallback)
+        assertNull(HintRules.restore(banned.copy(hints = next.state.hints)).hints.ladder.target)
     }
 
     @Test fun longWordTaskAcceptsAnyAnswerAtLeastAsLongAsRequired() {

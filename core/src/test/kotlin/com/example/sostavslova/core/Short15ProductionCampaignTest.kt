@@ -18,16 +18,24 @@ class Short15ProductionCampaignTest {
         return CampaignRules.recordLevel(campaign, progress, current)
     }
 
-    @Test fun installedCampaignHasFifteenLevelsSixStagesAndEveryTaskType() {
+    @Test fun installedCampaignHasFifteenLevelsSixStagesAndOriginalTaskTypes() {
         assertEquals(15, campaign.levels.size)
         assertEquals(52, campaign.maxStars)
         assertEquals(listOf(3, 2, 3, 2, 3, 2), campaign.stages.map { it.lastLevel - it.firstLevel + 1 })
-        assertEquals(TaskType.entries.toSet(), campaign.levels.flatMap { it.tasks }.map { it.type }.toSet())
+        assertEquals(TaskType.entries.take(7).toSet(), campaign.levels.flatMap { it.tasks }.map { it.type }.toSet())
         assertEquals(5, campaign.levels.last().requiredStars)
         assertTrue(campaign.levels.all { it.requiredStars == it.maxStars })
         assertEquals("short15-all-stars-v1", TestData.campaignProfile)
         assertTrue(ProductionCampaignValidator.validate(campaign, "short15-all-stars-v1").isEmpty())
         assertEquals(listOf("чемпионство", "вегетарианец", "аккумулятор"), campaign.levels.take(3).map { it.word })
+    }
+
+    @Test fun ordinaryProfileCanValidateT8InAnInMemoryCampaign() {
+        val first = campaign.levels.first()
+        val withT8 = first.copy(tasks = first.tasks + CampaignTask.T8("l1-t8", 1),
+            requiredStars = first.requiredStars + 1)
+        val candidate = campaign.copy(levels = listOf(withT8) + campaign.levels.drop(1))
+        assertEquals(emptyList(), ProductionCampaignValidator.validate(candidate, "short15-all-stars-v1"))
     }
 
     @Test fun installedBalanceAndDictionaryMatchApprovedConditions() {

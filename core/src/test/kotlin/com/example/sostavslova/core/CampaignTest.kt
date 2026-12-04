@@ -35,10 +35,28 @@ class CampaignTest {
     @Test fun allSevenTypesAndCurrentLevelData() {
         assertEquals(emptyList(), CampaignValidator.validate(mini()))
         assertEquals(4, first.maxStars)
-        assertEquals(TaskType.entries.toSet(), mini().levels.flatMap { it.tasks }.map { it.type }.toSet())
+        assertEquals(TaskType.entries.take(7).toSet(), mini().levels.flatMap { it.tasks }.map { it.type }.toSet())
         val current = CurrentCampaignLevel(first, GameState("электростанция", listOf("кот")))
         assertEquals(emptySet(), current.completedTaskIds)
         assertEquals(first.word, current.game.word)
+    }
+
+    @Test fun t8ValidationSupportsOnlyApprovedMinimumsAndAnyVisualGrouping() {
+        val task = CampaignTask.T8("long-count", 2)
+        assertEquals(5, task.minLength)
+        for (minimum in 5..6) {
+            val campaign = Campaign(listOf(Stage(12, 1, 1)),
+                listOf(first.copy(stage = 12, tasks = listOf(task.copy(minLength = minimum)), requiredStars = 1)))
+            assertEquals(emptyList(), CampaignValidator.validate(campaign))
+            assertEquals(emptyList(), CampaignValidator.validate(campaign.copy(stages = emptyList(),
+                levels = campaign.levels.map { it.copy(stage = null) })))
+        }
+        fun candidate(task: CampaignTask.T8) = Campaign(emptyList(),
+            listOf(first.copy(stage = null, tasks = listOf(task), requiredStars = 1)))
+        for (minimum in listOf(4, 7)) error(candidate(task.copy(minLength = minimum)), "minLength", 1, task.id)
+        for (n in listOf(-1, 0)) error(candidate(task.copy(n = n)), "n", 1, task.id)
+        val short = candidate(task.copy(minLength = 6))
+        error(short.copy(levels = short.levels.map { it.copy(word = "колея") }), "minLength", 1, task.id)
     }
 
     @Test fun versionAndCountingLengthAreFixed() {
@@ -167,6 +185,7 @@ class CampaignTest {
                     TaskType.T5 -> CampaignTask.T5(id, "а${Alphabet.LETTERS[number - 1]}", 3)
                     TaskType.T6 -> CampaignTask.T6(id, "animals", 1, listOf("кот"))
                     TaskType.T7 -> CampaignTask.T7(id, 'т', 1)
+                    TaskType.T8 -> error("T8 is outside the historical fixture")
                 }
             }
             CampaignLevel(number, source + Alphabet.LETTERS[number - 1], stage,
@@ -218,6 +237,7 @@ class CampaignTest {
                     TaskType.T5 -> CampaignTask.T5(id, endings[t5Index], t5[t5Index++])
                     TaskType.T6 -> CampaignTask.T6(id, "professions", 4, t6Words)
                     TaskType.T7 -> CampaignTask.T7(id, 'к', 8)
+                    TaskType.T8 -> error("T8 is outside the historical fixture")
                 }
             }
             CampaignLevel(number, sources[number - 1], stage, row.second.second, tasks)
@@ -234,7 +254,7 @@ class CampaignTest {
         assertEquals(15, campaign.levels.size)
         assertEquals(49, campaign.maxStars)
         assertEquals(listOf(3, 2, 3, 2, 3, 2), campaign.stages.map { it.lastLevel - it.firstLevel + 1 })
-        assertEquals(TaskType.entries.toSet(), campaign.levels.flatMap { it.tasks }.map { it.type }.toSet())
+        assertEquals(TaskType.entries.take(7).toSet(), campaign.levels.flatMap { it.tasks }.map { it.type }.toSet())
         assertTrue(campaign.levels[13].tasks.any { it.type == TaskType.T6 })
         assertTrue(campaign.levels[14].tasks.any { it.type == TaskType.T7 })
         assertEquals(5, campaign.levels[14].maxStars)

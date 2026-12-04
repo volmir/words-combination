@@ -33,6 +33,8 @@ object CampaignDatasetAudit {
                             TaskType.T5 -> CampaignTask.T5(id, task.getString("ending"), task.getInt("minLength"))
                             TaskType.T6 -> CampaignTask.T6(id, task.getString("category"), task.getInt("n"), task.getJSONArray("words").strings())
                             TaskType.T7 -> CampaignTask.T7(id, task.getString("letter").single(), task.getInt("n"))
+                            TaskType.T8 -> CampaignTask.T8(id, task.getInt("n"),
+                                if (task.has("minLength")) task.getInt("minLength") else CampaignTask.T8.DEFAULT_MIN_LENGTH)
                         }
                     } catch (error: RuntimeException) {
                         throw IllegalArgumentException("level=$number task=$id: ${error.message}", error)

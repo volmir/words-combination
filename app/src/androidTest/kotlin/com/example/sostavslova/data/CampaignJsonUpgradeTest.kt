@@ -25,6 +25,29 @@ import org.junit.rules.TemporaryFolder
 class CampaignJsonUpgradeTest {
     @get:Rule val temporary = TemporaryFolder()
 
+    @Test fun t8DecodesDefaultAndExplicitMinimumWithoutChangingLegacyTasks() {
+        fun withT8(n: Any, minimum: Any?): String {
+            val root = JSONObject(miniCampaignJson)
+            val tasks = root.getJSONArray("levels").getJSONObject(1).getJSONArray("tasks")
+            val t8 = JSONObject().put("id", "l2-t8").put("type", "T8").put("n", n)
+            if (minimum != null) t8.put("minLength", minimum)
+            tasks.put(t8)
+            return root.toString()
+        }
+
+        val legacy = CampaignJson.decode(miniCampaignJson)
+        val default = CampaignJson.decode(withT8(2, null))
+        assertEquals(legacy.levels.first(), default.levels.first())
+        assertEquals(legacy.levels.last().tasks + CampaignTask.T8("l2-t8", 2, 5), default.levels.last().tasks)
+        assertEquals(CampaignTask.T8("l2-t8", 2, 6), CampaignJson.decode(withT8(2, 6)).levels.last().tasks.last())
+        for (invalid in listOf(JSONObject.NULL, "5", 5.5, 4, 7)) {
+            assertThrows(IllegalArgumentException::class.java) { CampaignJson.decode(withT8(2, invalid)) }
+        }
+        for (invalid in listOf("2", 2.5, 0, -1)) {
+            assertThrows(IllegalArgumentException::class.java) { CampaignJson.decode(withT8(invalid, 5)) }
+        }
+    }
+
     @Test fun explicitBudgetIsRequiredForEveryLevelInNewPackages() {
         fun withBudgets(first: Any, second: Any?): String {
             val root = JSONObject(miniCampaignJson)
