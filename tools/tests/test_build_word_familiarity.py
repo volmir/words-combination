@@ -57,6 +57,20 @@ class WordFamiliarityTest(unittest.TestCase):
         self.assertEqual(len(self.words.read_text().splitlines()), len(self.output.read_text().splitlines()))
         self.assertEqual({"0": 0, "1": 1, "2": 2, "3": 2}, result["distribution"])
 
+    def test_two_letter_noun_requires_staging_minimum_in_manifest(self):
+        self.words.write_text("ад\nкот\n", encoding="utf-8")
+        self.baseline.update(words=2, sha256_words_txt=sha(self.words.read_bytes()))
+        for minimum in (3, 1, 2.0):
+            with self.subTest(minimum=minimum):
+                self.baseline["minLen"] = minimum
+                self.write_manifest()
+                with self.assertRaises(ValueError):
+                    self.build()
+        self.baseline["minLen"] = 2
+        self.write_manifest()
+        self.build()
+        self.assertEqual(b"0\n3\n", self.output.read_bytes())
+
     def test_absent_word_is_zero_and_rank_counts_non_dictionary_rows(self):
         self.frequency.write_text("это 100\nкот 10\nони 5\nдом 0\n", encoding="utf-8")
         self.baseline["selection"]["frequency_source"]["sha256"] = sha(self.frequency.read_bytes())

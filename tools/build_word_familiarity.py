@@ -13,7 +13,7 @@ import os
 from pathlib import Path
 import tempfile
 
-from build_dictionary import fold, valid
+from build_dictionary import fold, manifest_min_length, valid
 from prepare_frequency import DEFAULT_CACHE, expected_digest, validate
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -76,8 +76,9 @@ def build(words_path, manifest_path, config_path, frequency_path, output_path):
     words_body = words_path.read_bytes()
     words_sha = hashlib.sha256(words_body).hexdigest()
     words = words_body.decode("utf-8").splitlines()
+    minimum = manifest_min_length(manifest)
     if (not words or len(words) != len(set(words))
-            or any(word != fold(word) or not valid(word) for word in words)
+            or any(word != fold(word) or not valid(word, minimum) for word in words)
             or words_sha != manifest["sha256_words_txt"] or len(words) != manifest["words"]):
         raise ValueError("Словарь повреждён или не совпадает с манифестом")
     values = familiarity_values(words, frequency_path, thresholds)

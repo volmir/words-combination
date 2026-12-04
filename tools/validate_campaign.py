@@ -945,6 +945,7 @@ def run_jvm_audit(document, classpath=None, java='java'):
 
 def validate_explicit_runtime(args, profile, manifest=None):
     """Audit the same gameplay in both modes. Only the installed path verifies rights."""
+    from build_dictionary import manifest_min_length
     from tools.build_owned_hints import encoded, t4_tasks, verify
     from tools.owned_hints_rights import exact, read_json
     from tools.install_short15_package import verify_familiarity
@@ -969,8 +970,10 @@ def validate_explicit_runtime(args, profile, manifest=None):
                 (args.riddles, 'owned_riddles.json'), (args.familiarity, 'word_familiarity.txt'))):
             raise ValueError('Strict runtime requires campaign, dictionary, riddles and familiarity in one staging directory')
         source = manifest['campaign_source']
+        minimum = manifest_min_length(manifest) if 'minLen' in manifest else MIN_INPUT_LENGTH
         if (source['profile'] != profile['id'] or source['sha256'] != inputs['candidate']
                 or not exact(manifest['words'], len(words)) or manifest['sha256_words_txt'] != inputs['words']
+                or any(len(word) < minimum for word in words)
                 or manifest['owned_riddles']['sha256'] != inputs['riddles']
                 or manifest['source']['license'] != 'CC-BY-SA-4.0'):
             raise ValueError('Strict runtime dictionary, campaign or riddles integrity mismatch')

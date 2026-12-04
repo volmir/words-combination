@@ -17,6 +17,8 @@ import tempfile
 from collections import Counter
 from urllib.parse import quote
 
+from campaign_rules import MIN_INPUT_LENGTH
+
 SOURCE_PAGE = "https://kaikki.org/ruwiktionary/rawdata.html"
 SOURCE_DOWNLOAD = "https://kaikki.org/ruwiktionary/raw-wiktextract-data.jsonl.gz"
 LICENSE_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
@@ -46,8 +48,15 @@ def fold(word):
     return word.strip().lower().replace("ё", "е")
 
 
-def valid(word):
-    return MIN_LEN <= len(word) <= MAX_LEN and all(ch in ALPHABET for ch in word)
+def valid(word, min_length=MIN_LEN):
+    return min_length <= len(word) <= MAX_LEN and all(ch in ALPHABET for ch in word)
+
+
+def manifest_min_length(manifest):
+    minimum = manifest.get("minLen", MIN_LEN)
+    if type(minimum) is not int or minimum not in (MIN_INPUT_LENGTH, MIN_LEN):
+        raise ValueError("manifest.minLen: ожидается 2 или 3")
+    return minimum
 
 
 def read_list(path):

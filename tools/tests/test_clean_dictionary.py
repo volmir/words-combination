@@ -12,6 +12,8 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import build_dictionary as dictionary
 import clean_dictionary as clean
+from game_data_providers import json_digest
+from multicampaign_dictionary import approved_provenance, check_exclusion_amendment
 from prepare_frequency import REVISION
 
 
@@ -107,6 +109,40 @@ class CleanupTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, error):
                     clean.run(args)
                 self.assertFalse(args.out.exists())
+
+    def test_two_letter_source_uses_only_the_approved_noun_sense(self):
+        header = "word\tstatus\tevidence_sense\tkaikki_title_line\tsource_url\tsource_license\n"
+        (self.root / "LEX_ADDITIONS.tsv").write_text(header, encoding="utf-8")
+        table = self.root / "TWO_LETTER_CANDIDATE.tsv"
+        url = "https://ru.wiktionary.org/wiki/%D1%91%D0%B6"
+        table.write_text(header + f"еж\tADD\t2#1\tёж@1:noun;ёж@2:noun\t{url}\tCC-BY-SA-4.0\n",
+                         encoding="utf-8")
+        approval_path = self.root / "decision.json"
+        self.records(article("ёж", senses=[{"tags": ["form-of"]}]), article("ёж"), article("уж"))
+        self.assertEqual({"еж": [{"title": "ёж", "line": 2, "source": url}]},
+                         approved_provenance(approval_path, self.dump, set(), {"еж"}))
+        table.write_text(table.read_text(encoding="utf-8").replace("2#1", "1#1"), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "не подтверждает еж"):
+            approved_provenance(approval_path, self.dump, set(), {"еж"})
+
+    def test_owner_exclusion_amends_only_the_previously_approved_additions(self):
+        prior_decision = dict(add3plus=["кот", "слон"], addTwoLetterNouns=["еж"],
+                              remove=["ток"], excludeFromAdditions=["кит"])
+        previous = dict(decision=prior_decision, projectedDictionaryWords=10,
+                        packageSha256="a" * 64, inputSha256={"source.tsv": "b" * 64})
+        amendment = dict(decision=dict(prior_decision, add3plus=["слон"], excludeFromAdditions=["кит", "кот"]),
+                         projectedDictionaryWords=9,
+                         inputSha256=dict(previous["inputSha256"], **{"LEX_DECISION.json": "c" * 64}))
+        owner = dict(statement="Убрать кот из списка добавлений",
+                     amendment=dict(previousPackageSha256=previous["packageSha256"], excludeFromAdditions=["кот"]))
+
+        def approved(payload):
+            return dict(payload, ownerApproval=dict(owner, candidatePackageSha256=json_digest(payload)))
+
+        check_exclusion_amendment(approved(amendment), previous)
+        with self.assertRaisesRegex(ValueError, "выходит за рамки"):
+            changed = dict(amendment["decision"], addTwoLetterNouns=["уж"])
+            check_exclusion_amendment(approved(dict(amendment, decision=changed)), previous)
 
     def test_short15_reviewed_nouns_need_real_safe_noun_senses(self):
         records = self.records(article("акмеист", "филол. Синтетический деятель."),
