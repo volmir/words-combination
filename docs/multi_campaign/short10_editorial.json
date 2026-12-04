@@ -1,0 +1,161 @@
+{
+  "version": 2,
+  "countMinLength": 4,
+  "stages": [
+    {"number": 1, "firstLevel": 1, "lastLevel": 3, "titleKey": "stage_warmup"},
+    {"number": 2, "firstLevel": 4, "lastLevel": 6, "titleKey": "stage_riddles"},
+    {"number": 3, "firstLevel": 7, "lastLevel": 10, "titleKey": "stage_master"}
+  ],
+  "levels": [
+    {
+      "number": 1,
+      "stage": 1,
+      "word": "грузовик",
+      "requiredStars": 1,
+      "initialHintBudget": 4,
+      "excludedHintTargets": ["груз", "зов"],
+      "tasks": [
+        {"id": "short10-l01-t1", "type": "T1", "n": 6}
+      ]
+    },
+    {
+      "number": 2,
+      "stage": 1,
+      "word": "доброволец",
+      "requiredStars": 2,
+      "initialHintBudget": 4,
+      "excludedHintTargets": ["вол", "добро", "ров"],
+      "tasks": [
+        {"id": "short10-l02-t1", "type": "T1", "n": 8},
+        {"id": "short10-l02-t8", "type": "T8", "n": 4, "minLength": 5}
+      ]
+    },
+    {
+      "number": 3,
+      "stage": 1,
+      "word": "комиссар",
+      "requiredStars": 2,
+      "initialHintBudget": 3,
+      "excludedHintTargets": ["исса", "ком", "коми", "мисс"],
+      "tasks": [
+        {"id": "short10-l03-t1", "type": "T1", "n": 8},
+        {"id": "short10-l03-t9", "type": "T9", "n": 5}
+      ]
+    },
+    {
+      "number": 4,
+      "stage": 2,
+      "word": "фантастика",
+      "requiredStars": 3,
+      "initialHintBudget": 5,
+      "excludedHintTargets": ["стик", "тик", "фант", "фанта", "фантаст"],
+      "tasks": [
+        {"id": "short10-l04-t1", "type": "T1", "n": 7},
+        {"id": "short10-l04-t4", "type": "T4", "targets": ["стакан"]},
+        {"id": "short10-l04-t8", "type": "T8", "n": 4, "minLength": 5}
+      ]
+    },
+    {
+      "number": 5,
+      "stage": 2,
+      "word": "заголовок",
+      "requiredStars": 2,
+      "initialHintBudget": 3,
+      "excludedHintTargets": ["вок", "гол", "лов", "олово"],
+      "tasks": [
+        {"id": "short10-l05-t1", "type": "T1", "n": 6},
+        {"id": "short10-l05-t2", "type": "T2", "n": 2, "letter": "г"}
+      ]
+    },
+    {
+      "number": 6,
+      "stage": 2,
+      "word": "комплимент",
+      "requiredStars": 3,
+      "initialHintBudget": 4,
+      "excludedHintTargets": ["ком"],
+      "tasks": [
+        {"id": "short10-l06-t1", "type": "T1", "n": 9},
+        {
+          "id": "short10-l06-t6",
+          "type": "T6",
+          "n": 1,
+          "category": "food",
+          "words": ["лимон", "моти", "омлет", "пектин", "тмин"]
+        },
+        {"id": "short10-l06-t8", "type": "T8", "n": 5, "minLength": 5}
+      ]
+    },
+    {
+      "number": 7,
+      "stage": 3,
+      "word": "фотоаппарат",
+      "requiredStars": 3,
+      "initialHintBudget": 4,
+      "excludedHintTargets": ["аппарат", "ара", "пар", "пара", "фото"],
+      "tasks": [
+        {"id": "short10-l07-t1", "type": "T1", "n": 8},
+        {"id": "short10-l07-t5", "type": "T5", "n": 1, "minLength": 5, "ending": "ор"},
+        {"id": "short10-l07-t4", "type": "T4", "targets": ["форт"]}
+      ]
+    },
+    {
+      "number": 8,
+      "stage": 3,
+      "word": "спокойствие",
+      "requiredStars": 4,
+      "initialHintBudget": 5,
+      "excludedHintTargets": ["покой"],
+      "tasks": [
+        {"id": "short10-l08-t1", "type": "T1", "n": 9},
+        {"id": "short10-l08-t7", "type": "T7", "n": 4, "letter": "в"},
+        {"id": "short10-l08-t9", "type": "T9", "n": 6},
+        {"id": "short10-l08-t5", "type": "T5", "n": 2, "minLength": 5, "ending": "ок"}
+      ]
+    },
+    {
+      "number": 9,
+      "stage": 3,
+      "word": "альтернатива",
+      "requiredStars": 4,
+      "initialHintBudget": 4,
+      "excludedHintTargets": ["альт", "варианта", "ива", "терн"],
+      "tasks": [
+        {"id": "short10-l09-t1", "type": "T1", "n": 10},
+        {
+          "id": "short10-l09-t3",
+          "type": "T3",
+          "minLength": 6,
+          "hintTarget": "талант",
+          "excludedWords": ["варианта"]
+        },
+        {"id": "short10-l09-t2", "type": "T2", "n": 2, "letter": "т"},
+        {"id": "short10-l09-t4", "type": "T4", "targets": ["тень"]}
+      ]
+    },
+    {
+      "number": 10,
+      "stage": 3,
+      "word": "библиотекарь",
+      "requiredStars": 4,
+      "initialHintBudget": 5,
+      "excludedHintTargets": ["библиотека", "отек"],
+      "tasks": [
+        {"id": "short10-l10-t1", "type": "T1", "n": 11},
+        {"id": "short10-l10-t4", "type": "T4", "targets": ["корабль"]},
+        {
+          "id": "short10-l10-t6",
+          "type": "T6",
+          "n": 3,
+          "category": "animals",
+          "words": [
+            "белка", "боа", "бобер", "бобик", "бобр", "илька", "кета", "кит",
+            "кобель", "кобра", "колибри", "кот", "краб", "криль", "кроль", "крот",
+            "лори", "орел", "рак", "телка"
+          ]
+        },
+        {"id": "short10-l10-t8", "type": "T8", "n": 4, "minLength": 6}
+      ]
+    }
+  ]
+}
