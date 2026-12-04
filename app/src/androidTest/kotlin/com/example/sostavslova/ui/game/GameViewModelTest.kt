@@ -719,6 +719,35 @@ class GameViewModelTest {
         assertEquals(paidUnits, checkNotNull(changed.campaignLevel).hints.paidUnits)
     }
 
+    @Test fun onHintTaskAllowsChangingPreferenceAfterAnotherWordCoversT9Initial() = runTest {
+        val campaignLevels = LevelsRepository(readCampaign = { """
+            {"version":2,"countMinLength":4,"stages":[],"levels":[
+              {"number":1,"word":"картотека","initialHintBudget":3,"requiredStars":2,"tasks":[
+                {"id":"count","type":"T1","n":2},{"id":"initials","type":"T9","n":2}
+              ]}
+            ]}
+        """.trimIndent() })
+        val campaignWords = WordRepository(readWords = { "крот\nток\nторт\n" },
+            readFamiliarity = { "1\n1\n2\n" })
+        val model = model(wordRepository = campaignWords, levelRepository = campaignLevels)
+        model.ready()
+        withContext(Dispatchers.Main) { model.onHintTask("initials") }
+        model.await { !it.hintLoading && it.hintPanel?.selectedTaskId == "initials" }
+        withContext(Dispatchers.Main) { model.onHint() }
+        val hinted = model.await { !it.hintLoading && it.campaignHint != null }
+        assertEquals("торт", hinted.campaignLevel?.hints?.ladder?.target?.word)
+        assertTrue(hinted.hintPanel?.selectionLocked == true)
+        model.answer("ток")
+        val covered = model.await { it.hintPanel?.targetNeedsReplacement == true }
+        assertEquals(hinted.campaignHint, covered.campaignHint)
+        assertFalse(requireNotNull(covered.hintPanel).selectionLocked)
+
+        withContext(Dispatchers.Main) { model.onHintTask("count") }
+        val changed = model.await { !it.hintLoading && it.hintPanel?.selectedTaskId == "count" }
+        assertEquals(hinted.campaignHint, changed.campaignHint)
+        assertEquals(1, changed.campaignLevel?.hints?.paidUnits)
+    }
+
     @Test fun onHintTaskAutoRestoresAutomaticChoiceBeforePaidStep() = runTest {
         val campaignLevels = LevelsRepository(readCampaign = { miniCampaignJson })
         val campaignWords = WordRepository({ "карта\nкрот\nкот\nторт\nрот" })

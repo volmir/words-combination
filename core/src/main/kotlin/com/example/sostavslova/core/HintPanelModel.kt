@@ -1,7 +1,7 @@
 package com.example.sostavslova.core
 
 /** Ключи локализованных подписей; ни Compose, ни Android-ресурсов в модели нет. */
-enum class HintPanelLabel { AUTO, MIN_LENGTH, START_LETTER, RIDDLES, RIDDLE_NUMBER, ENDING, CATEGORY, CONTAINS_LETTER }
+enum class HintPanelLabel { AUTO, MIN_LENGTH, START_LETTER, RIDDLES, RIDDLE_NUMBER, ENDING, CATEGORY, CONTAINS_LETTER, DISTINCT_INITIALS }
 
 /** Без полного ответа: только идентификатор задания и параметры подписи. */
 data class HintPanelTask(
@@ -23,6 +23,7 @@ data class HintPanelModel(
     val ladderComplete: Boolean,
     val cost: Int?,
     val remaining: Int,
+    val targetNeedsReplacement: Boolean = false,
 ) {
     companion object {
         /** Только чтение: цены, выбор цели и фиксация остаются в [HintRules]. */
@@ -32,6 +33,7 @@ data class HintPanelModel(
             val found = restored.game.found.map(Alphabet::normalize).toSet()
             val ladder = restored.hints.ladder.takeUnless { it.target?.word in found } ?: HintLadder()
             val target = ladder.target
+            val retired = HintRules.isT9TargetRetired(restored, target)
             val available = HintRules.taskOptions(restored, countMinLength)
             val preferred = restored.hints.preferredTaskId?.takeIf { id -> available.any { it.id == id } }
             val task = restored.level.tasks.firstOrNull { it.id == target?.taskId }
@@ -46,13 +48,15 @@ data class HintPanelModel(
                 target = task?.let { describe(it, countMinLength, target?.word) } ?: HintPanelTask(),
                 options = options,
                 selectedTaskId = preferred,
-                selectionLocked = ladder.paidSteps > 0,
+                selectionLocked = ladder.paidSteps > 0 && !retired,
                 pattern = pattern,
                 openedLetters = pattern?.count { it != '_' } ?: 0,
                 wordLength = target?.word?.length ?: pattern?.length ?: 0,
-                ladderComplete = pattern != null && ladder.steps.isNotEmpty() && ladder.shown.size == ladder.steps.size,
+                ladderComplete = !retired && pattern != null && ladder.steps.isNotEmpty() &&
+                    ladder.shown.size == ladder.steps.size,
                 cost = cost,
                 remaining = remaining,
+                targetNeedsReplacement = retired,
             )
         }
 
@@ -61,6 +65,7 @@ data class HintPanelModel(
             is CampaignTask.T2 -> HintPanelTask(task.id, HintPanelLabel.START_LETTER, argument = task.letter.uppercaseChar().toString())
             is CampaignTask.T3 -> HintPanelTask(task.id, HintPanelLabel.MIN_LENGTH, number = task.minLength)
             is CampaignTask.T8 -> HintPanelTask(task.id, HintPanelLabel.MIN_LENGTH, number = task.minLength)
+            is CampaignTask.T9 -> HintPanelTask(task.id, HintPanelLabel.DISTINCT_INITIALS)
             is CampaignTask.T4 -> {
                 val index = task.targets.indexOf(targetWord)
                 if (index >= 0) HintPanelTask(task.id, HintPanelLabel.RIDDLE_NUMBER, number = index + 1)

@@ -78,6 +78,8 @@ private fun taskTitle(task: CampaignTask, countMinLength: Int): String = when (t
     is CampaignTask.T7 -> stringResource(R.string.game_task_t7, task.n, RussianPlural.words(task.n), task.letter.toString())
     is CampaignTask.T8 -> stringResource(R.string.game_task_t1, task.n, RussianPlural.words(task.n),
         task.minLength, letterForm(task.minLength))
+    is CampaignTask.T9 -> stringResource(R.string.game_task_t9, task.n, RussianPlural.words(task.n),
+        CampaignTask.T9.MIN_LENGTH, letterForm(CampaignTask.T9.MIN_LENGTH))
 }
 
 @Composable
@@ -95,6 +97,8 @@ internal fun explanationText(type: TaskType, countMinLength: Int, t3HasExclusion
     TaskType.T6 -> stringResource(R.string.game_explain_t6)
     TaskType.T7 -> stringResource(R.string.game_explain_t7)
     TaskType.T8 -> stringResource(R.string.game_explain_t8)
+    TaskType.T9 -> stringResource(R.string.game_explain_t9, CampaignTask.T9.MIN_LENGTH,
+        letterForm(CampaignTask.T9.MIN_LENGTH))
 }
 
 @Composable

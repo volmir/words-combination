@@ -443,6 +443,10 @@ private fun CampaignHint(state: GameUiState, onHint: () -> Unit, onChooseTask: (
             else stringResource(R.string.hint_caption, panel.wordLength, letterForm(panel.wordLength), panel.openedLetters),
             Modifier.testTag("game_hint_caption"), style = MaterialTheme.typography.bodyLarge)
         panel.pattern?.let { LetterSlots(it, Modifier.testTag("game_hint_pattern")) }
+        if (panel.targetNeedsReplacement && panel.pattern != null) {
+            Text(stringResource(R.string.hint_t9_target_covered),
+                Modifier.testTag("game_hint_target_covered"), style = MaterialTheme.typography.bodyMedium)
+        }
         if (state.hintLoading) Text(stringResource(R.string.hint_loading), style = MaterialTheme.typography.bodyMedium)
         val explanation = when {
             panel.ladderComplete -> R.string.hint_ladder_complete
@@ -552,6 +556,7 @@ private fun hintTaskLabel(task: HintPanelTask): String = when (task.label) {
     HintPanelLabel.ENDING -> stringResource(R.string.hint_task_t5, task.argument)
     HintPanelLabel.CATEGORY -> stringResource(R.string.hint_task_t6, categoryName(task.argument))
     HintPanelLabel.CONTAINS_LETTER -> stringResource(R.string.hint_task_t7, task.argument)
+    HintPanelLabel.DISTINCT_INITIALS -> stringResource(R.string.hint_task_t9)
 }
 
 @Composable

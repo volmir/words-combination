@@ -104,6 +104,33 @@ class CampaignGameUiTest {
             .assertIsDisplayed()
     }
 
+    @Test fun t9ShowsDistinctInitialsAndKeepsCoveredHintVisible() {
+        val task = CampaignTask.T9("l1-t9", 2)
+        val index = WordIndex(listOf("крот", "ток", "торт"))
+        val level = CampaignLevel(1, "картотека", null, 2, listOf(CampaignTask.T2("l1-t2", 'к', 1), task))
+        val game = GameState.start(level.word, index)
+        val selected = HintRules.selectTask(CurrentCampaignLevel(level, game), task.id)
+        val bought = HintRules.next(selected, hintedWords = setOf("крот", "ток"))
+        val covered = TaskRules.submit(bought.state, "ток", 4).evaluation
+        val current = covered.state
+        val state = mutableStateOf(GameUiState(loading = false, game = current.game, campaignLevel = current,
+            taskProgress = covered.progress, totalLevels = 1, hintRemaining = 2, hintCost = HintRules.nextCost(current)))
+        compose.setContent { WordsTheme { GameScreen(state.value.withHintPanel(), {}, {}, {}, {}) } }
+
+        compose.onNodeWithTag("level_task_t9").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Найдите 2 слова от 3 букв с разными первыми буквами").assertIsDisplayed()
+        compose.onNode(hasText("Выполнено: 1 из 2") and hasAnyAncestor(hasTestTag("level_task_t9"))).assertExists()
+        compose.onNodeWithTag("game_hint_task").performScrollTo()
+            .assertTextContains("Слова с разными первыми буквами", substring = true)
+        compose.onNodeWithTag("game_hint_task_change").performScrollTo().assertIsEnabled()
+        compose.onNodeWithTag("game_hint_pattern").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("game_hint_target_covered").performScrollTo().assertIsDisplayed()
+
+        compose.runOnIdle { state.value = state.value.copy(explanations = listOf(TaskType.T9)) }
+        compose.onNodeWithText("Найдите слова от 3 букв с разными первыми буквами. Каждая начальная буква засчитывается один раз.")
+            .assertIsDisplayed()
+    }
+
     @Test fun allSevenTasksRiddlesGroupsAndLengthTotalsAtNativeSize() {
         val state = mutableStateOf(initial)
         compose.setContent {

@@ -111,6 +111,115 @@ class TaskRulesTest {
         assertNull(HintRules.restore(banned.copy(hints = next.state.hints)).hints.ladder.target)
     }
 
+    @Test fun distinctInitialsCountOnlyWordsOfAtLeastThreeLettersWithoutChangingT2OrT7() {
+        val t9 = CampaignTask.T9("initials", 3)
+        val current = start(CampaignTask.T2("initial", 'к', 2), CampaignTask.T7("letter", 'т', 3), t9)
+            .let { it.copy(game = GameState.start(source, WordIndex(index.findBuildable(source) + "то"))) }
+        val short = accept(current, "то")
+        assertEquals(0, short.task(t9.id).current)
+        val first = accept(short.state, "кот")
+        val duplicateInitial = accept(first.state, "крот")
+        assertEquals(TaskProgress(t9.id, 1, 3, false), duplicateInitial.task(t9.id))
+        assertEquals(1, duplicateInitial.task("initial").current)
+        assertEquals(2, duplicateInitial.task("letter").current)
+        val almost = accept(duplicateInitial.state, " ЁЛКА ")
+        assertEquals(TaskProgress(t9.id, 2, 3, false), almost.task(t9.id))
+        assertEquals(AnswerResult.ALREADY_FOUND, TaskRules.submit(almost.state, "елка", 4).result)
+        val completed = accept(almost.state, "торт")
+        assertEquals(TaskProgress(t9.id, 3, 3, true), completed.task(t9.id))
+        assertEquals(setOf(t9.id, "letter"), completed.newlyCompletedTaskIds)
+        assertEquals(1, completed.task("initial").current)
+    }
+
+    @Test fun t9CoveredLadderRemainsVisibleUntilExplicitChangeOrSuccessfulPurchase() {
+        val t9 = CampaignTask.T9("l1-t9", 3)
+        val t2 = CampaignTask.T2("l1-t2", 'к', 1)
+        val level = CampaignLevel(1, source, null, 2, listOf(t9, t2))
+        val game = GameState.start(source, WordIndex(listOf("кот", "крот", "ок", "рост", "торт", "ток")))
+        val current = CurrentCampaignLevel(level, game)
+        val selected = HintRules.selectTask(current, t9.id)
+        val paid = HintRules.next(selected, hintedWords = setOf("кот", "крот", "рост", "ток"))
+        assertEquals(HintTarget("торт", t9.id, TaskType.T9), paid.state.hints.ladder.target)
+        assertEquals(1, paid.state.hints.paidUnits)
+        assertEquals(paid.state, HintRules.selectTask(paid.state, t2.id))
+
+        val covered = accept(paid.state, "ток").state
+        assertEquals(covered.hints, HintRules.restore(covered).hints)
+        assertEquals(paid.step, HintRules.currentStep(covered))
+        val panel = HintPanelModel.of(covered, HintRules.nextCost(covered), 2, 4)
+        assertEquals("т___", panel.pattern)
+        assertFalse(panel.selectionLocked)
+        assertEquals(1, panel.cost)
+        assertTrue(panel.targetNeedsReplacement)
+
+        val explicit = HintRules.selectTask(covered, t2.id)
+        assertEquals(t2.id, explicit.hints.preferredTaskId)
+        assertEquals(covered.hints.paidUnits, explicit.hints.paidUnits)
+        assertEquals(t2.id, HintRules.next(explicit).state.hints.ladder.target?.taskId)
+
+        val exhausted = covered.copy(hints = covered.hints.copy(paidUnits = HintRules.budget(covered).initial))
+        val failed = HintRules.next(exhausted)
+        assertEquals(HintStatus.BUDGET_EXHAUSTED, failed.status)
+        assertEquals(exhausted, failed.state)
+
+        val noReplacement = covered.copy(level = level.copy(tasks = listOf(t9)),
+            game = covered.game.copy(allWords = listOf("ок", "торт", "ток")))
+        assertNull(HintRules.nextCost(noReplacement))
+        val unavailable = HintRules.next(noReplacement)
+        assertEquals(HintStatus.NO_TARGET, unavailable.status)
+        assertEquals(noReplacement, unavailable.state)
+        assertEquals(paid.step, HintRules.currentStep(unavailable.state))
+
+        for (invalidWord in listOf("ок", "станция")) {
+            val invalid = covered.copy(hints = covered.hints.copy(
+                ladder = covered.hints.ladder.copy(target = HintTarget(invalidWord, t9.id, TaskType.T9))))
+            val restored = HintRules.restore(invalid)
+            assertNull(restored.hints.ladder.target)
+            assertEquals(1, restored.hints.paidUnits)
+            assertEquals(1, restored.hints.shownSteps)
+        }
+
+        val replacement = HintRules.next(covered, hintedWords = setOf("кот", "крот", "торт"))
+        assertEquals(HintTarget("рост", t9.id, TaskType.T9), replacement.state.hints.ladder.target)
+        assertEquals(1, replacement.state.hints.ladder.nextStepIndex)
+        assertEquals(1, replacement.state.hints.ladder.paidSteps)
+        assertEquals(2, replacement.state.hints.paidUnits)
+        assertEquals(2, replacement.state.hints.shownSteps)
+    }
+
+    @Test fun t9FiltersAutomaticTargetsAndAvailabilityWithoutRestrictingOtherTasksOrClosedFallback() {
+        val t9 = CampaignTask.T9("l1-t9", 2)
+        val t2 = CampaignTask.T2("l1-t2", 'к', 2)
+        val t7 = CampaignTask.T7("l1-t7", 'р', 2)
+        val level = CampaignLevel(1, source, null, 1, listOf(t9))
+        val game = GameState.start(source, WordIndex(listOf("кот", "крот", "то", "рост")), listOf("кот"))
+        val current = CurrentCampaignLevel(level, game)
+        assertEquals(HintTarget("рост", t9.id, TaskType.T9), HintRules.next(current).state.hints.ladder.target)
+        val unavailable = current.copy(level = level.copy(excludedHintTargets = listOf("рост")))
+        assertTrue(HintRules.taskOptions(unavailable).isEmpty())
+        assertNull(HintRules.nextCost(unavailable))
+        assertEquals(HintStatus.NO_TARGET, HintRules.next(unavailable).status)
+
+        val otherTasks = unavailable.copy(level = unavailable.level.copy(tasks = listOf(t9, t2, t7)))
+        assertEquals(listOf(t2, t7), HintRules.taskOptions(otherTasks))
+        for (task in listOf(t2, t7)) {
+            val result = HintRules.next(HintRules.selectTask(otherTasks, task.id))
+            assertEquals("крот", result.state.hints.ladder.target?.word)
+            assertEquals(task.type, result.state.hints.ladder.target?.taskType)
+        }
+
+        val paid = HintRules.next(current)
+        // The last initial is found through a different word while the paid target is still unsolved.
+        val anotherAnswer = paid.state.copy(game = GameState.start(source,
+            WordIndex(listOf("кот", "крот", "то", "рост", "рот")), listOf("кот")))
+        val complete = accept(anotherAnswer, "рот").state
+        assertTrue(HintRules.taskOptions(complete).isEmpty())
+        assertEquals(paid.step, HintRules.currentStep(complete))
+        val fallback = HintRules.next(complete)
+        assertEquals(HintTarget("крот"), fallback.state.hints.ladder.target)
+        assertEquals(2, fallback.state.hints.paidUnits)
+    }
+
     @Test fun longWordTaskAcceptsAnyAnswerAtLeastAsLongAsRequired() {
         val current = start(CampaignTask.T3("length", 4, "торт"))
         val short = accept(current, "кот")

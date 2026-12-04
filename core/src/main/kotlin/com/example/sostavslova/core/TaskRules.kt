@@ -40,7 +40,11 @@ object TaskRules {
         is CampaignTask.T6 -> task.words.toHashSet()::contains
         is CampaignTask.T7 -> { word -> task.letter in word }
         is CampaignTask.T8 -> task::accepts
+        is CampaignTask.T9 -> { word -> word.length >= CampaignTask.T9.MIN_LENGTH }
     }
+
+    internal fun distinctInitials(words: Iterable<String>): Set<Char> =
+        words.asSequence().filter { it.length >= CampaignTask.T9.MIN_LENGTH }.map { it.first() }.toSet()
 
     /** Проверка ответа остаётся в GameState; задания используют его итоговое состояние. */
     fun submit(
@@ -70,7 +74,8 @@ object TaskRules {
         val found = current.game.found.map(Alphabet::normalize)
             .filter { acceptsWordLength(it.length) }.toSet()
         val progress = current.level.tasks.map { task ->
-            val count = found.count(wordPredicate(task, countMinLength))
+            val count = if (task is CampaignTask.T9) distinctInitials(found).size
+                else found.count(wordPredicate(task, countMinLength))
             val target = when (task) {
                 is CampaignTask.T1 -> task.n
                 is CampaignTask.T2 -> task.n
@@ -80,6 +85,7 @@ object TaskRules {
                 is CampaignTask.T6 -> task.n
                 is CampaignTask.T7 -> task.n
                 is CampaignTask.T8 -> task.n
+                is CampaignTask.T9 -> task.n
             }
             TaskProgress(
                 id = task.id,

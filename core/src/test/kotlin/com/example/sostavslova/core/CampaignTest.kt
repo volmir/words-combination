@@ -185,7 +185,7 @@ class CampaignTest {
                     TaskType.T5 -> CampaignTask.T5(id, "а${Alphabet.LETTERS[number - 1]}", 3)
                     TaskType.T6 -> CampaignTask.T6(id, "animals", 1, listOf("кот"))
                     TaskType.T7 -> CampaignTask.T7(id, 'т', 1)
-                    TaskType.T8 -> error("T8 is outside the historical fixture")
+                    TaskType.T8, TaskType.T9 -> error("Unexpected task type in historical fixture")
                 }
             }
             CampaignLevel(number, source + Alphabet.LETTERS[number - 1], stage,
@@ -237,7 +237,7 @@ class CampaignTest {
                     TaskType.T5 -> CampaignTask.T5(id, endings[t5Index], t5[t5Index++])
                     TaskType.T6 -> CampaignTask.T6(id, "professions", 4, t6Words)
                     TaskType.T7 -> CampaignTask.T7(id, 'к', 8)
-                    TaskType.T8 -> error("T8 is outside the historical fixture")
+                    TaskType.T8, TaskType.T9 -> error("Unexpected task type in historical fixture")
                 }
             }
             CampaignLevel(number, sources[number - 1], stage, row.second.second, tasks)

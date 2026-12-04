@@ -292,7 +292,7 @@ object CampaignProgressReconciler {
      * заданию другого типа, звезда не переносится даже без прежней конфигурации.
      */
     private fun idMatchesTaskType(id: String, task: CampaignTask): Boolean {
-        val suffix = Regex("-t([1-8])$").find(id) ?: return true
+        val suffix = Regex("-t([1-9])$").find(id) ?: return true
         return task.type.name == "T${suffix.groupValues[1]}"
     }
 

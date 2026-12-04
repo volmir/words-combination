@@ -546,19 +546,10 @@ class GameViewModel(
         }.also(progress::trackOperation)
     }
 
-    /**
-     * Выбор задания действует до первой платной ступени; купленная ступень фиксирует
-     * цель, пока её слово не найдено. Повторное нажатие во время сохранения и
-     * заблокированная попытка не создают транзакцию.
-     */
     fun onHintTask(taskId: String?) {
         val state = uiState.value
-        if (!state.canPlay || hintJob?.isActive == true) return
+        if (!state.canPlay || hintJob?.isActive == true || state.hintPanel?.selectionLocked == true) return
         val current = state.campaignLevel ?: return
-        val ladder = current.hints.ladder
-        // Платная ступень фиксирует цель, пока загаданное слово не найдено.
-        val locked = ladder.paidSteps > 0 && ladder.target?.word?.let { it in current.game.found } == false
-        if (locked) return
         val activeCampaign = campaign ?: return
         mutableState.update { it.copy(hintLoading = true) }
         hintJob = viewModelScope.launch {

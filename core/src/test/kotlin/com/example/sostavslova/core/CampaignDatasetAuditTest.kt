@@ -86,6 +86,40 @@ class CampaignDatasetAuditTest {
         assertTrue(!found.progress.single().completed)
     }
 
+    @Test fun t9ReachabilityUsesDistinctInitialsFromInstalledDictionary() {
+        val dictionary = File("../data/words.txt").readLines()
+        val words = WordIndex(dictionary).findBuildable("комиссар")
+        val initials = words.filter { it.length >= 3 }.map { it.first() }.toSet()
+        assertTrue(words.count { it.length >= 3 } > initials.size)
+        val task = JSONObject().put("id", "l1-t9").put("type", "T9").put("n", initials.size)
+        val level = JSONObject().put("number", 1).put("word", "комиссар").put("stage", 1)
+            .put("requiredStars", 1).put("tasks", listOf(task))
+        val stage = JSONObject().put("number", 1).put("firstLevel", 1).put("lastLevel", 1)
+        val campaign = JSONObject().put("version", 2).put("countMinLength", 4)
+            .put("stages", listOf(stage)).put("levels", listOf(level))
+        val input = JSONObject().put("campaign", campaign).put("dictionary", dictionary)
+            .put("production", false).put("hintInputs", JSONObject())
+        val reachable = CampaignDatasetAudit.audit(input)
+        assertEquals(0, reachable.getJSONArray("errors").length(), reachable.toString(2))
+        assertTrue(reachable.getBoolean("finale_reached"))
+
+        // Keep the source and threshold structurally valid but remove one letter's answers.
+        val missing = initials.first()
+        input.put("dictionary", dictionary.filterNot { it.firstOrNull() == missing })
+        val unreachable = CampaignDatasetAudit.audit(input).getJSONArray("errors")
+        assertTrue(unreachable.toString().contains("Task individually unreachable"), unreachable.toString(2))
+
+        task.put("n", "2")
+        assertTrue(CampaignDatasetAudit.audit(input.put("structureOnly", true))
+            .getJSONArray("errors").toString().contains("Expected integer: n"))
+        task.put("n", 0)
+        assertTrue(CampaignDatasetAudit.audit(input)
+            .getJSONArray("errors").toString().contains("Must be positive"))
+        task.put("n", level.getString("word").toSet().size + 1)
+        assertTrue(CampaignDatasetAudit.audit(input)
+            .getJSONArray("errors").toString().contains("Exceeds distinct source letters"))
+    }
+
     @Test fun thirtyLevelTestCampaignGivesOneHundredStarsAndAnyRLeadsToFinale() {
         // Synthetic dictionary: no article text, category assumptions or generator flags.
         val words = (3..4).flatMap { size ->

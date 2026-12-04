@@ -35,6 +35,10 @@ object CampaignDatasetAudit {
                             TaskType.T7 -> CampaignTask.T7(id, task.getString("letter").single(), task.getInt("n"))
                             TaskType.T8 -> CampaignTask.T8(id, task.getInt("n"),
                                 if (task.has("minLength")) task.getInt("minLength") else CampaignTask.T8.DEFAULT_MIN_LENGTH)
+                            TaskType.T9 -> {
+                                val n = task.opt("n") as? Int ?: error("Expected integer: n")
+                                CampaignTask.T9(id, n)
+                            }
                         }
                     } catch (error: RuntimeException) {
                         throw IllegalArgumentException("level=$number task=$id: ${error.message}", error)
@@ -114,7 +118,8 @@ object CampaignDatasetAudit {
                 }.filterValues { it > 0 }.toSortedMap()
                 val accepted = singletonProgress.keys.toList()
                 val target = TaskRules.evaluate(single, campaign.countMinLength).progress.single().target
-                val witness = accepted.take(target)
+                val witnessPool = if (task is CampaignTask.T9) accepted.distinctBy { it.first() } else accepted
+                val witness = witnessPool.take(target)
                 witnesses[task.id] = witness
                 val alone = witness.fold(single) { state, word ->
                     TaskRules.submit(state, word, campaign.countMinLength, index).evaluation.state

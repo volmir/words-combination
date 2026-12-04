@@ -48,6 +48,23 @@ class CampaignJsonUpgradeTest {
         }
     }
 
+    @Test fun t9ReadsPositiveIntegerThresholdWithoutChangingExistingLevels() {
+        fun withT9(n: Any?): String {
+            val root = JSONObject(miniCampaignJson)
+            val tasks = root.getJSONArray("levels").getJSONObject(1).getJSONArray("tasks")
+            tasks.put(JSONObject().put("id", "l2-t9").put("type", "T9").put("n", n))
+            return root.toString()
+        }
+
+        val legacy = CampaignJson.decode(miniCampaignJson)
+        val decoded = CampaignJson.decode(withT9(2))
+        assertEquals(legacy.levels.first(), decoded.levels.first())
+        assertEquals(legacy.levels.last().tasks + CampaignTask.T9("l2-t9", 2), decoded.levels.last().tasks)
+        for (invalid in listOf(null, "2", 2.5, 0, -1, 33)) {
+            assertThrows(IllegalArgumentException::class.java) { CampaignJson.decode(withT9(invalid)) }
+        }
+    }
+
     @Test fun explicitBudgetIsRequiredForEveryLevelInNewPackages() {
         fun withBudgets(first: Any, second: Any?): String {
             val root = JSONObject(miniCampaignJson)

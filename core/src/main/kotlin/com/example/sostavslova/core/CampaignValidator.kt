@@ -110,6 +110,10 @@ object CampaignValidator {
                         if (task.minLength !in CampaignTask.T8.DEFAULT_MIN_LENGTH..CampaignTask.T8.MAX_MIN_LENGTH)
                             bad("minLength", "Expected 5 or 6 for T8")
                     }
+                    is CampaignTask.T9 -> {
+                        count(task.n)
+                        if (task.n > level.word.toSet().size) bad("n", "Exceeds distinct source letters")
+                    }
                 }
             }
         }

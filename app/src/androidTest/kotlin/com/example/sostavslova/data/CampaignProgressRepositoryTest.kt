@@ -16,6 +16,7 @@ import com.example.sostavslova.core.CampaignTask
 import com.example.sostavslova.core.GameState
 import com.example.sostavslova.core.HintRules
 import com.example.sostavslova.core.HintStatus
+import com.example.sostavslova.core.HintWordData
 import com.example.sostavslova.core.LevelAchievement
 import com.example.sostavslova.core.Level
 import com.example.sostavslova.core.Stage
@@ -524,6 +525,46 @@ class CampaignProgressRepositoryTest {
         assertEquals(HintStatus.SHOWN, repository.requestCampaignHint(campaign, 1, 1, index)?.status)
         assertEquals(1, snapshot().levels.getValue("картотека").hints.paidUnits)
         assertEquals(true, snapshot().levels.getValue("картотека").paidHintsUsed)
+    }
+
+    @Test fun t9ReplacesCoveredTargetAndChargesExactlyOnceAfterRestart() = runTest {
+        val task = CampaignTask.T9("l1-t9", 2)
+        val level = CampaignLevel(1, "картотека", null, 1, listOf(task))
+        val fixture = Campaign(emptyList(), listOf(level))
+        val words = WordIndex(listOf("крот", "ток", "торт"))
+        val metadata = mapOf("крот" to HintWordData(), "ток" to HintWordData(),
+            "торт" to HintWordData(familiar = true))
+        repository.migrateCampaign(fixture, words)
+        assertTrue(repository.markCampaignExplanationSeen(task.type))
+        val bought = checkNotNull(repository.requestCampaignHint(fixture, 1, 0, words, metadata))
+        assertEquals("торт", bought.state.hints.ladder.target?.word)
+        val covered = repository.submitCampaignAnswerWithTransitions(fixture, 1, "ток", words)
+        assertFalse(covered.levelPassedNow)
+        val before = snapshot()
+        restart()
+        assertEquals(before, repository.migrateCampaign(fixture, words))
+        val reopened = checkNotNull(CampaignRules.openLevel(fixture, snapshot(), 1, words))
+        assertEquals(bought.step, HintRules.currentStep(reopened))
+        assertEquals(1, reopened.hints.paidUnits)
+        assertNull(repository.requestCampaignHint(fixture, 1, 0, words))
+
+        store.failNext.set(true)
+        assertTrue(runCatching { repository.requestCampaignHint(fixture, 1, 1, words) }.exceptionOrNull() is IOException)
+        assertEquals(before, snapshot())
+        val replacement = checkNotNull(repository.requestCampaignHint(fixture, 1, 1, words))
+        assertEquals(HintStatus.SHOWN, replacement.status)
+        assertEquals("крот", replacement.state.hints.ladder.target?.word)
+        assertEquals(2, replacement.state.hints.paidUnits)
+        assertEquals(1, replacement.state.hints.ladder.nextStepIndex)
+        assertNull(repository.requestCampaignHint(fixture, 1, 1, words))
+        val after = snapshot()
+        assertEquals(replacement.state.hints, after.levels.getValue(level.word).hints)
+        assertEquals(setOf("торт", "крот"), after.hintedWords)
+        assertEquals(true, after.levels.getValue(level.word).paidHintsUsed)
+        assertEquals(setOf(TaskType.T9), after.seenExplanations)
+        restart()
+        assertEquals(after, snapshot())
+        assertTrue(repository.submitCampaignAnswerWithTransitions(fixture, 1, "крот", words).levelPassedNow)
     }
 
     @Test fun hintRefusedForEmptyBudgetDoesNotRecordAnotherPayment() = runTest {

@@ -22,11 +22,25 @@ object HintRules {
     internal fun canRestoreTarget(level: CampaignLevel, target: HintTarget, task: CampaignTask?): Boolean {
         if (!isTargetAllowed(level, target.word)) return false
         if (target.taskType == TaskType.T8 && task !is CampaignTask.T8) return false
+        if ((target.taskType == TaskType.T9) != (task is CampaignTask.T9)) return false
         return when (task) {
             is CampaignTask.T3 -> task.accepts(target.word)
             is CampaignTask.T8 -> task.accepts(target.word)
             else -> true
         }
+    }
+
+    // Покрытие закрывает продажу ступеней T9, сохраняя открытую часть лестницы.
+    internal fun isT9TargetRetired(
+        current: CurrentCampaignLevel,
+        target: HintTarget?,
+        coveredInitials: Set<Char> = if (target?.taskType == TaskType.T9)
+            TaskRules.distinctInitials(normalizedFound(current)) else emptySet(),
+    ): Boolean {
+        if (target?.taskType != TaskType.T9) return false
+        val task = current.level.tasks.singleOrNull { it.id == target.taskId } as? CampaignTask.T9 ?: return false
+        return target.word.firstOrNull() in coveredInitials ||
+            task.id in current.completedTaskIds || coveredInitials.size >= task.n
     }
 
     fun budget(current: CurrentCampaignLevel): HintBudget = HintBudget(
@@ -40,7 +54,8 @@ object HintRules {
         val ladder = current.hints.ladder
         val target = ladder.target ?: return current
         val task = current.level.tasks.firstOrNull { it.id == target.taskId }
-        val restored = if (canRestoreTarget(current.level, target, task)) {
+        val inDictionary = target.taskType != TaskType.T9 || target.word in current.game.allWords
+        val restored = if (inDictionary && canRestoreTarget(current.level, target, task)) {
             ladder.lettersOnly(task, words[target.word]?.knownPositions.orEmpty())
         } else {
             HintLadder()
@@ -65,22 +80,26 @@ object HintRules {
         hintedWords: Set<String> = emptySet(),
     ): HintResult {
         val found = normalizedFound(current)
-        var hints = restore(current, words).hints
+        val restored = restore(current, words)
+        var hints = restored.hints
+        val coveredInitials = coveredInitials(current, found)
+        val oldTarget = hints.ladder.target
+        val retired = isT9TargetRetired(current, oldTarget, coveredInitials)
         // Предпочтение игрока проверяется по текущей кампании; недопустимое значение
         // сбрасывается, чтобы следующий выбор был автоматическим.
-        val candidates = candidates(current, found)
+        val candidates = candidates(current, found, oldTarget?.word?.takeIf { retired })
         val completed = TaskRules.evaluate(current, countMinLength).state.completedTaskIds
         val preferred = hints.preferredTaskId
         if (preferred != null) {
             val task = current.level.tasks.firstOrNull { it.id == preferred }
             val eligible = if (task == null || task.id in completed) emptyList()
-            else eligibleWords(task, candidates, countMinLength)
+            else eligibleWords(task, candidates, countMinLength, coveredInitials)
             if (task == null || task.id in completed || eligible.isEmpty()) {
                 hints = hints.copy(preferredTaskId = null)
             }
         }
-        if (hints.ladder.target == null || hints.ladder.target.word in found) {
-            val target = selectTarget(current.copy(hints = hints), candidates.sorted(), completed,
+        if (oldTarget == null || oldTarget.word in found || retired) {
+            val target = selectTarget(current.copy(hints = hints), candidates.sorted(), completed, coveredInitials,
                 words, countMinLength, random, hintedWords)
             val ladder = if (target == null) HintLadder() else HintLadder.build(
                 target,
@@ -91,15 +110,16 @@ object HintRules {
             hints = hints.copy(ladder = ladder)
         }
         val state = current.copy(hints = hints)
-        val target = hints.ladder.target ?: return HintResult(state, null, HintStatus.NO_TARGET)
+        val unchangedOnFailure = if (retired) restored else state
+        val target = hints.ladder.target ?: return HintResult(unchangedOnFailure, null, HintStatus.NO_TARGET)
         val step = hints.ladder.steps.getOrNull(hints.ladder.nextStepIndex)
-            ?: return HintResult(state, null, HintStatus.LADDER_COMPLETE)
+            ?: return HintResult(unchangedOnFailure, null, HintStatus.LADDER_COMPLETE)
         val free = HintEconomy.t4FirstStepFree &&
             target.taskType == TaskType.T4 &&
             hints.ladder.nextStepIndex == 0 &&
             step.stage != HintStage.ANSWER
         val cost = if (free) 0 else HintEconomy.stepCost
-        if (budget(state).remaining < cost) return HintResult(state, null, HintStatus.BUDGET_EXHAUSTED)
+        if (budget(state).remaining < cost) return HintResult(unchangedOnFailure, null, HintStatus.BUDGET_EXHAUSTED)
         val next = hints.copy(
             ladder = hints.ladder.copy(
                 nextStepIndex = hints.ladder.nextStepIndex + 1,
@@ -128,10 +148,13 @@ object HintRules {
      */
     fun taskOptions(current: CurrentCampaignLevel, countMinLength: Int = 4): List<CampaignTask> {
         val found = normalizedFound(current)
-        val candidates = candidates(current, found)
+        val coveredInitials = coveredInitials(current, found)
+        val target = current.hints.ladder.target
+        val retiredWord = target?.word?.takeIf { isT9TargetRetired(current, target, coveredInitials) }
+        val candidates = candidates(current, found, retiredWord)
         val completed = TaskRules.evaluate(current, countMinLength).state.completedTaskIds
         return current.level.tasks.filter { task ->
-            task.id !in completed && eligibleWords(task, candidates, countMinLength).isNotEmpty()
+            task.id !in completed && eligibleWords(task, candidates, countMinLength, coveredInitials).isNotEmpty()
         }
     }
 
@@ -142,13 +165,15 @@ object HintRules {
         countMinLength: Int = 4,
     ): CurrentCampaignLevel {
         val hints = restore(current).hints
-        // После покупки платной ступени цель фиксируется, пока её слово не найдено.
-        val targetFound = hints.ladder.target?.word?.let { it in normalizedFound(current) } == true
-        if (hints.ladder.paidSteps > 0 && hints.ladder.target != null && !targetFound) return current
+        val target = hints.ladder.target
+        val retired = isT9TargetRetired(current, target)
+        val targetFound = target?.word in normalizedFound(current)
+        if (hints.ladder.paidSteps > 0 && target != null && !targetFound && !retired) return current
         val valid = taskId == null || taskOptions(current, countMinLength).any { it.id == taskId }
         val newPreferred = if (valid) taskId else null
         val changed = newPreferred != hints.preferredTaskId
-        val newLadder = if (changed) HintLadder() else hints.ladder
+        // Для закрытой цели T9 сохраняем показанный шаблон до успешной покупки.
+        val newLadder = if (changed && !retired) HintLadder() else hints.ladder
         return current.copy(hints = hints.copy(preferredTaskId = newPreferred, ladder = newLadder))
     }
 
@@ -156,6 +181,7 @@ object HintRules {
         current: CurrentCampaignLevel,
         candidates: List<String>,
         completed: Set<String>,
+        coveredInitials: Set<Char>,
         words: Map<String, HintWordData>,
         countMinLength: Int,
         random: Random,
@@ -168,7 +194,7 @@ object HintRules {
         if (preferredId != null) {
             val task = unfinished.firstOrNull { it.id == preferredId }
             if (task != null) {
-                val eligible = eligibleWords(task, candidates, countMinLength)
+                val eligible = eligibleWords(task, candidates, countMinLength, coveredInitials)
                 val word = selectWord(task, eligible, words, random, hintedWords)
                 if (word != null) {
                     val letter = when (task) {
@@ -184,13 +210,13 @@ object HintRules {
         val others = unfinished.filterNot { it is CampaignTask.T4 }
         val sortedOthers = others.sortedWith(
             compareBy<CampaignTask>(
-                { eligibleWords(it, candidates, countMinLength).size },
+                { eligibleWords(it, candidates, countMinLength, coveredInitials).size },
                 { current.level.tasks.indexOf(it) },
             )
         )
         val ordered = t4s + sortedOthers
         for (task in ordered) {
-            val eligible = eligibleWords(task, candidates, countMinLength)
+            val eligible = eligibleWords(task, candidates, countMinLength, coveredInitials)
             val word = selectWord(task, eligible, words, random, hintedWords) ?: continue
             val letter = when (task) {
                 is CampaignTask.T2 -> task.letter
@@ -199,11 +225,24 @@ object HintRules {
             }
             return HintTarget(word, task.id, task.type, letter)
         }
-        return choose(candidates, words, random, hintedWords)?.let { HintTarget(it) }
+        val fallback = if (unfinished.any { it is CampaignTask.T9 }) {
+            candidates.filter { it.first() !in coveredInitials }
+        } else candidates
+        return choose(fallback, words, random, hintedWords)?.let { HintTarget(it) }
     }
 
-    private fun eligibleWords(task: CampaignTask, candidates: List<String>, countMinLength: Int): List<String> =
-        candidates.filter(TaskRules.wordPredicate(task, countMinLength))
+    private fun eligibleWords(
+        task: CampaignTask,
+        candidates: List<String>,
+        countMinLength: Int,
+        coveredInitials: Set<Char>,
+    ): List<String> {
+        val accepts = TaskRules.wordPredicate(task, countMinLength)
+        return candidates.filter { accepts(it) && (task !is CampaignTask.T9 || it.first() !in coveredInitials) }
+    }
+
+    private fun coveredInitials(current: CurrentCampaignLevel, found: Set<String>): Set<Char> =
+        if (current.level.tasks.any { it is CampaignTask.T9 }) TaskRules.distinctInitials(found) else emptySet()
 
     private fun selectWord(
         task: CampaignTask,
@@ -243,6 +282,6 @@ object HintRules {
         current.game.found.map(Alphabet::normalize).toSet()
 
     // allWords уже проверены WordIndex при открытии уровня.
-    private fun candidates(current: CurrentCampaignLevel, found: Set<String>): List<String> =
-        current.game.allWords.filter { it !in found && isTargetAllowed(current.level, it) }.distinct()
+    private fun candidates(current: CurrentCampaignLevel, found: Set<String>, retiredWord: String?): List<String> =
+        current.game.allWords.filter { it !in found && it != retiredWord && isTargetAllowed(current.level, it) }.distinct()
 }

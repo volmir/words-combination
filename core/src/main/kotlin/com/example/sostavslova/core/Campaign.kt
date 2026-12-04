@@ -39,7 +39,7 @@ data class CampaignLevel(
     val maxStars: Int get() = tasks.size
 }
 
-enum class TaskType { T1, T2, T3, T4, T5, T6, T7, T8 }
+enum class TaskType { T1, T2, T3, T4, T5, T6, T7, T8, T9 }
 
 /** Тип выводится из класса параметров: несоответствие типа и параметров невозможно. */
 sealed interface CampaignTask {
@@ -87,6 +87,15 @@ sealed interface CampaignTask {
         companion object {
             const val DEFAULT_MIN_LENGTH = 5
             const val MAX_MIN_LENGTH = 6
+        }
+    }
+
+    /** Количество разных первых букв в найденных словах от трёх букв. */
+    data class T9(override val id: String, val n: Int) : CampaignTask {
+        override val type: TaskType get() = TaskType.T9
+
+        companion object {
+            const val MIN_LENGTH = 3
         }
     }
 }
