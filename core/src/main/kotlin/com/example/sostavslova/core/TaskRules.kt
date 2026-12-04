@@ -27,6 +27,9 @@ data class TaskSubmission(
 object TaskRules {
     internal const val MIN_TASK_WORD_LENGTH = 3
 
+    /** Нижняя граница для всех заданий, до проверки условий конкретного задания. */
+    fun acceptsWordLength(length: Int): Boolean = length >= MIN_TASK_WORD_LENGTH
+
     /** Проверка ответа остаётся в GameState; задания используют его итоговое состояние. */
     fun submit(
         current: CurrentCampaignLevel,
@@ -53,7 +56,7 @@ object TaskRules {
      */
     fun evaluate(current: CurrentCampaignLevel, countMinLength: Int): TaskEvaluation {
         val found = current.game.found.map(Alphabet::normalize)
-            .filter { it.length >= MIN_TASK_WORD_LENGTH }.toSet()
+            .filter { acceptsWordLength(it.length) }.toSet()
         val progress = current.level.tasks.map { task ->
             val (count, target) = when (task) {
                 is CampaignTask.T1 -> found.count { it.length >= countMinLength } to task.n

@@ -396,7 +396,7 @@ class GameLayoutTest {
         checkLayout()
         val counted = game.countedFoundCount(campaign.countMinLength)
         compose.onNodeWithTag("game_found_counted").performScrollTo()
-            .assertTextEquals("Учитывается в заданиях: $counted ${RussianPlural.words(counted)} (от ${campaign.countMinLength} букв)")
+            .assertTextEquals("Для заданий на число слов и на первую букву: $counted ${RussianPlural.words(counted)} (от ${campaign.countMinLength} букв)")
         compose.onAllNodesWithTag("game_found_counted_note").assertCountEquals(1)
         compose.onNodeWithTag("game_found_counted_note").performScrollTo()
             .assertTextEquals("Слова короче ${campaign.countMinLength} букв записываются в найденные, но в заданиях на число слов и на букву не учитываются.")

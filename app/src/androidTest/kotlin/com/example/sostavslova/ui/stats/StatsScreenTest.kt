@@ -115,7 +115,7 @@ class StatsScreenTest {
             .assertTextEquals("Звёзды 18/49 · Уровни 6/15")
         compose.onNodeWithTag("stats_found_words").assertTextEquals("Всего найдено слов: 1 204")
         compose.onNodeWithTag("stats_found_words_note")
-            .assertTextEquals("Слова, найденные на разных уровнях, учитываются отдельно")
+            .assertTextEquals("В общий счёт входят и двухбуквенные слова. На разных уровнях слова учитываются отдельно.")
         // Эти числа намеренно отличаются от суммы тестовых строк: UI читает итоги :core.
         compose.onNodeWithTag("stats_hints_total").assertTextEquals("Использовано подсказок: 23")
         compose.onNodeWithTag("stats_hints_note").assertTextEquals("Учитываются и бесплатные подсказки")

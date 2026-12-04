@@ -86,8 +86,11 @@ private const val ACHIEVEMENT_DISPLAY_MILLIS = 5_000L
 /** Формулировка отказа сохраняет различие точного словаря и вероятного совпадения. */
 internal fun submissionMessage(submission: Submission, answer: String, threeLetterCampaignAnswer: Boolean = false): GameMessage? {
     return when (submission.result) {
-        AnswerResult.CORRECT -> GameMessage(if (threeLetterCampaignAnswer)
-            R.string.correct_three_letter_answer else R.string.correct_answer, type = AlertType.Success)
+        AnswerResult.CORRECT -> GameMessage(when {
+            !TaskRules.acceptsWordLength(answer.length) -> R.string.correct_found_only_answer
+            threeLetterCampaignAnswer -> R.string.correct_three_letter_answer
+            else -> R.string.correct_answer
+        }, type = AlertType.Success)
         AnswerResult.ALREADY_FOUND -> GameMessage(R.string.answer_already_found, answer)
         AnswerResult.NOT_FOUND -> GameMessage(R.string.answer_unknown, answer, type = AlertType.Danger)
         AnswerResult.NOT_COUNTED -> GameMessage(R.string.answer_not_counted, answer, type = AlertType.Danger)

@@ -22,6 +22,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.sostavslova.R
 import com.example.sostavslova.core.*
 import com.example.sostavslova.data.*
+import com.example.sostavslova.ui.stats.StatsScreen
+import com.example.sostavslova.ui.stats.StatsUiState
+import com.example.sostavslova.ui.stats.statsUiState
 import com.example.sostavslova.ui.theme.WordsTheme
 import java.io.File
 import java.util.UUID
@@ -35,7 +38,7 @@ import org.junit.Test
 class GameSubmissionUiTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun shareGoalFollowsSavedUniqueAnswersAndTheOpenLevel() = runTest {
+    @Test fun twoLetterAnswersCountOnlyInGeneralStatisticsAndSurviveReload() = runTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val directory = File(context.cacheDir, "share-goal-${UUID.randomUUID()}").apply { mkdirs() }
         val file = File(directory, "progress.json")
@@ -43,13 +46,14 @@ class GameSubmissionUiTest {
         val owner = object : ViewModelStoreOwner { override val viewModelStore = ViewModelStore() }
         try {
             var repository = ProgressRepository(PreferenceDataStoreFactory.create(scope = scope) { file })
-            val words = WordRepository({ "карта\nкрот\nкот\nторт\nрот\nарка\nрак\nкара\nтара\nакт\nток" })
+            val words = WordRepository({ "ар\nре\nкарта\nкрот\nкот\nторт\nрот\nарка\nрак\nкара\nтара\nакт\nток" })
             val levels = LevelsRepository(readCampaign = {
                 """{"version":2,"countMinLength":4,
                     "stages":[{"number":1,"firstLevel":1,"lastLevel":2}],
                     "levels":[
-                        {"number":1,"word":"картотека","stage":1,"requiredStars":1,
-                         "tasks":[{"id":"count-1","type":"T1","n":1}]},
+                        {"number":1,"word":"картотека","stage":1,"requiredStars":2,
+                         "tasks":[{"id":"count-1","type":"T1","n":1},
+                                  {"id":"letter-1","type":"T7","letter":"а","n":2}]},
                         {"number":2,"word":"трактор","stage":1,"requiredStars":1,
                          "tasks":[{"id":"count-2","type":"T1","n":1}]}]}"""
             })
@@ -70,44 +74,82 @@ class GameSubmissionUiTest {
 
             val levelOne = openLevel(1)
             val active = mutableStateOf(levelOne)
+            val stats = mutableStateOf<StatsUiState?>(null)
             compose.setContent {
-                val model = active.value
-                key(model) {
-                    val state by model.uiState.collectAsState()
-                    WordsTheme {
-                        GameScreen(state, model::onInputChanged, model::onSubmit, {}, {},
-                            onNextLevel = model::onNextLevel,
-                            onToggleInputMode = model::onToggleInputMode,
-                            onCloseLevelComplete = model::onCloseLevelComplete)
+                WordsTheme {
+                    val statistics = stats.value
+                    if (statistics != null) {
+                        StatsScreen(statistics)
+                    } else {
+                        val model = active.value
+                        key(model) {
+                            val state by model.uiState.collectAsState()
+                            GameScreen(state, model::onInputChanged, model::onSubmit, {}, {},
+                                onNextLevel = model::onNextLevel,
+                                onTileTap = model::onTileTap,
+                                onToggleInputMode = model::onToggleInputMode,
+                                onCloseLevelComplete = model::onCloseLevelComplete)
+                        }
                     }
                 }
             }
             val goal = compose.onNodeWithTag("game_found_share_goal")
             fun assertGoal(text: String) = goal.performScrollTo().assertIsDisplayed().assertTextEquals(text)
-            fun submit(word: String, foundCount: Int, message: Int? = R.string.correct_three_letter_answer) {
-                compose.gameKeyboardInput().performScrollTo().performTextReplacement(word)
+            fun submitCurrentInput(foundCount: Int, message: Int?) {
                 compose.onNodeWithTag("game_submit").performScrollTo().performClick()
                 compose.waitUntil(10_000) {
                     val state = levelOne.uiState.value
                     !state.busy && state.game?.foundCount == foundCount && state.message?.text == message
                 }
             }
+            fun submit(word: String, foundCount: Int, message: Int? = R.string.correct_three_letter_answer) {
+                compose.gameKeyboardInput().performScrollTo().performTextReplacement(word)
+                submitCurrentInput(foundCount, message)
+            }
 
+            val initial = levelOne.uiState.value
             assertGoal("До «Знатока»: ещё 2 слова")
-            submit("кот", 1)
+            compose.onNodeWithTag("source_word_tile_2").performScrollTo().performClick()
+            compose.onNodeWithTag("source_word_tile_3").performScrollTo().performClick()
+            compose.onNodeWithTag("game_input_display").assertContentDescriptionEquals("Введено: ар")
+            submitCurrentInput(1, R.string.correct_found_only_answer)
+            val accepted = context.getString(R.string.correct_found_only_answer)
+            compose.onNodeWithText(accepted).performScrollTo().assertIsDisplayed()
+            compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+                and (hasText(accepted) or hasAnyDescendant(hasText(accepted)))).assertExists()
+            compose.onNodeWithTag("game_found_words_2").performScrollTo().assertIsDisplayed()
+            compose.onNode(hasText("ар") and hasAnyAncestor(hasTestTag("game_found_words_2")))
+                .assertIsDisplayed()
+            compose.onNodeWithTag("game_found_summary").performScrollTo()
+                .assertTextEquals("Найденные слова · 1 из 13")
+            compose.onNodeWithTag("game_found_counted").performScrollTo()
+                .assertTextEquals("Для заданий на число слов и на первую букву: 0 слов (от 4 букв)")
+            val afterTouch = levelOne.uiState.value
+            assertEquals(initial.taskProgress, afterTouch.taskProgress)
+            assertEquals(initial.hintRemaining, afterTouch.hintRemaining)
+            assertTrue(afterTouch.campaignLevel?.completedTaskIds.orEmpty().isEmpty())
+            assertGoal("До «Знатока»: ещё 2 слова")
+            submit("АР", 1, R.string.answer_already_found)
+            submit("та", 1, R.string.answer_unknown)
+            submit("кот", 2)
             assertGoal("До «Знатока»: ещё 1 слово")
-            submit("ыыы", 1, R.string.answer_unknown)
-            assertGoal("До «Знатока»: ещё 1 слово")
-            submit("кот", 1, R.string.answer_already_found)
-            assertGoal("До «Знатока»: ещё 1 слово")
-            submit("рот", 2)
+            submit("рот", 3)
             assertGoal("До «Эрудита»: ещё 1 слово")
-            submit("рак", 3)
+            submit("рак", 4)
             assertGoal("До «Энциклопедиста»: ещё 1 слово")
-            submit("акт", 4)
+            val beforeKeyboard = levelOne.uiState.value
+            submit("РЁ", 5, R.string.correct_found_only_answer)
+            val afterKeyboard = levelOne.uiState.value
+            assertEquals(listOf("ар", "кот", "рот", "рак", "ре"), afterKeyboard.game?.found)
+            assertEquals(beforeKeyboard.taskProgress, afterKeyboard.taskProgress)
+            assertEquals(initial.hintRemaining, afterKeyboard.hintRemaining)
+            assertTrue(afterKeyboard.campaignHints.isEmpty())
+            assertTrue(afterKeyboard.campaignLevel?.completedTaskIds.orEmpty().isEmpty())
+            assertGoal("До «Энциклопедиста»: ещё 1 слово")
+            submit("акт", 6)
             goal.assertDoesNotExist()
 
-            submit("карта", 5, message = null)
+            submit("карта", 7, message = null)
             compose.onNodeWithTag("level_complete_stay").performScrollTo().performClick()
             compose.onNodeWithTag("game_next_level_button").performScrollTo().performClick()
             compose.waitUntil(10_000) { levelOne.uiState.value.nextLevelNavigation == 2 }
@@ -123,8 +165,20 @@ class GameSubmissionUiTest {
             val restored = openLevel(1)
             compose.runOnIdle { active.value = restored }
             compose.onNodeWithTag("game_found_summary").performScrollTo()
-                .assertTextEquals("Найденные слова · 5 из 11")
+                .assertTextEquals("Найденные слова · 7 из 13")
+            compose.onNodeWithTag("level_found_group_2").performScrollTo().performClick()
+            compose.onNode(hasText("ре") and hasAnyAncestor(hasTestTag("game_found_words_2")))
+                .performScrollTo().assertIsDisplayed()
+            assertEquals(listOf("ар", "кот", "рот", "рак", "ре", "акт", "карта"), restored.uiState.value.game?.found)
+            assertEquals(initial.hintRemaining + 1, restored.uiState.value.hintRemaining)
+            assertTrue(restored.uiState.value.campaignHints.isEmpty())
             goal.assertDoesNotExist()
+            val campaign = requireNotNull(levels.getCampaign())
+            val restoredStats = statsUiState(campaign, CampaignStatisticsAssembler.prepare(campaign, words.requireIndex()),
+                repository.observeCampaignProgress().first())
+            compose.runOnIdle { stats.value = restoredStats }
+            compose.onNodeWithTag("stats_found_words").assertTextEquals("Всего найдено слов: 7")
+            compose.onNodeWithTag("stats_hints_total").assertTextEquals("Использовано подсказок: 0")
         } finally {
             withContext(Dispatchers.Main) { owner.viewModelStore.clear() }
             scope.cancel()
@@ -317,7 +371,7 @@ class GameSubmissionUiTest {
         show(game.submit("кот", index).state.submit("кот", index), "кот")
         checkText(context.getString(R.string.answer_already_found, "кот"))
         show(game.submit("к", index), "к")
-        checkText(context.getString(R.string.word_too_short))
+        checkText("Введите слово из двух или более букв")
         show(game.submit(game.word, index), game.word)
         checkText(context.getString(R.string.answer_same_as_source))
     }

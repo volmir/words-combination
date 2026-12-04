@@ -23,7 +23,7 @@
     <string name="check_answer">Проверить</string>
     <string name="correct_answer">Правильно!</string>
     <string name="no_combinations">Комбинации слов не найдены!</string>
-    <string name="word_too_short">Введите слово длиной не менее 3-х символов</string>
+    <string name="word_too_short">Введите слово из двух или более букв</string>
     <string name="stats_letters">Букв в слове</string>
     <string name="stats_found_total">Найдено / Всего</string>
     <string name="stats_percent" formatted="false">Процент, %</string>
@@ -44,7 +44,7 @@
     <string name="game_found_summary">Найденные слова · %1$d из %2$d</string>
     <string name="game_found_share_goal">До «%1$s»: ещё %2$d %3$s</string>
     <string name="game_found_counted_note">Слова короче %1$d %2$s записываются в найденные, но в заданиях на число слов и на букву не учитываются.</string>
-    <string name="game_found_counted">Учитывается в заданиях: %1$d %2$s (от %3$d %4$s)</string>
+    <string name="game_found_counted">Для заданий на число слов и на первую букву: %1$d %2$s (от %3$d %4$s)</string>
     <string name="answer_already_found">Вы уже нашли слово %1$s</string>
     <string name="answer_unknown">Слово «%1$s» не распознано словарём</string>
     <string name="answer_not_counted">Слово «%1$s» есть в словаре, но не входит в игровой набор</string>
@@ -87,13 +87,13 @@
     <string name="rules_title">Правила игры</string>
     <string name="rules_intro">Составляйте слова из букв исходного слова. Букву можно использовать не чаще, чем она встречается в исходнике; само исходное слово не засчитывается. Буква «ё» приравнивается к «е».</string>
     <string name="rules_description_heading">Как играть</string>
-    <string name="rules_item_1">1. Подходят слова из игрового словаря длиной не меньше трёх букв. В заданиях на число слов и на слова с заданной первой буквой учитываются слова не короче установленного минимума; у других заданий могут быть свои условия длины.</string>
+    <string name="rules_item_1">1. Подходят слова из игрового словаря от двух букв. Двухбуквенные слова пополняют список найденных и общую статистику. Для заданий и звёзд нужны слова от трёх букв, у отдельных заданий минимум выше.</string>
     <string name="rules_item_2">2. Одно слово засчитывается один раз внутри уровня. На другом уровне его можно найти снова.</string>
     <string name="rules_item_3">3. Не все уменьшительные и разговорные формы слов включены в игровой словарь. Некоторые слова, закрепившиеся в языке, принимаются.</string>
     <string name="rules_item_4">4. За каждое выполненное задание даётся звезда. Для прохождения уровня необходимо выполнить все задания и получить все звёзды.</string>
     <string name="rules_item_5">5. На пройденный уровень можно вернуться, чтобы найти больше слов и получить достижения.</string>
     <string name="rules_item_6">6. В игре 15 уровней, объединённых в шесть этапов. Финал и статус «Мастер» открываются за все звёзды игры.</string>
-    <string name="rules_item_7">7. Подсказки открывают буквы ответов из ещё не выполненных заданий и в конце показывают ответ целиком. На уровне есть запас подсказок (на ранних этапах больше). Платные подсказки расходуют этот запас, но не уменьшают число заработанных звёзд. За каждые %1$d найденных %2$s добавляется одна подсказка. Первая буква ответа в загадке открывается бесплатно.</string>
+    <string name="rules_item_7">7. Подсказки открывают буквы ответов из ещё не выполненных заданий и в конце показывают ответ целиком. На уровне есть запас подсказок (на ранних этапах больше). Платные подсказки расходуют этот запас, но не уменьшают число заработанных звёзд. За каждые %1$d найденных %2$s от трёх букв добавляется одна подсказка. Первая буква ответа в загадке открывается бесплатно.</string>
     <string name="rules_item_8">8. Игровой словарь содержит преимущественно существительные в начальной форме, а также некоторые слова других частей речи. Существительные, употребляемые только во множественном числе, например «ножницы» и «часы», также могут приниматься.</string>
     <string name="rules_colors_title">Цвета уровней</string>
     <string name="rules_achievements_title">Достижения</string>
@@ -165,6 +165,7 @@
     <string name="game_group_close">Свернуть</string>
     <string name="game_stats_remaining">Осталось</string>
     <string name="correct_three_letter_answer">Слово записано в найденные. В заданиях на число слов и на первую букву учитываются слова от %1$d %2$s.</string>
+    <string name="correct_found_only_answer">Слово записано в найденные. Двухбуквенные слова не продвигают задания и не дают звёзд.</string>
     <string name="game_next_opened">Открыт следующий уровень!</string>
     <string name="game_finale_title">Игра пройдена</string>
     <string name="game_finale_stars">Звёзды: %1$d из %2$d</string>
@@ -260,7 +261,7 @@
     <string name="stats_unavailable">Статистика доступна для кампании.</string>
     <string name="stats_summary">Звёзды %1$d/%2$d · Уровни %3$d/%4$d</string>
     <string name="stats_found_words">Всего найдено слов: %1$s</string>
-    <string name="stats_found_words_note">Слова, найденные на разных уровнях, учитываются отдельно</string>
+    <string name="stats_found_words_note">В общий счёт входят и двухбуквенные слова. На разных уровнях слова учитываются отдельно.</string>
     <string name="stats_hints_total">Использовано подсказок: %1$d</string>
     <string name="stats_hints_note">Учитываются и бесплатные подсказки</string>
     <string name="stats_achievements_count">Достижения: %1$d из %2$d</string>
