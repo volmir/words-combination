@@ -47,7 +47,7 @@ class CampaignStarsSummaryTest {
             stages = campaign.stages,
             levels = campaign.levels.map { level ->
                 LevelUiState(level.number, level.word, level.maxStars, unlocked = true,
-                    maxStars = level.maxStars, requiredStars = level.requiredStars, stage = level.stage)
+                    maxStars = level.maxStars, requiredStars = level.requiredStars)
             },
             finaleReached = true,
         )

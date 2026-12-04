@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -60,6 +59,7 @@ import com.example.sostavslova.core.AchievementRules
 import com.example.sostavslova.core.CampaignRules
 import com.example.sostavslova.core.LevelThresholdKind
 import com.example.sostavslova.R
+import com.example.sostavslova.data.StageNames
 import com.example.sostavslova.di.appContainer
 import com.example.sostavslova.ui.components.AlertBanner
 import com.example.sostavslova.ui.components.AlertType
@@ -209,35 +209,24 @@ fun LevelsScreen(
                     if (state.message != 0) AlertBanner(AlertType.Warning, stringResource(state.message))
                 }
             }
-            if (state.stages.isEmpty()) {
-                items(state.levels, key = { it.word }) { item ->
-                    LevelButton(item, state.canSelect && item.unlocked) { onSelectLevel(item.word) }
-                }
-            } else {
-                state.stages.forEach { stage ->
+            val stageStarts = state.stages.associateBy { it.firstLevel }
+            state.levels.forEach { level ->
+                val stage = stageStarts[level.index]
+                if (stage != null) {
                     item(key = "stage_${stage.number}", span = { GridItemSpan(maxLineSpan) }) {
-                        Text(stringResource(R.string.levels_stage, stageName(stage.number), stage.firstLevel, stage.lastLevel),
+                        val title = stringResource(requireNotNull(stage.titleKey?.let(StageNames::resource)))
+                        Text(stringResource(R.string.levels_stage, title, stage.firstLevel, stage.lastLevel),
                             Modifier.testTag("levels_stage_${stage.number}").semantics { heading() },
                             style = MaterialTheme.typography.titleMedium)
                     }
-                    items(state.levels.filter { it.stage == stage.number }, key = { it.word }) { item ->
-                        LevelButton(item, state.canSelect) { onSelectLevel(item.word) }
-                    }
+                }
+                item(key = level.word) {
+                    LevelButton(level, state.canSelect) { onSelectLevel(level.word) }
                 }
             }
         }
     }
 }
-
-@Composable
-private fun stageName(number: Int): String = stringResource(when (number) {
-    1 -> R.string.stage_warmup
-    2 -> R.string.stage_initial
-    3 -> R.string.stage_long
-    4 -> R.string.stage_riddles
-    5 -> R.string.stage_endings
-    else -> R.string.stage_master
-})
 
 @Composable
 private fun LevelButton(item: LevelUiState, enabled: Boolean, onClick: () -> Unit) {

@@ -9,7 +9,7 @@ object HintEconomy {
     const val t4FirstStepFree: Boolean = true
 
     /** Только для чтения старых пакетов и создания исторических фикстур. */
-    fun legacyInitialBudget(stage: Int): Int = when (stage) {
+    fun legacyInitialBudget(stage: Int?): Int = when (stage) {
         1, 2 -> 5
         3, 4 -> 4
         5, 6 -> 3

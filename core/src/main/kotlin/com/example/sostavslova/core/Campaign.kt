@@ -15,14 +15,19 @@ data class Campaign(
     val maxStars: Int get() = levels.sumOf { it.maxStars }
 }
 
-/** Номер — ключ локализованного названия этапа в UI, границы включительны. */
-data class Stage(val number: Int, val firstLevel: Int, val lastLevel: Int)
+/**
+ * Визуальный раздел карты. [number] — ID группы, границы включительны.
+ * Декодер заполняет [titleKey]; старые фикстуры ядра могут его опустить.
+ */
+data class Stage(val number: Int, val firstLevel: Int, val lastLevel: Int, val titleKey: String? = null) {
+    operator fun contains(levelNumber: Int): Boolean = levelNumber in firstLevel..lastLevel
+}
 
 /** [word] — стабильный ключ сохранений; порядок [tasks] определяет порядок показа. */
 data class CampaignLevel(
     val number: Int,
     val word: String,
-    val stage: Int,
+    val stage: Int?,
     val requiredStars: Int,
     val tasks: List<CampaignTask>,
     /** Локальный запрет фиксированных целей и подсказок. Обычный ввод и зачёт заданий независимы. */

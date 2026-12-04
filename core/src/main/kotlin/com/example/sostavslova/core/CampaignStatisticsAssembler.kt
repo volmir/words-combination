@@ -3,7 +3,6 @@ package com.example.sostavslova.core
 data class LevelStatsRow(
     val number: Int,
     val word: String,
-    val stageName: String,
     val stars: Int,
     val maxStars: Int,
     val requiredStars: Int,
@@ -23,10 +22,7 @@ data class LevelStatsRow(
 }
 
 data class StageStatsRows(
-    val number: Int,
-    val name: String,
-    val firstLevel: Int,
-    val lastLevel: Int,
+    val stage: Stage,
     val levels: List<LevelStatsRow>,
 )
 
@@ -78,14 +74,12 @@ object CampaignStatisticsAssembler {
         campaign: Campaign,
         progress: CampaignProgress,
         index: WordIndex,
-        stageNames: Map<Int, String> = emptyMap(),
-    ): CampaignStatistics = assemble(campaign, progress, prepare(campaign, index), stageNames)
+    ): CampaignStatistics = assemble(campaign, progress, prepare(campaign, index))
 
     fun assemble(
         campaign: Campaign,
         progress: CampaignProgress,
         basis: CampaignStatisticsBasis,
-        stageNames: Map<Int, String> = emptyMap(),
     ): CampaignStatistics {
         validate(campaign)
         val numbers = campaign.levels.map { it.number }
@@ -100,7 +94,6 @@ object CampaignStatisticsAssembler {
             LevelStatsRow(
                 number = level.number,
                 word = level.word,
-                stageName = stageNames[level.stage] ?: level.stage.toString(),
                 stars = CampaignRules.stars(level, progress),
                 maxStars = level.maxStars,
                 requiredStars = level.requiredStars,
@@ -118,8 +111,7 @@ object CampaignStatisticsAssembler {
         }
         val summary = CampaignRules.summary(campaign, progress)
         val stages = campaign.stages.map { stage ->
-            StageStatsRows(stage.number, stageNames[stage.number] ?: stage.number.toString(),
-                stage.firstLevel, stage.lastLevel, rows.filter { it.number in stage.firstLevel..stage.lastLevel })
+            StageStatsRows(stage, rows.filter { it.number in stage })
         }
         return CampaignStatistics(
             stars = summary.stars,
@@ -146,8 +138,8 @@ object CampaignStatisticsAssembler {
         }
         campaign.levels.forEach { level ->
             require(level.maxStars >= level.requiredStars && level.requiredStars > 0) { "Invalid star thresholds" }
-            require(campaign.stages.any { level.number in it.firstLevel..it.lastLevel }) {
-                "Level ${level.number} is outside every stage"
+            require(campaign.stages.isEmpty() || campaign.stages.count { level.number in it } == 1) {
+                "Level ${level.number} must belong to exactly one stage"
             }
         }
     }

@@ -43,7 +43,7 @@ class CampaignGameUiTest {
     private val game = GameState("картотека", listOf("кот", "крот", "карта"), listOf("кот"))
     private val evaluated = TaskRules.evaluate(CurrentCampaignLevel(CampaignLevel(30, game.word, 6, 4, tasks), game), 4)
     private val initial = GameUiState(loading = false, game = game, campaignLevel = evaluated.state,
-        totalLevels = 30, taskProgress = evaluated.progress, statistics = game.statistics(),
+        totalLevels = 30, stageTitleKey = "stage_master", taskProgress = evaluated.progress, statistics = game.statistics(),
         riddles = mapOf("riddles" to listOf(
             RiddleUiState("Условное безопасное описание животного", solved = true),
             RiddleUiState("Вторая безопасная загадка"))),
@@ -57,6 +57,14 @@ class CampaignGameUiTest {
     private fun GameUiState.withHintPanel() = copy(hintPanel = campaignLevel?.let {
         HintPanelModel.of(it, hintCost, hintRemaining, countMinLength)
     })
+
+    @Test fun ungroupedLevelHeaderShowsOnlyLevelNumber() {
+        val ungrouped = evaluated.state.copy(level = evaluated.state.level.copy(stage = null))
+        compose.setContent { WordsTheme {
+            GameScreen(initial.copy(campaignLevel = ungrouped, stageTitleKey = null), {}, {}, {}, {})
+        } }
+        compose.onNodeWithTag("level_header").assertTextEquals("Уровень 30 из 30")
+    }
 
     @Test fun strictLevelShowsStarProgressAndOnlyPromptsBeforeCompletion() {
         val level = CampaignLevel(1, game.word, 1, 2, tasks.take(2))

@@ -50,12 +50,14 @@ class StatsScreenTest {
     @get:Rule val compose = createComposeRule()
     @get:Rule val temporary = TemporaryFolder()
     private val stageNames = listOf("Разминка", "Первая буква", "Длинные слова", "Загадки", "Окончания", "Эксперт")
+    private val stageTitleKeys = listOf(
+        "stage_warmup", "stage_initial", "stage_long", "stage_riddles", "stage_endings", "stage_master",
+    )
     private val stageBounds = listOf(1 to 3, 4 to 5, 6 to 8, 9 to 10, 11 to 13, 14 to 15)
 
     private fun row(
         number: Int,
         word: String,
-        stage: Int,
         stars: Int = 0,
         maxStars: Int = 3,
         requiredStars: Int = 2,
@@ -65,35 +67,35 @@ class StatsScreenTest {
         byLength: List<LengthStat> = listOf(LengthStat(3, 0, 100), LengthStat(4, 0, 100),
             LengthStat(5, 0, total - 200)),
         admissible: Int? = null,
-    ) = LevelStatsRow(number, word, stageNames[stage - 1], stars, maxStars, requiredStars,
+    ) = LevelStatsRow(number, word, stars, maxStars, requiredStars,
         found, total, hints, byLength,
         achievements = setOf(LevelAchievement.EXPERT),
         achievementsAvailable = setOf(LevelAchievement.NO_HINTS, LevelAchievement.EXPERT),
         admissibleWordCount = admissible)
 
     private val rows = listOf(
-        row(1, "чемпионство", 1, maxStars = 1, requiredStars = 1),
-        row(2, "вегетарианец", 1, stars = 1, maxStars = 1, requiredStars = 1, found = 80),
-        row(3, "аккумулятор", 1, stars = 2, maxStars = 2, requiredStars = 1, found = 90),
-        row(4, "благословение", 2, stars = 3, maxStars = 3, requiredStars = 2, found = 95),
-        row(5, "благоразумие", 2, stars = 1, maxStars = 3, requiredStars = 2, found = 70),
-        row(6, "безрассудство", 3, stars = 3, maxStars = 3, requiredStars = 3, found = 100),
-        row(7, "журналистика", 3, stars = 2, maxStars = 3, requiredStars = 3, found = 142,
+        row(1, "чемпионство", maxStars = 1, requiredStars = 1),
+        row(2, "вегетарианец", stars = 1, maxStars = 1, requiredStars = 1, found = 80),
+        row(3, "аккумулятор", stars = 2, maxStars = 2, requiredStars = 1, found = 90),
+        row(4, "благословение", stars = 3, maxStars = 3, requiredStars = 2, found = 95),
+        row(5, "благоразумие", stars = 1, maxStars = 3, requiredStars = 2, found = 70),
+        row(6, "безрассудство", stars = 3, maxStars = 3, requiredStars = 3, found = 100),
+        row(7, "журналистика", stars = 2, maxStars = 3, requiredStars = 3, found = 142,
             hints = 4, byLength = listOf(LengthStat(3, 20, 100), LengthStat(5, 122, 225)),
             admissible = 111),
-        row(8, "поздравление", 3, stars = 3, maxStars = 3, requiredStars = 3, found = 110),
-        row(9, "благодарность", 4, stars = 4, maxStars = 4, requiredStars = 3, found = 120),
-        row(10, "пуэрториканец", 4, stars = 3, maxStars = 4, requiredStars = 3, found = 111),
-        row(11, "подстрекатель", 5, stars = 5, maxStars = 5, requiredStars = 4, found = 130),
-        row(12, "проблематика", 5, stars = 4, maxStars = 5, requiredStars = 4, found = 121),
-        row(13, "складирование", 5, stars = 5, maxStars = 5, requiredStars = 4, found = 131),
-        row(14, "контрабандист", 6, stars = 5, maxStars = 5, requiredStars = 4, found = 140),
-        row(15, "документалист", 6, stars = 4, maxStars = 5, requiredStars = 4, found = 141, hints = 19),
+        row(8, "поздравление", stars = 3, maxStars = 3, requiredStars = 3, found = 110),
+        row(9, "благодарность", stars = 4, maxStars = 4, requiredStars = 3, found = 120),
+        row(10, "пуэрториканец", stars = 3, maxStars = 4, requiredStars = 3, found = 111),
+        row(11, "подстрекатель", stars = 5, maxStars = 5, requiredStars = 4, found = 130),
+        row(12, "проблематика", stars = 4, maxStars = 5, requiredStars = 4, found = 121),
+        row(13, "складирование", stars = 5, maxStars = 5, requiredStars = 4, found = 131),
+        row(14, "контрабандист", stars = 5, maxStars = 5, requiredStars = 4, found = 140),
+        row(15, "документалист", stars = 4, maxStars = 5, requiredStars = 4, found = 141, hints = 19),
     )
 
     private fun statistics(rows: List<LevelStatsRow> = this.rows, foundWords: Int = 1_204): CampaignStatistics {
         val stages = stageBounds.mapIndexed { index, (first, last) ->
-            StageStatsRows(index + 1, stageNames[index], first, last, rows.filter { it.number in first..last })
+            StageStatsRows(Stage(index + 1, first, last, stageTitleKeys[index]), rows.filter { it.number in first..last })
         }
         return CampaignStatistics(stars = 18, maxStars = 49, passedLevels = 6, totalLevels = 15,
             foundWords = foundWords, totalWords = rows.sumOf { it.total }, hintsShown = 23,
@@ -255,9 +257,9 @@ class StatsScreenTest {
     }
 
     @Test fun unknownOrEmptyAdmissibleTotalKeepsShareWording() {
-        val unknown = row(1, "чемпионство", 1, found = 5).copy(
+        val unknown = row(1, "чемпионство", found = 5).copy(
             achievements = emptySet(), admissibleWordCount = null)
-        val empty = row(2, "вегетарианец", 1, found = 0).copy(
+        val empty = row(2, "вегетарианец", found = 0).copy(
             achievements = emptySet(), admissibleWordCount = 0)
         show(listOf(unknown, empty))
         compose.onNodeWithTag("stats_screen").performScrollToKey("stats_level_1")
@@ -308,8 +310,8 @@ class StatsScreenTest {
     }
 
     @Test fun timeMilestonesAreAbsentWhenRequiredThresholdIsTheMaximum() {
-        val single = listOf(row(1, "чемпионство", 1, stars = 1, maxStars = 1, requiredStars = 1, found = 3))
-        val stages = listOf(StageStatsRows(1, "Разминка", 1, 1, single))
+        val single = listOf(row(1, "чемпионство", stars = 1, maxStars = 1, requiredStars = 1, found = 3))
+        val stages = listOf(StageStatsRows(Stage(1, 1, 1, "stage_warmup"), single))
         val stats = CampaignStatistics(stars = 1, maxStars = 1, passedLevels = 1, totalLevels = 1,
             foundWords = 3, totalWords = 325, hintsShown = 0, stages = stages, levels = single)
         compose.setContent { WordsTheme { StatsScreen(StatsUiState(loading = false, statistics = stats)) } }
@@ -353,6 +355,19 @@ class StatsScreenTest {
         compose.onNodeWithTag("stats_screen").performScrollToKey("stats_data_section")
         compose.onNodeWithTag("stats_data_heading").assertTextEquals("Данные")
         compose.onNodeWithTag("stats_reset_button").assertTextEquals("Начать заново")
+    }
+
+    @Test fun ungroupedStatisticsShowsAllRowsAndKeepsExpansion() {
+        val stats = statistics().copy(stages = emptyList())
+        compose.setContent { WordsTheme { StatsScreen(StatsUiState(loading = false, statistics = stats)) } }
+        compose.onNodeWithTag("stats_stage_1").assertDoesNotExist()
+        for (row in stats.levels) {
+            compose.onNodeWithTag("stats_screen").performScrollToKey("stats_level_${row.number}")
+            compose.onNodeWithTag("stats_row_${row.number}").assertExists()
+        }
+        compose.onNodeWithTag("stats_toggle_15").performScrollTo().performClick()
+        compose.onNodeWithTag("stats_hints_15", useUnmergedTree = true)
+            .assertTextEquals("Подсказок использовано: 19")
     }
 
     @Test fun loadingReadErrorAndUnavailableCampaignDoNotPretendToBeZero() {
@@ -479,7 +494,6 @@ class StatsScreenTest {
                 levels = LevelsRepository(readCampaign = { campaignJson }),
                 progress = progressRepo,
                 words = WordRepository(readWords = { "картотека\nтрактор\nкрот\nкора" }),
-                stageNames = mapOf(1 to "Разминка"),
             )
             val returned = mutableStateOf(0)
             compose.setContent {

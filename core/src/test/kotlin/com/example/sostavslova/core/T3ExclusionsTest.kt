@@ -87,7 +87,7 @@ class T3ExclusionsTest {
     @Test fun reopeningKeepsPurchasedAllowedLadderBudgetAndFoundWords() {
         for (case in cases) {
             val level = case.level.copy(number = 1)
-            val campaign = Campaign(listOf(Stage(level.stage, 1, 1)), listOf(level))
+            val campaign = Campaign(listOf(Stage(requireNotNull(level.stage), 1, 1)), listOf(level))
             val found = TaskRules.submit(case.open(level), case.fragment, 4).evaluation.state
             val hinted = HintRules.next(found, random = Random(0)).state
             val saved = CampaignRules.recordLevel(campaign, CampaignProgress(), hinted)
@@ -137,7 +137,7 @@ class T3ExclusionsTest {
         val case = cases.first()
         val level = case.level.copy(number = 1)
         fun validate(value: CampaignLevel) =
-            CampaignValidator.validate(Campaign(listOf(Stage(level.stage, 1, 1)), listOf(value)))
+            CampaignValidator.validate(Campaign(listOf(Stage(requireNotNull(level.stage), 1, 1)), listOf(value)))
         assertTrue(validate(level).isEmpty())
         for ((task, field) in listOf(
             case.t3.copy(hintTarget = case.fragment, excludedWords = emptyList()) to "hintTarget",
@@ -161,7 +161,7 @@ class T3ExclusionsTest {
     @Test fun reconciliationComparesT3ScoringRulesAndIgnoresHintOnlyChanges() {
         val case = cases.first()
         val level = case.level.copy(number = 1)
-        val campaign = Campaign(listOf(Stage(level.stage, 1, 1)), listOf(level))
+        val campaign = Campaign(listOf(Stage(requireNotNull(level.stage), 1, 1)), listOf(level))
         val oldTask = case.t3.copy(hintTarget = case.answer, excludedWords = emptyList())
         val old = campaign.copy(levels = listOf(level.copy(tasks = listOf(case.t1, oldTask),
             excludedHintTargets = emptyList())))

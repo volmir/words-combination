@@ -39,6 +39,38 @@ class CampaignRulesTest {
         assertEquals(CampaignProgress(), CampaignRules.reset())
     }
 
+    @Test fun regroupingKeepsAStartedLevelPlayableWithTheSameProgressAndBudget() {
+        val campaign = mini(m = 1, r = 1)
+        val level = campaign.levels.first()
+        val progress = CampaignProgress(campaignId = CampaignIdentity.of(campaign), levels = mapOf(
+            level.word to CampaignLevelProgress(found = listOf("крот"), hints = HintState(paidUnits = 1),
+                achievements = setOf(LevelAchievement.EXPERT)),
+        ))
+        val opened = assertNotNull(CampaignRules.openLevel(campaign, progress, 1, index))
+        val solved = opened.copy(completedTaskIds = level.tasks.map { it.id }.toSet())
+        val recorded = CampaignRules.recordLevel(campaign, progress, solved)
+
+        for (stages in listOf(listOf(Stage(17, 1, 1, "stage_long"), Stage(8, 2, 3, "stage_warmup")), emptyList())) {
+            val regrouped = campaign.copy(stages = stages, levels = campaign.levels.map { item ->
+                item.copy(stage = stages.find { item.number in it.firstLevel..it.lastLevel }?.number)
+            })
+            assertEquals(progress.campaignId, CampaignIdentity.of(regrouped))
+            val restored = assertNotNull(CampaignRules.openLevel(regrouped, progress, 1, index))
+            assertEquals(opened.game.found, restored.game.found)
+            assertEquals(level.tasks, restored.level.tasks)
+            assertEquals(HintRules.budget(opened), HintRules.budget(restored))
+            assertNull(CampaignRules.openLevel(regrouped, progress, 2, index))
+            val after = CampaignRules.recordLevel(regrouped, progress, solved)
+            assertEquals(recorded, after)
+            assertEquals(CampaignProgressReconciler.reconcile(recorded, campaign, index),
+                CampaignProgressReconciler.reconcile(recorded, regrouped, index, previousCampaign = campaign))
+            assertEquals(setOf(LevelAchievement.EXPERT), after.levels.getValue(level.word).achievements)
+            assertEquals(2, CampaignRules.frontier(regrouped, after))
+            assertNotNull(CampaignRules.openLevel(regrouped, after, 2, index))
+            assertNull(CampaignRules.openLevel(regrouped, after, 3, index))
+        }
+    }
+
     private val index = WordIndex(listOf("кот", "крот", "торт", "елка"))
 
     private fun level(number: Int, m: Int = 5, r: Int = 3): CampaignLevel = CampaignLevel(

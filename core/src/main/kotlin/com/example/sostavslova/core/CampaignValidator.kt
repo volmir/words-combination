@@ -18,16 +18,18 @@ object CampaignValidator {
         }
         if (campaign.version != 2) error("version", "Expected version 2")
         if (campaign.countMinLength != 4) error("countMinLength", "Expected 4")
-        if (campaign.stages.isEmpty()) error("stages", "Must not be empty")
         if (campaign.levels.isEmpty()) error("levels", "Must not be empty")
         val stages = mutableSetOf<Int>()
+        var previousEnd = 0
         for (stage in campaign.stages) {
             if (stage.number <= 0 || !stages.add(stage.number)) error("stages.number", "Invalid or duplicate stage ${stage.number}")
-            if (stage.firstLevel <= 0 || stage.lastLevel < stage.firstLevel) error("stages.range", "Invalid range for stage ${stage.number}")
+            if (stage.firstLevel - 1 != previousEnd || stage.firstLevel !in 1..campaign.levels.size ||
+                stage.lastLevel !in stage.firstLevel..campaign.levels.size
+            ) error("stages.range", "Expected an ordered contiguous range for stage ${stage.number}")
+            previousEnd = stage.lastLevel
         }
-        for ((previous, next) in campaign.stages.sortedBy { it.firstLevel }.zipWithNext()) {
-            if (previous.lastLevel >= next.firstLevel) error("stages.range", "Stage ranges overlap: ${previous.number}/${next.number}")
-        }
+        if (campaign.stages.isNotEmpty() && previousEnd != campaign.levels.size)
+            error("stages.range", "Stages must cover all levels")
         val numbers = mutableSetOf<Int>()
         val words = mutableSetOf<String>()
         val ids = mutableSetOf<String>()
@@ -45,8 +47,9 @@ object CampaignValidator {
             }
             if (!numbers.add(level.number) || level.number != position + 1) error("number", "Expected unique ordered number ${position + 1}", level)
             if (!word(level.word) || !words.add(Alphabet.normalize(level.word))) error("word", "Expected unique canonical word", level)
-            val stage = campaign.stages.singleOrNull { it.number == level.stage }
-            if (stage == null || level.number !in stage.firstLevel..stage.lastLevel) error("stage", "Missing or inconsistent stage reference", level)
+            val stage = campaign.stages.singleOrNull { level.number in it }
+            if (level.stage != stage?.number || (stage == null && campaign.stages.isNotEmpty()))
+                error("stage", "Missing or inconsistent stage reference", level)
             if (level.initialHintBudget !in 3..5) error("initialHintBudget", "Expected 3, 4 or 5", level)
             if (level.maxStars !in 1..5) error("tasks", "M must be in 1..5", level)
             if (level.requiredStars !in 1..level.maxStars) error("requiredStars", "R must be in 1..M", level)
@@ -151,7 +154,7 @@ internal object Release30CampaignValidator {
         if (campaign.stages.size != 6) error("stages.size", "Expected 6 stages")
         for (number in 1..6) {
             val stage = campaign.stages.singleOrNull { it.number == number }
-            if (stage != Stage(number, (number - 1) * 5 + 1, number * 5)) error("stages.range", "Expected five-level range for stage $number")
+            if (stage?.firstLevel != (number - 1) * 5 + 1 || stage.lastLevel != number * 5) error("stages.range", "Expected five-level range for stage $number")
         }
         val thresholds = listOf(1, 1, 2, 2, 3, 3)
         for (level in campaign.levels) {
@@ -170,7 +173,7 @@ internal object Release30CampaignValidator {
                 }
             }
         }
-        val masterLevels = campaign.levels.filter { it.stage == 6 }
+        val masterLevels = campaign.levels.filter { it.number in 26..30 }
         val masterTypes = masterLevels.flatMap { it.tasks }.map { it.type }.toSet()
         if (TaskType.T6 !in masterTypes || TaskType.T7 !in masterTypes) error("tasks.types", "Master stage must include T6 and T7")
         if (masterLevels.map { level -> level.tasks.map { it.type }.toSet() }.distinct().size < 2) error("tasks.types", "Master stage must rotate types")
@@ -195,7 +198,7 @@ object Short15CampaignValidator {
         for ((index, range) in stageRanges.withIndex()) {
             val number = index + 1
             val stage = campaign.stages.singleOrNull { it.number == number }
-            if (stage != Stage(number, range.first, range.second))
+            if (stage?.firstLevel != range.first || stage.lastLevel != range.second)
                 error("stages.range", "Expected stage $number range ${range.first}..${range.second}")
         }
         if (campaign.maxStars != campaign.levels.sumOf { it.tasks.size })

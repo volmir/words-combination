@@ -17,11 +17,15 @@ import kotlinx.serialization.json.intOrNull
 
 /** Wire decoding only. Domain structure and task parameter validation belong to :core. */
 internal object CampaignJson {
-    private val legacyHintBudgetProfiles = setOf(
+    private val legacyProfiles = setOf(
         null, "", // Historical synthetic fixtures and the old default production profile.
         ProductionCampaignProfile.RELEASE_30.id,
         ProductionCampaignProfile.SHORT15_RELEASE_V1.id,
         ProductionCampaignProfile.SHORT15_ALL_STARS_V1.id,
+    )
+
+    private val legacyTitleKeys = listOf(
+        "stage_warmup", "stage_initial", "stage_long", "stage_riddles", "stage_endings", "stage_master",
     )
 
     fun decode(
@@ -29,29 +33,44 @@ internal object CampaignJson {
         productionProfile: String? = null,
         requireInitialHintBudget: Boolean = false,
     ): Campaign {
-        val allowLegacyHintBudget = !requireInitialHintBudget && productionProfile in legacyHintBudgetProfiles
         val root = Json.parseToJsonElement(text) as? JsonObject
             ?: throw IllegalArgumentException("Expected campaign object")
+        val stageRows = root.objects("stages")
+        val levelRows = root.objects("levels")
+        val legacyStageFormat = productionProfile in legacyProfiles && stageRows.none { "titleKey" in it } &&
+            levelRows.all { "stage" in it }
+        val stages = stageRows.map { row ->
+            val number = row.integer("number")
+            val titleKey = if (legacyStageFormat) legacyTitleKeys.getOrNull(number - 1) else row.string("titleKey")
+            require(titleKey != null && StageNames.resource(titleKey) != null) {
+                "Unknown titleKey for stage $number: $titleKey"
+            }
+            Stage(number, row.integer("firstLevel"), row.integer("lastLevel"), titleKey)
+        }
         val campaign = Campaign(
             version = root.integer("version"),
             countMinLength = root.integer("countMinLength"),
-            stages = root.objects("stages").map {
-                Stage(it.integer("number"), it.integer("firstLevel"), it.integer("lastLevel"))
-            },
-            levels = root.objects("levels").map { level ->
-                val stage = level.integer("stage")
+            stages = stages,
+            levels = levelRows.map { level ->
+                val number = level.integer("number")
+                val stage = stages.singleOrNull { number in it }?.number
+                val stageReference = if ("stage" in level) level.integer("stage") else null
+                require(stageReference == null || stageReference == stage) { "Inconsistent stage reference for level $number" }
+                val initialHintBudget = if (!requireInitialHintBudget && legacyStageFormat &&
+                    stageReference != null && "initialHintBudget" !in level
+                ) {
+                    HintEconomy.legacyInitialBudget(stageReference)
+                } else {
+                    level.integer("initialHintBudget")
+                }
                 CampaignLevel(
-                    number = level.integer("number"),
+                    number = number,
                     word = level.string("word"),
                     stage = stage,
                     requiredStars = level.integer("requiredStars"),
                     tasks = level.objects("tasks").map(::task),
                     excludedHintTargets = level.optionalStrings("excludedHintTargets"),
-                    initialHintBudget = if (allowLegacyHintBudget && "initialHintBudget" !in level) {
-                        HintEconomy.legacyInitialBudget(stage)
-                    } else {
-                        level.integer("initialHintBudget")
-                    },
+                    initialHintBudget = initialHintBudget,
                 )
             },
         )

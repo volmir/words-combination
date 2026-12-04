@@ -81,7 +81,7 @@ class InstalledCampaignProgressTest {
                 val words = witness.getJSONArray("words").let { array -> List(array.length(), array::getString) }
                 assertEquals(level.requiredStars, level.maxStars)
                 assertEquals(number, snapshot().highestUnlockedLevel)
-                assertTrue(CampaignRules.isUnlocked(campaign, snapshot(), campaign.stages[level.stage - 1].firstLevel))
+                assertTrue(CampaignRules.isUnlocked(campaign, snapshot(), campaign.stages.single { it.number == level.stage }.firstLevel))
                 assertFalse(CampaignRules.isUnlocked(campaign, snapshot(), number + 1))
 
                 val excluded = mapOf(12 to "проблема", 15 to "документ")[number]

@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 
 class CampaignStatisticsAssemblerTest {
     private val campaign = Campaign(
-        stages = listOf(Stage(1, 1, 2), Stage(2, 3, 3)),
+        stages = listOf(Stage(1, 1, 2, "stage_long"), Stage(2, 3, 3, "stage_warmup")),
         levels = listOf(
             CampaignLevel(1, "торт", 1, 1, listOf(CampaignTask.T1("a", 1), CampaignTask.T1("b", 2))),
             CampaignLevel(2, "порт", 1, 2, listOf(
@@ -17,7 +17,6 @@ class CampaignStatisticsAssemblerTest {
         contentSha256 = "a".repeat(64),
     )
     private val index = WordIndex(listOf("рот", "тор", "тот", "пот", "топ", "ток", "кто"))
-    private val names = mapOf(1 to "Разминка", 2 to "Ещё этап")
 
     private fun progress(vararg levels: Pair<Int, CampaignLevelProgress>): CampaignProgress =
         CampaignProgress(levels = levels.associate { (number, value) ->
@@ -25,7 +24,7 @@ class CampaignStatisticsAssemblerTest {
         }, campaignId = CampaignIdentity.of(campaign))
 
     private fun assemble(progress: CampaignProgress = CampaignProgress()) =
-        CampaignStatisticsAssembler.assemble(campaign, progress, index, names)
+        CampaignStatisticsAssembler.assemble(campaign, progress, index)
 
     @Test fun unplayedLevelHasWordTotals() {
         val result = assemble()
@@ -110,18 +109,26 @@ class CampaignStatisticsAssemblerTest {
 
     @Test fun stageNamesAreGroupedForEveryStage() {
         val result = assemble(progress(1 to CampaignLevelProgress(completedTaskIds = setOf("a"))))
-        assertEquals("Разминка", result.levels.first().stageName)
-        assertEquals(listOf("Разминка", "Ещё этап"), result.stages.map { it.name })
+        assertEquals(listOf("stage_long", "stage_warmup"), result.stages.map { it.stage.titleKey })
         assertEquals(listOf(1, 2), result.stages.first().levels.map { it.number })
         assertEquals(listOf(3), result.stages.last().levels.map { it.number })
     }
 
+    @Test fun ungroupedStatisticsRetainEveryRowAndTotal() {
+        val saved = progress(1 to CampaignLevelProgress(found = listOf("тор"), completedTaskIds = setOf("a"),
+            achievements = setOf(LevelAchievement.EXPERT)))
+        val basis = CampaignStatisticsAssembler.prepare(campaign, index)
+        val ungrouped = campaign.copy(stages = emptyList(), levels = campaign.levels.map { it.copy(stage = null) })
+        assertEquals(assemble(saved).copy(stages = emptyList()),
+            CampaignStatisticsAssembler.assemble(ungrouped, saved, basis))
+    }
+
     @Test fun preparedBasisCanBeReusedWithoutRepeatingDictionarySearch() {
         val basis = CampaignStatisticsAssembler.prepare(campaign, index)
-        val empty = CampaignStatisticsAssembler.assemble(campaign, CampaignProgress(), basis, names)
+        val empty = CampaignStatisticsAssembler.assemble(campaign, CampaignProgress(), basis)
         val played = CampaignStatisticsAssembler.assemble(campaign,
             progress(1 to CampaignLevelProgress(found = listOf("тор"), completedTaskIds = setOf("a"))),
-            basis, names)
+            basis)
         assertEquals(0, empty.levels.first().found)
         assertEquals(1, played.levels.first().found)
         assertEquals(empty.levels.first().total, played.levels.first().total)

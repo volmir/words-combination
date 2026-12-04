@@ -67,6 +67,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.sostavslova.R
+import com.example.sostavslova.data.StageNames
 import com.example.sostavslova.di.appContainer
 import com.example.sostavslova.core.CampaignRules
 import com.example.sostavslova.core.CampaignTask
@@ -189,9 +190,14 @@ fun GameScreen(
             val current = state.campaignLevel
             if (game != null) {
                 if (current != null) {
-                    Text(stringResource(R.string.game_level_header, gameStageName(current.level.stage),
-                        current.level.number, state.totalLevels), Modifier.testTag("level_header"),
-                        style = MaterialTheme.typography.titleLarge)
+                    val stageTitle = state.stageTitleKey?.let(StageNames::resource)
+                    val header = if (stageTitle != null) {
+                        stringResource(R.string.game_level_header, stringResource(stageTitle),
+                            current.level.number, state.totalLevels)
+                    } else {
+                        stringResource(R.string.game_level_header_ungrouped, current.level.number, state.totalLevels)
+                    }
+                    Text(header, Modifier.testTag("level_header"), style = MaterialTheme.typography.titleLarge)
                 }
                 LetterTiles(game.word, order = state.tileOrder, input = state.input,
                     enabled = state.canPlay, onTileTap = onTileTap)

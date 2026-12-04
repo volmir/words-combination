@@ -105,7 +105,8 @@ object CampaignRules {
     ): CampaignProgress {
         val level = current.level
         require(isUnlocked(campaign, progress, level.number)) { "Level is locked or unknown" }
-        require(campaign.levels[level.number - 1] == level) { "Level does not belong to campaign" }
+        val expected = campaign.levels[level.number - 1]
+        require(level.copy(stage = expected.stage) == expected) { "Level does not belong to campaign" }
         require(current.game.word == level.word) { "Game belongs to another source word" }
         val saved = progress.levels[level.word] ?: CampaignLevelProgress()
         val merged = current.copy(

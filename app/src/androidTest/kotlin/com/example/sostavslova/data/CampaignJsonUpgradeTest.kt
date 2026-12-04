@@ -47,6 +47,48 @@ class CampaignJsonUpgradeTest {
         }
     }
 
+    @Test fun explicitVisualStagesDeriveMembershipAndCanBeRemoved() {
+        val words = listOf("картотека", "трактор", "камера", "подставка", "колесо", "телефон", "погода")
+        val numbers = listOf(70, 8, 61, 58, 42, 31, 16)
+        val levels = JSONArray()
+        val stages = JSONArray()
+        words.forEachIndexed { index, word ->
+            val number = index + 1
+            val task = JSONObject().put("id", "count-$number").put("type", "T1").put("n", 1)
+            levels.put(JSONObject().put("number", number).put("word", word)
+                .put("initialHintBudget", 3 + index % 3).put("requiredStars", 1)
+                .put("tasks", JSONArray().put(task)))
+            stages.put(JSONObject().put("number", numbers[index])
+                .put("firstLevel", number).put("lastLevel", number).put("titleKey", "stage_riddles"))
+        }
+        val root = JSONObject().put("version", 2).put("countMinLength", 4)
+            .put("levels", levels).put("stages", stages)
+        val grouped = CampaignJson.decode(root.toString())
+        assertEquals(numbers, grouped.levels.map { it.stage })
+        assertEquals(List(7) { "stage_riddles" }, grouped.stages.map { it.titleKey })
+
+        val firstLevel = levels.getJSONObject(0)
+        firstLevel.put("stage", numbers.first())
+        assertEquals(grouped, CampaignJson.decode(root.toString()))
+        firstLevel.put("stage", numbers.last())
+        assertThrows(IllegalArgumentException::class.java) { CampaignJson.decode(root.toString()) }
+        firstLevel.remove("stage")
+
+        stages.getJSONObject(0).put("titleKey", "unknown")
+        assertThrows(IllegalArgumentException::class.java) { CampaignJson.decode(root.toString()) }
+        stages.getJSONObject(0).remove("titleKey")
+        assertThrows(IllegalArgumentException::class.java) { CampaignJson.decode(root.toString()) }
+
+        root.put("stages", JSONArray())
+        val ungrouped = CampaignJson.decode(root.toString())
+        assertTrue(ungrouped.stages.isEmpty())
+        assertEquals(grouped.levels.map { it.copy(stage = null) }, ungrouped.levels)
+        assertEquals(CampaignIdentity.of(grouped), CampaignIdentity.of(ungrouped))
+        firstLevel.remove("initialHintBudget")
+        val failure = assertThrows(IllegalArgumentException::class.java) { CampaignJson.decode(root.toString()) }
+        assertTrue(failure.message.orEmpty().contains("initialHintBudget"))
+    }
+
     @Test fun installedCampaignV2KeepsIdentityFrontierStarsWordsAndPurchasedLadderAcrossNewStore() = runTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         fun asset(name: String) = context.assets.open(name).bufferedReader().use { it.readText() }
@@ -55,6 +97,8 @@ class CampaignJsonUpgradeTest {
         val campaign = requireNotNull(levels.getCampaign())
         assertEquals(List(5) { 5 } + List(5) { 4 } + List(5) { 3 },
             campaign.levels.map { it.initialHintBudget })
+        assertEquals(listOf("stage_warmup", "stage_initial", "stage_long", "stage_riddles", "stage_endings",
+            "stage_master"), campaign.stages.map { it.titleKey })
         val words = WordRepository({ asset("words.txt") }).requireIndex()
         assertEquals(BuildConfig.CAMPAIGN_SHA256, campaign.contentSha256)
         val entries = JSONObject()

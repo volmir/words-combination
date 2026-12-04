@@ -28,12 +28,12 @@ class CampaignMapUiTest {
 
     private fun level(number: Int, stars: Int = 0, recommended: Boolean = false) = LevelUiState(
         number, "слово$number", stars, unlocked = true,
-        maxStars = 5, requiredStars = 2, stage = 1, recommended = recommended)
+        maxStars = 5, requiredStars = 2, recommended = recommended)
 
     @Test fun compactCardsUseSubtleAvailabilityColorsAndUpdateWhenUnlocked() {
         val state = mutableStateOf(LevelsUiState(loading = false,
             levels = listOf(level(1), level(2).copy(unlocked = false), level(3, stars = 2), level(4, stars = 5)),
-            stages = listOf(Stage(1, 1, 4))))
+            stages = listOf(Stage(1, 1, 4, "stage_warmup"))))
         compose.setContent { WordsTheme {
             Surface(color = WordsColors.background) { LevelsScreen(state.value, {}, {}) }
         } }
@@ -163,7 +163,7 @@ class CampaignMapUiTest {
     @Test fun darkThemeLevelCardsRenderAdaptedStateColors() {
         val state = mutableStateOf(LevelsUiState(loading = false,
             levels = listOf(level(1), level(2).copy(unlocked = false), level(3, stars = 2), level(4, stars = 5)),
-            stages = listOf(Stage(1, 1, 4))))
+            stages = listOf(Stage(1, 1, 4, "stage_warmup"))))
         compose.setContent {
             WordsTheme {
                 CompositionLocalProvider(LocalWordsPalette provides DarkWordsPalette) {
@@ -215,7 +215,7 @@ class CampaignMapUiTest {
     @Test fun incompleteLevelShowsAllStarPositionsAndExplainsLockedNextLevel() {
         val items = listOf(level(1, 4).copy(requiredStars = 5), level(2).copy(unlocked = false))
         val state = mutableStateOf(LevelsUiState(loading = false, levels = items,
-            stages = listOf(Stage(1, 1, 2))))
+            stages = listOf(Stage(1, 1, 2, "stage_warmup"))))
         compose.setContent { WordsTheme {
             LevelsScreen(state.value, { state.value = state.value.copy(lockedRequirement = 1 to 5) }, {})
         } }
@@ -235,7 +235,7 @@ class CampaignMapUiTest {
     @Test fun summaryStageContinueLockedExplanationFinaleAndMaster() {
         val state = mutableStateOf(LevelsUiState(loading = false,
             levels = listOf(level(1, recommended = true), level(2).copy(unlocked = false)),
-            stages = listOf(Stage(1, 1, 2)), recommendedLevel = 1,
+            stages = listOf(Stage(1, 1, 2, "stage_warmup")), recommendedLevel = 1,
             summary = CampaignSummary(0, 10, 0, 2, 0)))
         var selected = ""
         compose.setContent { WordsTheme {
@@ -356,17 +356,37 @@ class CampaignMapUiTest {
 
         compose.runOnIdle {
             state.value = state.value.copy(loading = false, levels = listOf(level(1, recommended = true)),
-                stages = listOf(Stage(1, 1, 1)), recommendedLevel = 1)
+                stages = listOf(Stage(1, 1, 1, "stage_warmup")), recommendedLevel = 1)
         }
         compose.onNodeWithTag("level_card_1").assertIsDisplayed()
+    }
+
+    @Test fun ungroupedMapKeepsEveryLevelAndScrollsToRecommendation() {
+        val levels = (1..12).map { number -> level(number, recommended = number == 10)
+            .copy(unlocked = number <= 10) }
+        var selected = ""
+        compose.setContent { WordsTheme {
+            LevelsScreen(LevelsUiState(loading = false, levels = levels, recommendedLevel = 10),
+                { selected = it }, {})
+        } }
+        compose.onNodeWithTag("level_card_10").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals("слово10", selected) }
+        for (number in 1..levels.size) {
+            compose.onNodeWithTag("levels_grid").performScrollToKey("слово$number")
+            compose.onNodeWithTag("level_card_$number").assertExists()
+        }
+        compose.onNodeWithTag("level_card_12").assert(hasContentDescription("Уровень недоступен"))
+        compose.onAllNodesWithTag("levels_stage_1").assertCountEquals(0)
     }
 
     @Test fun initialRecommendationScrollsOnceAndUpdatesDoNotMoveMap() {
         val state = mutableStateOf(LevelsUiState(loading = false,
             levels = (1..12).map { level(it, recommended = it == 10) },
-            stages = listOf(Stage(1, 1, 12)), recommendedLevel = 10))
+            stages = listOf(Stage(32, 1, 12, "stage_long")), recommendedLevel = 10))
         compose.setContent { WordsTheme { LevelsScreen(state.value, {}, {}) } }
         compose.onNodeWithTag("level_card_10").assertIsDisplayed()
+        compose.onNodeWithTag("levels_grid").performScrollToKey("stage_32")
+        compose.onNodeWithTag("levels_stage_32").assertTextEquals("Длинные слова · уровни 1–12")
         compose.onNodeWithTag("levels_grid").performScrollToKey("слово1")
         compose.runOnIdle { state.value = state.value.copy(recommendedLevel = 11,
             levels = state.value.levels.map { it.copy(recommended = it.index == 11) }) }

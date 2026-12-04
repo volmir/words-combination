@@ -26,7 +26,7 @@ import kotlinx.coroutines.withContext
 
 data class LevelUiState(
     val index: Int, val word: String, val stars: Int, val unlocked: Boolean,
-    val maxStars: Int = 3, val requiredStars: Int = 1, val stage: Int = 0,
+    val maxStars: Int = 3, val requiredStars: Int = 1,
     val recommended: Boolean = false, val crowned: Boolean = false,
     val achievements: Set<LevelAchievement> = emptySet(),
     val achievementsAvailable: Set<LevelAchievement> = emptySet(),
@@ -86,7 +86,7 @@ class LevelsViewModel(
                         val availability = availabilityByLevel.getValue(level.number)
                         LevelUiState(level.number, level.word, CampaignRules.stars(level, saved),
                             LevelRouteRules.isUnlocked(level.number, campaign, saved), level.maxStars,
-                            level.requiredStars, level.stage, recommended == level.number,
+                            level.requiredStars, recommended == level.number,
                             saved.finaleReached && level.number == campaign.levels.last().number,
                             achievements = earned,
                             achievementsAvailable = AchievementRules.visible(

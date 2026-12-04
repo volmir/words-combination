@@ -47,12 +47,30 @@ class CampaignTest {
     }
 
     @Test fun emptyCollectionsAndStageReferences() {
-        error(mini().copy(stages = emptyList()), "stages")
         error(mini().copy(levels = emptyList()), "levels")
         error(mini().copy(stages = listOf(Stage(1, 2, 1))), "stages.range")
         error(mini().copy(stages = listOf(Stage(1, 1, 2), Stage(1, 1, 2))), "stages.number")
         error(mini().copy(levels = listOf(first.copy(stage = 7))), "stage", 1)
         error(mini().copy(levels = listOf(first.copy(number = 3))), "stage", 3)
+    }
+
+    @Test fun visualStagesMayBeAbsentOrUseArbitraryIdsInRangeOrder() {
+        val noStages = mini().copy(stages = emptyList(),
+            levels = listOf(first.copy(stage = null), second.copy(stage = null)))
+        assertEquals(emptyList(), CampaignValidator.validate(noStages))
+
+        val grouped = mini().copy(
+            stages = listOf(Stage(40, 1, 1, "stage_long"), Stage(12, 2, 2, "stage_warmup")),
+            levels = listOf(first.copy(stage = 40), second.copy(stage = 12)),
+        )
+        assertEquals(emptyList(), CampaignValidator.validate(grouped))
+        error(grouped.copy(stages = grouped.stages.reversed()), "stages.range")
+        error(grouped.copy(stages = grouped.stages.drop(1)), "stages.range")
+        error(grouped.copy(stages = grouped.stages.take(1)), "stages.range")
+        error(grouped.copy(stages = listOf(Stage(40, 1, 1), Stage(12, 3, 3))), "stages.range")
+        error(grouped.copy(stages = listOf(Stage(40, 1, 2), Stage(12, 2, 2))), "stages.range")
+        error(grouped.copy(stages = listOf(Stage(40, 1, 1), Stage(12, 2, 3))), "stages.range")
+        error(grouped.copy(levels = listOf(first.copy(stage = null), second.copy(stage = 12))), "stage", 1)
     }
 
     @Test fun levelKeysNumbersAndOrder() {

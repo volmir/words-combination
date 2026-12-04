@@ -19,6 +19,7 @@ import com.example.sostavslova.core.CampaignStatistics
 import com.example.sostavslova.core.LengthStat
 import com.example.sostavslova.core.LevelAchievement
 import com.example.sostavslova.core.LevelStatsRow
+import com.example.sostavslova.core.Stage
 import com.example.sostavslova.core.StageStatsRows
 import com.example.sostavslova.ui.assertTextLayoutFits
 import com.example.sostavslova.ui.theme.WordsTheme
@@ -35,11 +36,11 @@ class StatsLayoutTest(private val widthDp: Int, private val fontScale: Float, pr
 
     @Test fun fullWidthRowsKeepCompactAchievementsAdaptiveToggleAndReadableDetails() {
         val all = LevelAchievement.active.toSet()
-        val row = LevelStatsRow(1, "электростанция", "Разминка", 1, 5, 3, 38, 112, 7,
+        val row = LevelStatsRow(1, "электростанция", 1, 5, 3, 38, 112, 7,
             listOf(LengthStat(3, 8, 32), LengthStat(4, 30, 80)),
             achievements = setOf(LevelAchievement.EXPERT), achievementsAvailable = all)
         val statistics = CampaignStatistics(1, 5, 0, 1, 1_234_567, 112, 7,
-            listOf(StageStatsRows(1, "Разминка", 1, 1, listOf(row))), listOf(row), 1, 7)
+            listOf(StageStatsRows(Stage(1, 1, 1, "stage_warmup"), listOf(row))), listOf(row), 1, 7)
         compose.setContent {
             val density = LocalDensity.current.density
             val configuration = Configuration(LocalConfiguration.current).apply {

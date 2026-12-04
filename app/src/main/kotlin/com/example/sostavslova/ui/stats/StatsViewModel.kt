@@ -36,11 +36,10 @@ internal fun statsUiState(
     campaign: Campaign,
     basis: CampaignStatisticsBasis,
     progress: CampaignProgress,
-    stageNames: Map<Int, String>,
 ): StatsUiState {
     val matchingProgress = progress.takeIf { it.campaignId == CampaignIdentity.of(campaign) } ?: CampaignProgress()
     return StatsUiState(loading = false, statistics = CampaignStatisticsAssembler.assemble(
-        campaign, matchingProgress, basis, stageNames,
+        campaign, matchingProgress, basis,
     ))
 }
 
@@ -48,7 +47,6 @@ class StatsViewModel(
     private val levels: LevelsRepository,
     private val progress: ProgressRepository,
     private val words: WordRepository,
-    private val stageNames: Map<Int, String>,
     private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(StatsUiState())
@@ -67,7 +65,7 @@ class StatsViewModel(
                     CampaignStatisticsAssembler.prepare(campaign, words.requireIndex())
                 }
                 progress.observeCampaignProgress()
-                    .map { saved -> statsUiState(campaign, basis, saved, stageNames) }
+                    .map { saved -> statsUiState(campaign, basis, saved) }
                     .flowOn(computationDispatcher).collect { next ->
                         mutableState.update { current ->
                             next.copy(

@@ -52,6 +52,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.sostavslova.R
 import com.example.sostavslova.core.LevelStatsRow
 import com.example.sostavslova.core.Statistics
+import com.example.sostavslova.data.StageNames
 import com.example.sostavslova.di.appContainer
 import com.example.sostavslova.ui.components.AlertBanner
 import com.example.sostavslova.ui.components.AlertType
@@ -59,7 +60,6 @@ import com.example.sostavslova.ui.components.AchievementStrip
 import com.example.sostavslova.ui.components.StatsTable
 import com.example.sostavslova.ui.components.WordsDialog
 import com.example.sostavslova.ui.components.starsStateDescription
-import com.example.sostavslova.ui.game.gameStageName
 import com.example.sostavslova.ui.theme.LocalWordsPalette
 import com.example.sostavslova.ui.theme.WordsControlShape
 import java.util.Locale
@@ -71,10 +71,9 @@ internal fun groupedNumber(value: Int): String =
 @Composable
 fun StatsRoute(onReturnToLevels: () -> Unit = {}) {
     val container = appContainer()
-    val stageNames = (1..6).associateWith { gameStageName(it) }
-    val factory = remember(container, stageNames) { viewModelFactory { initializer {
+    val factory = remember(container) { viewModelFactory { initializer {
         StatsViewModel(container.levelsRepository, container.progressRepository,
-            container.wordRepository, stageNames)
+            container.wordRepository)
     } } }
     val model: StatsViewModel = viewModel(factory = factory)
     val state by model.uiState.collectAsStateWithLifecycle()
@@ -133,14 +132,19 @@ fun StatsScreen(
                             Modifier.testTag("stats_achievements_total"), style = MaterialTheme.typography.bodyLarge)
                     }
                 }
-                statistics.stages.forEach { stage ->
-                    item(key = "stats_stage_${stage.number}") {
-                        Text(stringResource(R.string.levels_stage, stage.name, stage.firstLevel, stage.lastLevel),
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                                .testTag("stats_stage_${stage.number}").semantics { heading() },
-                            style = MaterialTheme.typography.titleMedium)
+                if (statistics.stages.isEmpty()) {
+                    items(statistics.levels, key = { "stats_level_${it.number}" }) { row -> StatsLevelRow(row) }
+                } else {
+                    statistics.stages.forEach { (stage, rows) ->
+                        item(key = "stats_stage_${stage.number}") {
+                            val title = stringResource(requireNotNull(stage.titleKey?.let(StageNames::resource)))
+                            Text(stringResource(R.string.levels_stage, title, stage.firstLevel, stage.lastLevel),
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .testTag("stats_stage_${stage.number}").semantics { heading() },
+                                style = MaterialTheme.typography.titleMedium)
+                        }
+                        items(rows, key = { "stats_level_${it.number}" }) { row -> StatsLevelRow(row) }
                     }
-                    items(stage.levels, key = { "stats_level_${it.number}" }) { row -> StatsLevelRow(row) }
                 }
                 item(key = "stats_data_section") {
                     Column(

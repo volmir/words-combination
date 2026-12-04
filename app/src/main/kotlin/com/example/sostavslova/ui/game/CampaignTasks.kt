@@ -95,15 +95,5 @@ internal fun explanationText(type: TaskType, countMinLength: Int, t3HasExclusion
 }
 
 @Composable
-internal fun gameStageName(number: Int): String = stringResource(when (number) {
-    1 -> R.string.stage_warmup
-    2 -> R.string.stage_initial
-    3 -> R.string.stage_long
-    4 -> R.string.stage_riddles
-    5 -> R.string.stage_endings
-    else -> R.string.stage_master
-})
-
-@Composable
 internal fun categoryName(key: String): String = stringResource(
     com.example.sostavslova.data.CategoryNames.resource(key) ?: R.string.game_category_unknown)

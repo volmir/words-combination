@@ -6,15 +6,14 @@ import org.junit.Test
 
 /** Host-runnable snapshot tests: no Android clock, resources or writes. */
 class StatsPresentationTest {
-    private val campaign = Campaign(listOf(Stage(1, 1, 2)), (1..2).map {
+    private val campaign = Campaign(listOf(Stage(1, 1, 2, "stage_warmup")), (1..2).map {
         CampaignLevel(it, if (it == 1) "картотека" else "сторона", 1, 1,
             listOf(CampaignTask.T1("one", 1), CampaignTask.T1("two", 2)))
     }, contentSha256 = "a".repeat(64))
     private val basis = CampaignStatisticsAssembler.prepare(campaign, WordIndex(emptyList()))
-    private val names = mapOf(1 to "Разминка")
 
     private fun state(progress: CampaignProgress = CampaignProgress()): StatsUiState =
-        statsUiState(campaign, basis, progress, names)
+        statsUiState(campaign, basis, progress)
 
     private fun progress(vararg stars: Pair<Int, Int>): CampaignProgress = CampaignProgress(
         campaignId = CampaignIdentity.of(campaign),
@@ -44,7 +43,7 @@ class StatsPresentationTest {
         assertEquals(2, requireNotNull(played.statistics).passedLevels)
         assertTrue(row(played, 1).passed)
         assertTrue(row(played, 2).passed)
-        assertEquals("Разминка", row(played, 1).stageName)
+        assertEquals("stage_warmup", requireNotNull(played.statistics).stages.single().stage.titleKey)
     }
 
     @Test fun progressOutsideCampaignIdentityIsIgnored() {

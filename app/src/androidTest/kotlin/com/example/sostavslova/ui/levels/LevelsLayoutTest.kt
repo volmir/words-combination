@@ -12,7 +12,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.sostavslova.R
 import com.example.sostavslova.ui.assertTextLayoutFits
-import com.example.sostavslova.core.Stage
+import com.example.sostavslova.data.CampaignJson
 import com.example.sostavslova.core.LevelAchievement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
@@ -22,7 +22,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.example.sostavslova.ui.theme.WordsTheme
-import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -32,20 +31,12 @@ class LevelsLayoutTest {
 
     @Test fun levelsWrapKeep48DpTargetsShowSavedStarsAndUseAdaptiveGrid() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val campaign = JSONObject(context.assets.open("campaign.json").bufferedReader().use { it.readText() })
-        val levelsJson = campaign.getJSONArray("levels")
-        val items = List(levelsJson.length()) { i ->
-            val row = levelsJson.getJSONObject(i)
-            LevelUiState(row.getInt("number"), row.getString("word"), 0,
-                unlocked = i == 0, maxStars = row.getJSONArray("tasks").length(),
-                requiredStars = row.getInt("requiredStars"), stage = row.getInt("stage"))
+        val campaign = CampaignJson.decode(context.assets.open("campaign.json").bufferedReader().use { it.readText() })
+        val items = campaign.levels.map { level ->
+            LevelUiState(level.number, level.word, 0,
+                unlocked = level.number == 1, maxStars = level.maxStars, requiredStars = level.requiredStars)
         }
-        val stagesJson = campaign.getJSONArray("stages")
-        val stages = List(stagesJson.length()) { i ->
-            val row = stagesJson.getJSONObject(i)
-            Stage(row.getInt("number"), row.getInt("firstLevel"), row.getInt("lastLevel"))
-        }
-        val state = mutableStateOf(LevelsUiState(loading = false, levels = items, stages = stages))
+        val state = mutableStateOf(LevelsUiState(loading = false, levels = items, stages = campaign.stages))
         var selected = ""
         compose.setContent {
             WordsTheme {

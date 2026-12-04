@@ -137,6 +137,7 @@
     <string name="level_stars_label">Звёзды</string>
     <string name="level_unlock_requirement_all">Чтобы открыть этот уровень, выполните все задания на уровне %1$d.</string>
     <string name="level_unlock_requirement">Чтобы открыть этот уровень, на уровне %1$d выполните %2$d из %3$d заданий.</string>
+    <string name="game_level_header_ungrouped">Уровень %1$d из %2$d</string>
     <string name="game_level_header">%1$s · уровень %2$d из %3$d</string>
     <string name="game_level_threshold_all">Чтобы открыть следующий уровень, выполните все задания</string>
     <string name="game_level_threshold">Чтобы открыть следующий уровень, выполните %1$d из %2$d заданий</string>
