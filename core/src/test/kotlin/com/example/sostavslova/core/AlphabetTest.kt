@@ -58,7 +58,7 @@ class AlphabetTest {
     @Test
     fun parseWordInputValidatesLength() {
         assertIs<WordInput.Empty>(parseWordInput("   123 "))
-        assertIs<WordInput.TooShort>(parseWordInput("до"))
+        assertIs<WordInput.TooShort>(parseWordInput("д"))
         assertIs<WordInput.TooLong>(parseWordInput("а".repeat(31)))
         assertEquals("портал", (parseWordInput(" Портал ") as WordInput.Ok).word)
     }

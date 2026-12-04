@@ -625,7 +625,7 @@ class CampaignProgressRepositoryTest {
     @Test fun closedRoutesInvalidAnswersAndUnreadableVersionsCannotOverwriteProgress() = runTest {
         assertTrue(runCatching { answer("крот", 2) }.exceptionOrNull() is IllegalArgumentException)
         assertTrue(runCatching { repository.visitCampaignLevel(campaign, 2) }.exceptionOrNull() is IllegalArgumentException)
-        assertEquals(AnswerResult.TOO_SHORT, answer("ко").result)
+        assertEquals(AnswerResult.TOO_SHORT, answer("к").result)
         assertEquals(AnswerResult.NOT_FOUND, answer("выдумка").result)
         assertEquals(CampaignProgress(), snapshot())
         for (raw in listOf("broken", """{"version":3}""")) {

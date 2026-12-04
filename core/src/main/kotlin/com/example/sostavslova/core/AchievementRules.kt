@@ -30,6 +30,7 @@ enum class LevelAchievement {
  * сюда, чтобы их можно было изменить после плейтеста без правки правил.
  */
 object AchievementRules {
+    private const val MIN_SHARE_WORD_LENGTH = 3
     const val EXPERT_NUMERATOR = 1
     const val EXPERT_DENOMINATOR = 8
     const val COLLECTOR_NUMERATOR = 1
@@ -198,7 +199,7 @@ object AchievementRules {
     }
 
     private fun admissibleWords(game: GameState): Set<String> = game.allWords
-        .map(Alphabet::normalize).filter { it.length >= Alphabet.MIN_WORD_LENGTH }.toSet()
+        .map(Alphabet::normalize).filter { it.length >= MIN_SHARE_WORD_LENGTH }.toSet()
 
     private fun admissibleFound(game: GameState, all: Set<String>): Set<String> =
         game.found.map(Alphabet::normalize).toSet().intersect(all)

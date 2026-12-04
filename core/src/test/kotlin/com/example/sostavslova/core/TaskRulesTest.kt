@@ -174,7 +174,8 @@ class TaskRulesTest {
             source.uppercase() to AnswerResult.SAME_AS_SOURCE,
             "слон" to AnswerResult.NOT_FOUND,
             "коттт" to AnswerResult.NOT_FOUND,
-            "то" to AnswerResult.TOO_SHORT,
+            "т" to AnswerResult.TOO_SHORT,
+            "то" to AnswerResult.NOT_FOUND,
             "123" to AnswerResult.EMPTY,
         )) {
             val result = TaskRules.submit(current, raw, 4)

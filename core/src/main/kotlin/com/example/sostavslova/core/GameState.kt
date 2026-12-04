@@ -22,7 +22,7 @@ enum class AnswerResult {
     /** Пустой ввод (после нормализации). */
     EMPTY,
 
-    /** Короче 3 букв. */
+    /** Короче [Alphabet.MIN_WORD_LENGTH] букв. */
     TOO_SHORT,
 }
 
@@ -54,7 +54,7 @@ data class Statistics(val rows: List<LengthStat>) {
  * Состояние одной игры. Неизменяемо: submit() возвращает новое состояние.
  *
  * @param word      исходное слово (нормализованное)
- * @param allWords  все слова, которые можно составить (от 3 букв), отсортированные
+ * @param allWords  все слова от [Alphabet.MIN_WORD_LENGTH] букв, которые можно составить, отсортированные
  * @param found     найденные игроком слова в порядке нахождения
  */
 data class GameState(
@@ -126,10 +126,9 @@ data class GameState(
     }
 
     companion object {
-        /** Начинает игру: все слова длиной от 3 букв, составимые из [word]. */
+        /** Начинает игру со всеми допустимыми словарными ответами из [word]. */
         fun start(word: String, index: WordIndex, restoredFound: List<String> = emptyList()): GameState {
             val all = SearchResult(word, index.findBuildable(word)).words
-                .filter { it.length >= Alphabet.MIN_WORD_LENGTH }
             return GameState(word, all).restoreFound(restoredFound)
         }
     }

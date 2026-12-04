@@ -22,8 +22,10 @@ class DictionaryIntegrityTest {
     fun sortedUniqueAndValid() {
         assertEquals(words.sorted(), words)
         assertEquals(words.size, words.toSet().size)
+        val installedMinLength = TestData.manifest.getInt("minLen")
+        assertEquals(3, installedMinLength)
         for (w in words) {
-            assertTrue(w.length in Alphabet.MIN_WORD_LENGTH..Alphabet.MAX_WORD_LENGTH, w)
+            assertTrue(w.length in installedMinLength..Alphabet.MAX_WORD_LENGTH, w)
             assertTrue(w.all { Alphabet.indexOf(it) >= 0 }, w)
             assertEquals(w, Alphabet.normalize(w), w)
         }

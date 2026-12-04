@@ -12,6 +12,8 @@ data class CampaignValidationError(
 
 /** Структура и явные назначения; не требует полного словаря, БД или 30 уровней. */
 object CampaignValidator {
+    private const val MIN_CAMPAIGN_WORD_LENGTH = 3
+
     fun validate(campaign: Campaign): List<CampaignValidationError> = buildList {
         fun error(field: String, reason: String, level: CampaignLevel? = null, task: CampaignTask? = null) {
             add(CampaignValidationError(field, reason, level?.number, task?.id))
@@ -59,9 +61,12 @@ object CampaignValidator {
                 fun bad(field: String, reason: String) = error(field, reason, level, task)
                 fun count(n: Int) { if (n <= 0) bad("n", "Must be positive") }
                 fun letter(c: Char) { if (Alphabet.indexOf(c) < 0) bad("letter", "Expected canonical Alphabet letter") }
-                fun length(n: Int) { if (n !in Alphabet.MIN_WORD_LENGTH..level.word.length) bad("minLength", "Outside source word length bounds") }
+                fun length(n: Int) {
+                    if (n !in TaskRules.MIN_TASK_WORD_LENGTH..level.word.length)
+                        bad("minLength", "Outside source word length bounds")
+                }
                 fun answer(value: String, field: String, globallyUnique: Boolean) {
-                    if (!word(value)) {
+                    if (!word(value, HintRules.MIN_HINT_WORD_LENGTH)) {
                         bad(field, "Expected canonical game word: $value")
                     } else if (WordIndex(listOf(value)).findBuildable(level.word).isEmpty()) {
                         bad(field, "Not a distinct buildable answer: $value")
@@ -104,8 +109,8 @@ object CampaignValidator {
         }
     }
 
-    private fun word(value: String): Boolean =
-        value.length in Alphabet.MIN_WORD_LENGTH..Alphabet.MAX_WORD_LENGTH && value == Alphabet.normalize(value)
+    private fun word(value: String, minLength: Int = MIN_CAMPAIGN_WORD_LENGTH): Boolean =
+        value.length in minLength..Alphabet.MAX_WORD_LENGTH && value == Alphabet.normalize(value)
 }
 
 /** Версионированные производственные и исторические профили кампании. */

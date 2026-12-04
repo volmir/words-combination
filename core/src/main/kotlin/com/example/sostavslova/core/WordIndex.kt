@@ -34,7 +34,8 @@ class WordIndex(val words: List<String>) {
     val size: Int get() = words.size
 
     /**
-     * Все слова словаря, составимые из букв [source] (каждая буква не чаще, чем в [source]).
+     * Все слова словаря от [Alphabet.MIN_WORD_LENGTH] букв, составимые из [source]
+     * (каждая буква не чаще, чем в [source]).
      * [source] должен быть уже нормализован ([Alphabet.normalize]).
      * Само исходное слово в результат не входит. Порядок - как в словаре.
      */
@@ -50,6 +51,8 @@ class WordIndex(val words: List<String>) {
         val forbidden = srcMask.inv()
         val result = ArrayList<String>()
         for (w in words.indices) {
+            val word = words[w]
+            if (word.length < Alphabet.MIN_WORD_LENGTH || word == source) continue
             if ((masks[w] and forbidden) != 0) continue
             val base = w * Alphabet.SIZE
             var ok = true
@@ -59,7 +62,7 @@ class WordIndex(val words: List<String>) {
                     break
                 }
             }
-            if (ok && words[w] != source) result.add(words[w])
+            if (ok) result.add(word)
         }
         return result
     }

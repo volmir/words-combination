@@ -269,7 +269,7 @@ object CampaignProgressReconciler {
         )
     }
 
-    /** Покупки и счётчики остаются; сбрасывается только лестница несуществующей цели. */
+    /** Покупки и счётчики остаются при сбросе лестницы недопустимой цели. */
     private fun reconcileHints(
         hints: HintState,
         level: CampaignLevel,
@@ -278,7 +278,8 @@ object CampaignProgressReconciler {
     ): HintState {
         val target = hints.ladder.target
         val taskExists = target?.taskId?.let { id -> level.tasks.any { it.id == id } } ?: true
-        val wordExists = target?.word?.isNotEmpty() == true && target.word in game.allWords
+        val wordExists = target != null && target.word.length >= HintRules.MIN_HINT_WORD_LENGTH &&
+            target.word in game.allWords
         val preferredExists = hints.preferredTaskId?.let { id -> level.tasks.any { it.id == id } } ?: true
         if (taskExists && wordExists && preferredExists) return hints
         changes += ReconciliationChange(level.word, ReconciliationChangeKind.HINT_LADDER_RESET, target?.word)

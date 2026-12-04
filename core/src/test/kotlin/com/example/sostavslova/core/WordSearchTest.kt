@@ -3,6 +3,7 @@ package com.example.sostavslova.core
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class WordSearchTest {
@@ -37,7 +38,7 @@ class WordSearchTest {
 
     @Test
     fun invalidInputReturnsNull() {
-        assertEquals(null, search.search("до"))
+        assertEquals(null, search.search("д"))
         assertEquals(null, search.search("123"))
     }
 
@@ -72,10 +73,11 @@ class WordSearchTest {
         for ((length, words) in r.byLength) {
             assertEquals(words.sorted(), words, "Слова длины $length должны быть отсортированы по алфавиту")
         }
-        val yoSearch = search.search("ёж")
-        val eSearch = search.search("еж")
-        assertEquals(yoSearch, eSearch)
-        assertEquals(null, yoSearch)
+        val yoSearch = assertNotNull(search.search("ёж"))
+        val eSearch = assertNotNull(search.search("еж"))
+        assertEquals("еж", yoSearch.source)
+        assertEquals(eSearch.words, yoSearch.words)
+        assertTrue(yoSearch.words.isEmpty())
 
         val yoHedgehog = search.search("ёжик")
         val eHedgehog = search.search("ежик")

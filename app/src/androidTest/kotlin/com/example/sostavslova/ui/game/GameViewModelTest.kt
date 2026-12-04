@@ -315,8 +315,8 @@ class GameViewModelTest {
             assertEquals(initial.campaignLevel, state.campaignLevel)
         }
         assertEquals(R.string.answer_unknown, model.answer("ыыыыы").message?.text)
-        assertEquals(R.string.word_too_short, model.answer("ве").message?.text)
-        assertEquals("ве", model.uiState.value.input)
+        assertEquals(R.string.word_too_short, model.answer("в").message?.text)
+        assertEquals("в", model.uiState.value.input)
         assertEquals(R.string.answer_same_as_source, model.answer("вегетарианец").message?.text)
         assertEquals("вегетарианец", model.uiState.value.input)
         assertEquals(R.string.correct_three_letter_answer, model.answer("тир").message?.text)
@@ -360,9 +360,9 @@ class GameViewModelTest {
         assertEquals(R.string.answer_empty, spaces.message?.text)
         assertEquals("   ", spaces.input)
         assertEquals(before, progress.observeCampaignProgress().first().levels)
-        withContext(Dispatchers.Main) { model.onInputChanged("аб") }
-        assertEquals("аб", model.uiState.value.input)
-        val tooShort = model.answer("аб")
+        withContext(Dispatchers.Main) { model.onInputChanged("а") }
+        assertEquals("а", model.uiState.value.input)
+        val tooShort = model.answer("а")
         assertEquals(R.string.word_too_short, tooShort.message?.text)
 
         val handle = SavedStateHandle(mapOf("index" to "1"))

@@ -7,7 +7,7 @@ package com.example.sostavslova.core
 object Alphabet {
     const val LETTERS = "абвгдежзийклмнопрстуфхцчшщъыьэюя"
     const val SIZE = 32
-    const val MIN_WORD_LENGTH = 3
+    const val MIN_WORD_LENGTH = 2
     const val MAX_WORD_LENGTH = 30
 
     private val indexByChar: Map<Char, Int> = LETTERS.withIndex().associate { (i, c) -> c to i }

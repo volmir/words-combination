@@ -86,7 +86,7 @@ class SubmissionTest {
         val known = filter(true)
         for ((raw, expected) in listOf(
             "123" to AnswerResult.EMPTY,
-            "бы" to AnswerResult.TOO_SHORT,
+            "б" to AnswerResult.TOO_SHORT,
             "БЛОКТИК" to AnswerResult.SAME_AS_SOURCE,
             "КОТ" to AnswerResult.ALREADY_FOUND,
         )) {

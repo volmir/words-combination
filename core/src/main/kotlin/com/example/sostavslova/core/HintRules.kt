@@ -13,14 +13,15 @@ data class HintResult(val state: CurrentCampaignLevel, val step: HintStep?, val 
 
 /** Чистые правила v2 для валидированной кампании и составимых ответов из GameState.start. */
 object HintRules {
+    internal const val MIN_HINT_WORD_LENGTH = 3
     private val forbiddenTargets = setOf("прелюбодейка", "брудершафт", "праймериз")
 
     private fun isTargetAllowed(level: CampaignLevel, word: String): Boolean =
-        word !in forbiddenTargets && word !in level.excludedHintTargets
+        word.length >= MIN_HINT_WORD_LENGTH && word !in forbiddenTargets && word !in level.excludedHintTargets
 
     fun budget(current: CurrentCampaignLevel): HintBudget = HintBudget(
         initial = current.level.initialHintBudget,
-        earned = normalizedFound(current).size / HintEconomy.earnEvery,
+        earned = current.game.countedFoundCount(HintEconomy.MIN_EARNING_WORD_LENGTH) / HintEconomy.earnEvery,
         spent = current.hints.paidUnits,
     )
 

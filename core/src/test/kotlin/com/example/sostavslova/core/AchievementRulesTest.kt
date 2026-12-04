@@ -379,7 +379,7 @@ class AchievementRulesTest {
         for (level in campaign.levels) {
             val game = GameState.start(level.word, index)
             val all = game.allWords.map(Alphabet::normalize)
-                .filter { it.length >= Alphabet.MIN_WORD_LENGTH }.toSet()
+                .filter { it.length >= 3 }.toSet()
             val longWords = all.count { it.length >= AchievementRules.LONG_WORD_LENGTH }
             val nineLetterWords = all.count { it.length >= AchievementRules.GIANT_LENGTH }
             val available = AchievementRules.available(game, level.requiredStars, level.maxStars)

@@ -25,6 +25,8 @@ data class TaskSubmission(
  * Параметры заданий канонические (CampaignValidator), countMinLength — из Campaign.
  */
 object TaskRules {
+    internal const val MIN_TASK_WORD_LENGTH = 3
+
     /** Проверка ответа остаётся в GameState; задания используют его итоговое состояние. */
     fun submit(
         current: CurrentCampaignLevel,
@@ -50,7 +52,8 @@ object TaskRules {
      * Звёзды, восстановленные по found при отсутствии сохранённого ID, выдаются один раз.
      */
     fun evaluate(current: CurrentCampaignLevel, countMinLength: Int): TaskEvaluation {
-        val found = current.game.found.map(Alphabet::normalize).toSet()
+        val found = current.game.found.map(Alphabet::normalize)
+            .filter { it.length >= MIN_TASK_WORD_LENGTH }.toSet()
         val progress = current.level.tasks.map { task ->
             val (count, target) = when (task) {
                 is CampaignTask.T1 -> found.count { it.length >= countMinLength } to task.n

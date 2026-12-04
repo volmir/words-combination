@@ -316,7 +316,7 @@ class GameSubmissionUiTest {
         checkText("Правильно!")
         show(game.submit("кот", index).state.submit("кот", index), "кот")
         checkText(context.getString(R.string.answer_already_found, "кот"))
-        show(game.submit("ко", index), "ко")
+        show(game.submit("к", index), "к")
         checkText(context.getString(R.string.word_too_short))
         show(game.submit(game.word, index), game.word)
         checkText(context.getString(R.string.answer_same_as_source))
