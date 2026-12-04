@@ -49,6 +49,25 @@ class HintRulesTest {
         assertEquals("кот", HintRules.next(accept(current, "крот"), data).state.hints.ladder.target?.word)
     }
 
+    @Test fun otherCampaignThemesChooseFamiliarWordsFromTheirLocalPool() {
+        val themes = mapOf(
+            "professions" to listOf("маг", "врач"),
+            "food" to listOf("суп", "торт"),
+            "body" to listOf("нос", "стопа"),
+            "clothing" to listOf("топ", "пальто"),
+            "family" to listOf("сын", "сестра"),
+            "music" to listOf("рэп", "опера"),
+        )
+        val outsidePool = "яблоко"
+        for ((category, pool) in themes) {
+            val current = targetState(pool + outsidePool, CampaignTask.T6("theme", category, 2, pool))
+            val data = mapOf(pool.last() to HintWordData(familiar = false))
+            assertEquals(pool.first(), HintRules.next(current, data).state.hints.ladder.target?.word, category)
+            assertEquals(pool.last(), HintRules.next(accept(current, pool.first()), data)
+                .state.hints.ladder.target?.word, category)
+        }
+    }
+
     @Test fun missingIntervalUsesDistanceThenRandom() {
         val outside = listOf("аааа", "ааааа", "ааааааааа")
         val selectedOutside = (0..50).map { seed ->

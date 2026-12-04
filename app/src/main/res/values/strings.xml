@@ -187,7 +187,7 @@
     <string name="game_explain_t7">Найдите слова с указанной буквой в любой позиции. Один ответ может продвинуть несколько заданий.</string>
     <string name="game_explain_t9">Найдите слова от %1$d %2$s с разными первыми буквами. Каждая начальная буква засчитывается один раз.</string>
     <string name="game_explain_t8">Найдите указанное количество разных слов. Подходят слова указанной длины и длиннее.</string>
-    <string name="game_category_unknown">Общая тема</string>
+    <string name="game_category_unknown">Неизвестная тема</string>
     <string name="game_category_animals">Животные</string>
     <string name="game_category_birds">Птицы</string>
     <string name="game_category_fish">Рыбы и водные животные</string>

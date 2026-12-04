@@ -3,6 +3,7 @@ package com.example.sostavslova.ui.game
 import androidx.datastore.core.DataStore
 import com.example.sostavslova.data.jsonstore.Preferences
 import com.example.sostavslova.ui.gameKeyboardInput
+import androidx.compose.material3.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -37,6 +38,25 @@ import org.junit.Test
 
 class GameSubmissionUiTest {
     @get:Rule val compose = createComposeRule()
+
+    @Test fun t6CategoryNamesUseExistingThemesAndIdentifyUnknownKeys() {
+        val labels = mapOf(
+            "animals" to "Животные",
+            "professions" to "Профессии и занятия",
+            "food" to "Еда и продукты",
+            "body" to "Тело",
+            "clothing" to "Одежда и обувь",
+            "family" to "Семья и отношения",
+            "music" to "Музыка",
+            "unknown_category" to "Неизвестная тема",
+        )
+        val category = mutableStateOf(labels.keys.first())
+        compose.setContent { WordsTheme { Text(categoryName(category.value)) } }
+        for ((key, label) in labels) {
+            compose.runOnIdle { category.value = key }
+            compose.onNodeWithText(label).assertExists()
+        }
+    }
 
     @Test fun twoLetterAnswersCountOnlyInGeneralStatisticsAndSurviveReload() = runTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
