@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.sostavslova.R
 import com.example.sostavslova.core.AchievementRules
+import com.example.sostavslova.core.Campaign
 import com.example.sostavslova.core.CampaignRules
 import com.example.sostavslova.core.CampaignSummary
 import com.example.sostavslova.core.GameState
@@ -15,6 +16,7 @@ import com.example.sostavslova.data.LevelRouteRules
 import com.example.sostavslova.data.LevelsRepository
 import com.example.sostavslova.data.ProgressRepository
 import com.example.sostavslova.data.WordRepository
+import com.example.sostavslova.ui.CampaignScreenContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -51,35 +53,52 @@ data class LevelsUiState(
     val canSelect: Boolean get() = !loading && !loadError && openLevel == null
 }
 
-class LevelsViewModel(
-    private val levels: LevelsRepository,
-    private val progress: ProgressRepository,
-    private val words: WordRepository,
+class LevelsViewModel internal constructor(
+    private val context: CampaignScreenContext,
 ) : ViewModel() {
+    constructor(levels: LevelsRepository, progress: ProgressRepository, words: WordRepository) :
+        this(CampaignScreenContext(progress, words, levels::getCampaign))
+
+    private val progress = context.progress
     private val mutableState = MutableStateFlow(LevelsUiState())
     val uiState = mutableState.asStateFlow()
     private var loadJob: Job? = null
+    private var observation: Job? = null
     private var welcomeResolved = false
 
     init { load() }
 
     fun load() {
-        if (loadJob?.isActive == true) return
+        if (!context.acceptsActions || loadJob?.isActive == true || observation?.isActive == true) return
         mutableState.update { it.copy(loading = true, loadError = false) }
-        loadJob = viewModelScope.launch {
+        loadJob = context.start(viewModelScope) {
             try {
                 // Кампания обязательна: при отсутствии или повреждении показываем ошибку загрузки,
                 // а не старый режим отдельных уровней.
-                val campaign = requireNotNull(levels.getCampaign()) { "Campaign asset is required" }
-                val index = words.requireIndex()
-                progress.migrateCampaign(campaign, index)
+                val campaign = requireNotNull(context.loadCampaign()) { "Campaign asset is required" }
+                val index = context.words.requireIndex()
+                progress.migrateCampaign(campaign, index, context.slot)
                 // Один поиск на уровень при загрузке карты; обновления прогресса используют кэш.
                 val availabilityByLevel = withContext(Dispatchers.Default) {
                     campaign.levels.associate { level ->
                         level.number to AchievementRules.levelAvailability(GameState.start(level.word, index))
                     }
                 }
-                progress.observeCampaignProgress().collect { saved ->
+                val showWelcome = resolveWelcomeAfterReady()
+                observeMap(campaign, availabilityByLevel, showWelcome = showWelcome)
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { mutableState.update { it.copy(loading = false, loadError = true) } }
+        }
+    }
+
+    private fun observeMap(
+        campaign: Campaign,
+        availabilityByLevel: Map<Int, AchievementRules.LevelAvailability>,
+        showWelcome: Boolean,
+    ) {
+        observation = viewModelScope.launch {
+            try {
+                progress.observeCampaignProgress(context.slot).collect { saved ->
                     val recommended = CampaignRules.continueLevel(campaign, saved).number
                     val items = campaign.levels.map { level ->
                         val earned = AchievementRules.active(saved.levels[level.word]?.achievements.orEmpty())
@@ -93,10 +112,10 @@ class LevelsViewModel(
                                 availability.achievements, earned),
                             admissibleWordCount = availability.admissibleWordCount)
                     }
-                    val showWelcome = if (items.isNotEmpty()) resolveWelcomeAfterReady() else false
                     mutableState.update { it.copy(loading = false, levels = items, stages = campaign.stages,
                         summary = CampaignRules.summary(campaign, saved), recommendedLevel = recommended,
-                        finaleReached = saved.finaleReached, showWelcome = it.showWelcome || showWelcome) }
+                        finaleReached = saved.finaleReached,
+                        showWelcome = it.showWelcome || (it.loading && showWelcome)) }
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { mutableState.update { it.copy(loading = false, loadError = true) } }
@@ -111,8 +130,8 @@ class LevelsViewModel(
         val state = mutableState.value
         if (!state.showWelcome || state.welcomePresented || state.loading || state.loadError ||
             state.levels.isEmpty()) return
-        mutableState.update { it.copy(welcomePresented = true) }
-        viewModelScope.launch {
+        context.start(viewModelScope) {
+            mutableState.update { it.copy(welcomePresented = true) }
             try {
                 progress.markWelcomeDone()
             } catch (cancelled: CancellationException) {
@@ -140,7 +159,7 @@ class LevelsViewModel(
 
     fun onSelectLevel(word: String) {
         val state = uiState.value
-        if (!state.canSelect) return
+        if (!state.canSelect || !context.acceptsActions) return
         val item = state.levels.firstOrNull { it.word == word } ?: return
         // Переход не создаёт игру и ничего не сохраняет. Маршрут перепроверяет доступ.
         if (item.unlocked) mutableState.update { it.copy(openLevel = item.index, message = 0, lockedRequirement = null) }

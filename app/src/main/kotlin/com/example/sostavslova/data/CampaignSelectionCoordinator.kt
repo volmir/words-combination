@@ -2,6 +2,7 @@ package com.example.sostavslova.data
 
 import androidx.annotation.StringRes
 import com.example.sostavslova.R
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -16,7 +17,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** У каждого входа в кампанию свой экземпляр, даже при A → B → A. */
-class CampaignSession internal constructor(val context: CampaignContext)
+class CampaignSession internal constructor(val context: CampaignContext, internal val navigationId: String)
+
+internal data class StoredCampaignSelection(val key: String, val navigationId: String)
 
 data class CampaignSelectionError(
     @get:StringRes val message: Int,
@@ -32,15 +35,20 @@ data class CampaignSelectionState(
 
 class CampaignSelectionCoordinator internal constructor(
     scope: CoroutineScope,
-    private val registry: CampaignRegistry,
+    private val loadInstalled: suspend () -> List<CampaignDescriptor>,
+    private val loadContext: suspend (String) -> CampaignContext,
     private val progress: ProgressRepository,
 ) {
+    internal constructor(scope: CoroutineScope, registry: CampaignRegistry, progress: ProgressRepository) :
+        this(scope, { registry.catalog().descriptors }, registry::context, progress)
+
     private sealed interface Request {
         data object Restore : Request
         data class Select(val key: String) : Request
     }
 
     private val lock = Any()
+    internal val instanceId = UUID.randomUUID().toString()
     private val requests = Channel<Request>(Channel.UNLIMITED)
     private val mutableState = MutableStateFlow(CampaignSelectionState())
     val state = mutableState.asStateFlow()
@@ -67,16 +75,34 @@ class CampaignSelectionCoordinator internal constructor(
         }
     }
 
+    internal fun isCurrent(session: CampaignSession): Boolean = state.value.session === session
+
+    internal fun acceptsActions(session: CampaignSession): Boolean =
+        state.value.let { it.session === session && !it.busy }
+
     /** Принятие и регистрация операции происходят под тем же замком, что и приём смены. */
     fun tryStartOperation(
         session: CampaignSession,
         scope: CoroutineScope,
         block: suspend CoroutineScope.() -> Unit,
+    ): Job? = startOperation(session, scope, afterSaving = false) { block() }
+
+    internal fun startAfterSaving(
+        session: CampaignSession,
+        scope: CoroutineScope,
+        block: suspend (suspend () -> Unit) -> Unit,
+    ): Job? = startOperation(session, scope, afterSaving = true) { barrier -> block(barrier) }
+
+    private fun startOperation(
+        session: CampaignSession,
+        scope: CoroutineScope,
+        afterSaving: Boolean,
+        block: suspend CoroutineScope.(suspend () -> Unit) -> Unit,
     ): Job? {
         val job = synchronized(lock) {
-            val current = state.value
-            if (current.busy || current.session !== session) return null
-            scope.launch(start = CoroutineStart.LAZY, block = block).also(progress::trackOperation)
+            if (!acceptsActions(session)) return null
+            val saveBarrier: suspend () -> Unit = if (afterSaving) progress.precedingSaveBarrier() else ({})
+            scope.launch(start = CoroutineStart.LAZY) { block(saveBarrier) }.also(progress::trackOperation)
         }
         job.start()
         return job
@@ -93,14 +119,15 @@ class CampaignSelectionCoordinator internal constructor(
         var key = (request as? Request.Select)?.key
         var errorMessage = R.string.campaign_selection_load_error
         try {
-            val catalog = registry.catalog()
-            synchronized(lock) { mutableState.value = state.value.copy(installed = catalog.descriptors) }
+            val installed = loadInstalled()
+            synchronized(lock) { mutableState.value = state.value.copy(installed = installed) }
+            val restored = if (request == Request.Restore) progress.observeCampaignSelection().first() else null
             val target = when (request) {
-                Request.Restore -> progress.observeActiveCampaignKey().first()
+                Request.Restore -> requireNotNull(restored).key
                 is Request.Select -> request.key
             }
             key = target
-            if (catalog.descriptors.none { it.key == target }) {
+            if (installed.none { it.key == target }) {
                 val message = if (request == Request.Restore) R.string.campaign_selection_unknown_saved
                 else R.string.campaign_selection_unavailable
                 finish(request, error = CampaignSelectionError(message, target))
@@ -115,16 +142,15 @@ class CampaignSelectionCoordinator internal constructor(
                 progress.awaitSaved()
             }
             errorMessage = R.string.campaign_selection_load_error
-            val context = registry.context(target)
+            val context = loadContext(target)
             progress.migrateCampaign(context.campaign, context.wordRepository.requireIndex(), context.progressSlot)
-            val session = CampaignSession(context)
             // После commit публикация не зависит от отмены вызывающей стороны.
             withContext(NonCancellable) {
-                if (request is Request.Select) {
+                val selection = if (request is Request.Select) {
                     errorMessage = R.string.campaign_selection_save_error
-                    progress.setActiveCampaignSlot(context.progressSlot)
-                }
-                finish(request, session)
+                    progress.saveCampaignSelection(context.progressSlot)
+                } else requireNotNull(restored)
+                finish(request, CampaignSession(context, selection.navigationId))
             }
         } catch (cancelled: CancellationException) {
             throw cancelled

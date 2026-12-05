@@ -68,7 +68,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.sostavslova.R
 import com.example.sostavslova.data.StageNames
-import com.example.sostavslova.di.appContainer
+import com.example.sostavslova.data.RiddlesRepository
+import com.example.sostavslova.ui.CampaignScreenContext
 import com.example.sostavslova.core.CampaignRules
 import com.example.sostavslova.core.CampaignTask
 import com.example.sostavslova.core.HintPanelLabel
@@ -92,24 +93,27 @@ import com.example.sostavslova.ui.theme.WordsPalette
 import kotlinx.coroutines.delay
 
 @Composable
-fun GameRoute(
+internal fun GameRoute(
+    context: CampaignScreenContext,
+    riddles: RiddlesRepository,
+    enabled: Boolean,
     onOpenLevel: (Int) -> Unit,
     onOpenStatistics: () -> Unit,
     obscured: Boolean,
     blockingDialog: Boolean,
     onReturnLevels: (Int) -> Unit,
 ) {
-    val container = appContainer()
-    val factory = remember(container) {
+    val factory = remember(context, riddles) {
         viewModelFactory { initializer {
-            GameViewModel(createSavedStateHandle(), container.wordRepository, container.levelsRepository,
-                container.progressRepository, container.riddlesRepository)
+            GameViewModel(createSavedStateHandle(), context, riddles)
         } }
     }
     val model: GameViewModel = viewModel(factory = factory)
     BackHandler {
-        model.onLeaveAchievementSession()
-        onReturnLevels(0)
+        if (context.acceptsActions) {
+            model.onLeaveAchievementSession()
+            onReturnLevels(0)
+        }
     }
     DisposableEffect(model) {
         onDispose { model.onScreenClosed() }
@@ -118,6 +122,7 @@ fun GameRoute(
         if (blockingDialog) model.onLeaveAchievementSession()
     }
     val state by model.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(enabled) { if (enabled && state.loading) model.onGameOpened() }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var notice by remember { mutableStateOf<GameMessage?>(null) }
     LaunchedEffect(model, lifecycle) {
@@ -131,9 +136,13 @@ fun GameRoute(
             } finally { notice = null }
         }
     }
-    LaunchedEffect(state.returnLevels) { if (state.returnLevels) onReturnLevels(state.levelsMessage) }
-    LaunchedEffect(state.nextLevelNavigation) { state.nextLevelNavigation?.let(onOpenLevel) }
-    GameScreen(state, model::onInputChanged, model::onSubmit, model::onHint,
+    LaunchedEffect(enabled, state.returnLevels) {
+        if (enabled && state.returnLevels) onReturnLevels(state.levelsMessage)
+    }
+    LaunchedEffect(enabled, state.nextLevelNavigation) {
+        if (enabled) state.nextLevelNavigation?.let(onOpenLevel)
+    }
+    GameScreen(if (enabled) state else state.copy(busy = true), model::onInputChanged, model::onSubmit, model::onHint,
         model::onRetry, notice, model::onDismissExplanations,
         model::onCloseFinale, model::onNextLevel, model::onHintTask,
         model::onTileTap, model::onBackspace, model::onClearInput, model::onShuffle, model::onToggleInputMode,

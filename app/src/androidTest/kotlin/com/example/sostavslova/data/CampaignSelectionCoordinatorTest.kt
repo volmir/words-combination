@@ -67,6 +67,7 @@ class CampaignSelectionCoordinatorTest {
             val progress = ProgressRepository(delayedStore)
             val coordinator = CampaignSelectionCoordinator(scope, CampaignRegistryTest.Fixtures().registry(), progress)
             val original = requireNotNull(coordinator.idle().session)
+            assertEquals(NORMAL.campaignKey, original.navigationId)
             val releaseOldOperation = CompletableDeferred<Unit>()
             assertEquals(NORMAL, original.context.progressSlot)
             assertNull(store.data.first()[selectionKey])
@@ -117,12 +118,19 @@ class CampaignSelectionCoordinatorTest {
             coordinator.select(NORMAL.campaignKey)
             val returned = requireNotNull(coordinator.idle().session)
             assertNotSame(original, returned)
+            assertTrue(original.navigationId != returned.navigationId)
             assertSame(original.context, returned.context)
             assertNull(coordinator.tryStartOperation(original, scope) { error("Obsolete session accepted an action") })
             coordinator.select(NORMAL.campaignKey)
             assertFalse(coordinator.state.value.busy)
             assertSame(returned, coordinator.state.value.session)
             assertEquals(setOf(TaskType.T1), progress.observeCampaignProgress(NORMAL).first().seenExplanations)
+            withStore(file.copyTo(progressFile())) { restartedScope, restartedStore ->
+                val restarted = CampaignSelectionCoordinator(
+                    restartedScope, CampaignRegistryTest.Fixtures().registry(), ProgressRepository(restartedStore),
+                )
+                assertEquals(returned.navigationId, restarted.idle().session?.navigationId)
+            }
         }
     }
 

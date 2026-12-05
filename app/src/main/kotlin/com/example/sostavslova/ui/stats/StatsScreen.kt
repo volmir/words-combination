@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -53,7 +54,7 @@ import com.example.sostavslova.R
 import com.example.sostavslova.core.LevelStatsRow
 import com.example.sostavslova.core.Statistics
 import com.example.sostavslova.data.StageNames
-import com.example.sostavslova.di.appContainer
+import com.example.sostavslova.ui.CampaignScreenContext
 import com.example.sostavslova.ui.components.AlertBanner
 import com.example.sostavslova.ui.components.AlertType
 import com.example.sostavslova.ui.components.AchievementStrip
@@ -69,16 +70,14 @@ internal fun groupedNumber(value: Int): String =
     value.toString().reversed().chunked(3).joinToString(" ").reversed()
 
 @Composable
-fun StatsRoute(onReturnToLevels: () -> Unit = {}) {
-    val container = appContainer()
-    val factory = remember(container) { viewModelFactory { initializer {
-        StatsViewModel(container.levelsRepository, container.progressRepository,
-            container.wordRepository)
+internal fun StatsRoute(context: CampaignScreenContext, enabled: Boolean, onReturnToLevels: () -> Unit) {
+    val factory = remember(context) { viewModelFactory { initializer {
+        StatsViewModel(context)
     } } }
     val model: StatsViewModel = viewModel(factory = factory)
     val state by model.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(state.resetCompleted) {
-        if (state.resetCompleted) onReturnToLevels()
+    LaunchedEffect(enabled, state.resetCompleted) {
+        if (enabled && state.resetCompleted) onReturnToLevels()
     }
     StatsScreen(
         state = state,
@@ -96,7 +95,11 @@ fun StatsScreen(
     onConfirmReset: () -> Unit = {},
     onDismissReset: () -> Unit = {},
 ) {
+    val statisticsScroll = rememberLazyListState()
+    val placeholderScroll = rememberLazyListState()
     LazyColumn(modifier.fillMaxSize().testTag("stats_screen"),
+        // Пока загружается прогресс, короткий список не сдвигает восстановленную позицию.
+        state = if (state.statistics != null) statisticsScroll else placeholderScroll,
         contentPadding = PaddingValues(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {

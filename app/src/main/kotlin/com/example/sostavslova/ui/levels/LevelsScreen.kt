@@ -60,7 +60,7 @@ import com.example.sostavslova.core.CampaignRules
 import com.example.sostavslova.core.LevelThresholdKind
 import com.example.sostavslova.R
 import com.example.sostavslova.data.StageNames
-import com.example.sostavslova.di.appContainer
+import com.example.sostavslova.ui.CampaignScreenContext
 import com.example.sostavslova.ui.components.AlertBanner
 import com.example.sostavslova.ui.components.AlertType
 import com.example.sostavslova.ui.components.AchievementDetails
@@ -91,22 +91,23 @@ internal fun levelCardBackground(
 }
 
 @Composable
-fun LevelsRoute(notice: Int = 0, onOpenGame: (Int) -> Unit) {
-    val container = appContainer()
-    val factory = remember(container) {
+internal fun LevelsRoute(context: CampaignScreenContext, enabled: Boolean, notice: Int, onOpenGame: (Int) -> Unit) {
+    val factory = remember(context) {
         viewModelFactory { initializer {
-            LevelsViewModel(container.levelsRepository, container.progressRepository, container.wordRepository)
+            LevelsViewModel(context)
         } }
     }
     val model: LevelsViewModel = viewModel(factory = factory)
     val state by model.uiState.collectAsStateWithLifecycle()
-    LaunchedEffect(state.openLevel) {
-        state.openLevel?.let { index ->
+    LaunchedEffect(enabled) { if (enabled && state.loading) model.load() }
+    LaunchedEffect(enabled, state.openLevel) {
+        state.openLevel?.takeIf { enabled }?.let { index ->
             model.onGameOpened()
             onOpenGame(index)
         }
     }
-    LevelsScreen(state.copy(message = if (notice != 0) notice else state.message), model::onSelectLevel, model::load,
+    LevelsScreen(state.copy(message = if (notice != 0) notice else state.message,
+        showWelcome = enabled && state.showWelcome), model::onSelectLevel, model::load,
         model::dismissLockedRequirement, model::onWelcomeShown, model::dismissWelcome)
 }
 
@@ -132,12 +133,12 @@ fun LevelsScreen(
     // Only the first loaded snapshot positions the map. Progress emissions keep the user's scroll.
     LaunchedEffect(state.loading) {
         if (!state.loading && !state.loadError && state.levels.isNotEmpty() && !positioned) {
-            positioned = true
             val target = state.levels.firstOrNull { it.index == state.recommendedLevel }
             if (target != null && target.index != state.levels.first().index) {
                 val position = 1 + state.levels.indexOf(target) + state.stages.count { it.firstLevel <= target.index }
                 scroll.scrollToItem(position)
             }
+            positioned = true
         }
     }
     state.lockedRequirement?.let { (previous, required) ->

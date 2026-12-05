@@ -5,6 +5,8 @@ import android.content.ContextWrapper
 import android.os.Looper
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.sostavslova.core.WordIndex
+import com.example.sostavslova.data.CampaignContext
+import com.example.sostavslova.data.CampaignSelectionCoordinator
 import com.example.sostavslova.data.RiddlesRepository
 import com.example.sostavslova.data.WordRepository
 import com.example.sostavslova.di.AppContainer
@@ -47,6 +49,18 @@ internal object QaCampaign {
             riddles = RiddlesRepository { "Синтетическое существо для проверки игрового сценария." },
             progressFile = { file },
         ).also { it.random = Random(42) }
+
+    fun selection(container: AppContainer) = CampaignSelectionCoordinator(
+        container.applicationScope,
+        loadInstalled = { container.campaignRegistry.catalog().descriptors },
+        loadContext = { key ->
+            val campaign = requireNotNull(container.levelsRepository.getCampaign())
+            val descriptor = container.campaignRegistry.catalog().requireDescriptor(key)
+                .copy(levelCount = campaign.levels.size, maxStars = campaign.maxStars)
+            CampaignContext(descriptor, campaign, container.riddlesRepository, container.wordRepository)
+        },
+        progress = container.progressRepository,
+    )
 }
 
 internal suspend fun AppContainer.closeQa() {

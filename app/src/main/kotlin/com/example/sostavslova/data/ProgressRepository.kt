@@ -61,6 +61,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.util.concurrent.ConcurrentHashMap
+import java.util.UUID
 
 @Serializable
 private data class CurrentGame(val word: String, val found: List<String> = emptyList(), val version: Int = 1)
@@ -101,6 +102,16 @@ class ProgressRepository(
         job.invokeOnCompletion { synchronized(operations) { operations.remove(job) } }
     }
 
+    // Сброс регистрируется после снимка очереди и ждёт только предшествующие операции.
+    // Барьер смены, в свою очередь, ждёт и сам сброс.
+    internal fun precedingSaveBarrier(): suspend () -> Unit {
+        val preceding = synchronized(operations) { operations.toList() }
+        return {
+            preceding.forEach { it.join() }
+            flushWrites()
+        }
+    }
+
     private suspend fun <T> committedWrite(
         slot: CampaignProgressSlot? = null,
         retryOnFailure: Boolean = true,
@@ -135,6 +146,10 @@ class ProgressRepository(
             if (pending.isEmpty()) break
             pending.forEach { it.join() }
         }
+        flushWrites()
+    }
+
+    private suspend fun flushWrites() {
         withContext(computationDispatcher) {
             writeMutex.withLock {
                 while (failedWrites.isNotEmpty()) {
@@ -159,6 +174,7 @@ class ProgressRepository(
     private val welcomeStateKey = stringPreferencesKey("welcomeStateV1")
     private val inputModeKey = stringPreferencesKey("inputModeV1")
     private val activeCampaignKey = stringPreferencesKey("activeCampaignKeyV1")
+    private val navigationIdKey = stringPreferencesKey("activeCampaignNavigationIdV1")
 
     fun observeInputMode(): Flow<InputMode> = dataStore.data.map { preferences ->
         InputMode.entries.firstOrNull { it.name == preferences[inputModeKey] } ?: InputMode.TOUCH
@@ -174,15 +190,33 @@ class ProgressRepository(
     private val decodedCampaign = ConcurrentHashMap<CampaignProgressSlot, Pair<String, CampaignProgress>>()
 
     /** Отсутствие выбора означает Обычную. Сохранённый ключ проверяет вызывающий код по каталогу. */
-    fun observeActiveCampaignKey(): Flow<String> = dataStore.data
-        .map { it[activeCampaignKey] ?: CampaignProgressSlot.NORMAL.campaignKey }
+    internal fun observeCampaignSelection(): Flow<StoredCampaignSelection> = dataStore.data
+        .map(::readCampaignSelection)
         .distinctUntilChanged().flowOn(computationDispatcher)
+
+    fun observeActiveCampaignKey(): Flow<String> =
+        observeCampaignSelection().map { it.key }.distinctUntilChanged()
+
+    private fun readCampaignSelection(preferences: Preferences): StoredCampaignSelection {
+        val key = preferences[activeCampaignKey] ?: CampaignProgressSlot.NORMAL.campaignKey
+        return StoredCampaignSelection(key, preferences[navigationIdKey] ?: key)
+    }
 
     /** Сбой выбора возвращается инициатору. Барьер записей не повторяет старый выбор. */
     suspend fun setActiveCampaignSlot(slot: CampaignProgressSlot) {
+        saveCampaignSelection(slot)
+    }
+
+    internal suspend fun saveCampaignSelection(slot: CampaignProgressSlot): StoredCampaignSelection {
         currentCoroutineContext().ensureActive()
-        committedWrite(retryOnFailure = false) {
-            dataStore.edit { it[activeCampaignKey] = slot.campaignKey }
+        return committedWrite(retryOnFailure = false) {
+            val saved = dataStore.edit {
+                if (readCampaignSelection(it).key != slot.campaignKey) {
+                    it[navigationIdKey] = UUID.randomUUID().toString()
+                }
+                it[activeCampaignKey] = slot.campaignKey
+            }
+            readCampaignSelection(saved)
         }
     }
 
@@ -200,7 +234,7 @@ class ProgressRepository(
 
     private suspend fun restoreLegacyPreferences(preferences: MutablePreferences) {
         legacyPreferences?.restoreNormal(preferences) { name ->
-            name != activeCampaignKey.name && CampaignProgressSlot.entries.none { slot ->
+            name != activeCampaignKey.name && name != navigationIdKey.name && CampaignProgressSlot.entries.none { slot ->
                 slot != CampaignProgressSlot.NORMAL && (name == slot.progressKey.name || slot.ownsArchive(name))
             }
         }
@@ -607,6 +641,7 @@ class ProgressRepository(
             preferences.remove(welcomeStateKey)
             preferences.remove(inputModeKey)
             preferences.remove(activeCampaignKey)
+            preferences.remove(navigationIdKey)
             LegacyPreferencesMigration.discard(preferences)
         }
         Unit

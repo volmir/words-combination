@@ -36,6 +36,7 @@ import com.example.sostavslova.data.RiddlesRepository
 import com.example.sostavslova.data.LevelsRepository
 import com.example.sostavslova.data.ProgressRepository
 import com.example.sostavslova.data.WordRepository
+import com.example.sostavslova.ui.CampaignScreenContext
 import com.example.sostavslova.ui.components.AlertType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -157,25 +158,38 @@ data class GameUiState(
     val canPlay: Boolean get() = game != null && !loading && !loadError && !busy && !hintLoading && !returnLevels && !navigatingNext && finaleSummary == null && levelComplete == null
 }
 
-class GameViewModel(
+class GameViewModel internal constructor(
     savedState: SavedStateHandle,
-    private val words: WordRepository,
-    private val levels: LevelsRepository,
-    private val progress: ProgressRepository,
+    private val context: CampaignScreenContext,
     private val riddles: RiddlesRepository,
     private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val shuffleSeed: () -> Long = { Random.nextLong() },
     private val achievementClock: TimeSource = TimeSource.Monotonic,
 ) : ViewModel() {
+    constructor(
+        savedState: SavedStateHandle,
+        words: WordRepository,
+        levels: LevelsRepository,
+        progress: ProgressRepository,
+        riddles: RiddlesRepository,
+        computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
+        shuffleSeed: () -> Long = { Random.nextLong() },
+        achievementClock: TimeSource = TimeSource.Monotonic,
+    ) : this(savedState, CampaignScreenContext(progress, words, levels::getCampaign), riddles,
+        computationDispatcher, shuffleSeed, achievementClock)
+
+    private val progress = context.progress
+    private val words = context.words
+    private val slot = context.slot
     private val mutableState = MutableStateFlow(GameUiState())
     val uiState = mutableState.asStateFlow()
     // Одноразовые уведомления не выводятся из isFinished при каждой перерисовке.
     private val notices = Channel<GameMessage>(Channel.UNLIMITED)
     val events = notices.receiveAsFlow()
-    // Ключ неизменяем: каждый level/{index} владеет своей ViewModel в NavBackStackEntry.
+    // Маршрут уже проверен навигацией, номер и слот остаются неизменными.
     private val levelNumber = savedState.get<String>("index")?.toIntOrNull()
     private var sessionJob: Job? = null
-    private var operation: Job? = null
+    private var observation: Job? = null
     private var hintJob: Job? = null
     private var finaleTransition: CompletableDeferred<Boolean>? = null
     private var victoryFireworksPending = false
@@ -188,7 +202,7 @@ class GameViewModel(
     private var achievementRemaining = ACHIEVEMENT_DISPLAY_MILLIS
 
     suspend fun showAchievement(id: Long) {
-        if (achievementQueue.firstOrNull()?.id != id) return
+        if (!context.isCurrent || achievementQueue.firstOrNull()?.id != id) return
         val started = achievementClock.markNow()
         try {
             delay(achievementRemaining)
@@ -219,22 +233,23 @@ class GameViewModel(
     fun onRetry() { if (uiState.value.loadError) onGameOpened() }
 
     fun onGameOpened() {
-        if (sessionJob?.isActive == true || uiState.value.returnLevels ||
+        if (!context.acceptsActions || sessionJob?.isActive == true || observation?.isActive == true ||
+            uiState.value.returnLevels ||
             (uiState.value.game != null && !uiState.value.loadError)) return
         mutableState.update { it.copy(loading = true, loadError = false) }
-        sessionJob = viewModelScope.launch {
+        sessionJob = context.start(viewModelScope) {
             try {
                 val number = levelNumber
-                val loadedCampaign = requireNotNull(levels.getCampaign()) { "Campaign asset is required" }
+                val loadedCampaign = requireNotNull(context.loadCampaign()) { "Campaign asset is required" }
                 if (!LevelRouteRules.exists(number, loadedCampaign)) {
                     leave(R.string.level_invalid)
-                    return@launch
+                    return@start
                 }
                 val index = words.requireIndex()
-                val saved = progress.migrateCampaign(loadedCampaign, index)
+                val saved = progress.migrateCampaign(loadedCampaign, index, slot)
                 if (!LevelRouteRules.isUnlocked(number, loadedCampaign, saved)) {
                     leave(R.string.level_closed)
-                    return@launch
+                    return@start
                 }
                 campaign = loadedCampaign
                 val current = withContext(computationDispatcher) {
@@ -242,14 +257,14 @@ class GameViewModel(
                 }
                 if (current == null) {
                     leave(R.string.level_closed)
-                    return@launch
+                    return@start
                 }
                 val game = current.game
                 if (game.hasNoWords) {
                     leave(R.string.no_combinations)
-                    return@launch
+                    return@start
                 }
-                progress.visitCampaignLevel(loadedCampaign, requireNotNull(number))
+                progress.visitCampaignLevel(loadedCampaign, requireNotNull(number), slot)
                 // Поясняем тип ровно при его первом фактическом появлении в кампании.
                 // Ротация внутри этапа не должна показывать урок раньше нужного уровня.
                 val introduced = current.level.tasks.map { it.type }.distinct().filter { type ->
@@ -257,35 +272,47 @@ class GameViewModel(
                         earlier.number < current.level.number && earlier.tasks.any { task -> task.type == type }
                     }
                 }
-                val explanations = introduced.filter { progress.markCampaignExplanationSeen(it) }
+                val explanations = introduced.filter { progress.markCampaignExplanationSeen(it, slot) }
                 val riddles = loadRiddles(current)
                 val inputMode = progress.observeInputMode().first()
                 mutableState.update { it.copy(totalLevels = loadedCampaign.levels.size,
                     riddles = riddles, explanations = explanations, inputMode = inputMode) }
                 currentCoroutineContext().ensureActive()
-                // Поток — единственный источник игрового снимка. Результат записи не
-                // публикуется отдельно: он мог уже уступить место более свежей транзакции.
-                progress.observeCampaignProgress()
-                    .collect { savedCampaign ->
-                        val snapshot = savedCampaign.levels[game.word] ?: CampaignLevelProgress()
-                        val restored = withContext(computationDispatcher) {
-                            current.copy(game = game.restoreFound(snapshot.found.map(Alphabet::normalize)),
-                                completedTaskIds = snapshot.completedTaskIds.intersect(current.level.tasks.map { it.id }.toSet()),
-                                hints = snapshot.hints).let { HintRules.restore(it) }
-                        }
-                        mutableState.update { it.copy(finaleAchievements = loadedCampaign.levels.sumOf { level ->
-                            savedCampaign.levels[level.word]?.achievements
-                                ?.let(AchievementRules::active)?.size ?: 0
-                        }) }
-                        publishSession(restored.game, restored,
-                            earnedAchievements = snapshot.achievements,
-                            finaleSummary = if (savedCampaign.finaleReached && !savedCampaign.finaleShown) {
-                                CampaignRules.summary(loadedCampaign, savedCampaign)
-                            } else null,
-                            nextLevelNumber = (requireNotNull(number) + 1).takeIf {
-                                LevelRouteRules.isUnlocked(it, loadedCampaign, savedCampaign)
-                            })
+                observeGame(loadedCampaign, current)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                mutableState.update { it.copy(loading = false, loadError = true) }
+            }
+        }
+    }
+
+    private fun observeGame(loadedCampaign: Campaign, current: CurrentCampaignLevel) {
+        val game = current.game
+        // Поток — единственный источник игрового снимка. Результат записи не
+        // публикуется отдельно: он мог уже уступить место более свежей транзакции.
+        observation = viewModelScope.launch {
+            try {
+                progress.observeCampaignProgress(slot).collect { savedCampaign ->
+                    val snapshot = savedCampaign.levels[game.word] ?: CampaignLevelProgress()
+                    val restored = withContext(computationDispatcher) {
+                        current.copy(game = game.restoreFound(snapshot.found.map(Alphabet::normalize)),
+                            completedTaskIds = snapshot.completedTaskIds.intersect(current.level.tasks.map { it.id }.toSet()),
+                            hints = snapshot.hints).let { HintRules.restore(it) }
                     }
+                    mutableState.update { it.copy(finaleAchievements = loadedCampaign.levels.sumOf { level ->
+                        savedCampaign.levels[level.word]?.achievements
+                            ?.let(AchievementRules::active)?.size ?: 0
+                    }) }
+                    publishSession(restored.game, restored,
+                        earnedAchievements = snapshot.achievements,
+                        finaleSummary = if (savedCampaign.finaleReached && !savedCampaign.finaleShown) {
+                            CampaignRules.summary(loadedCampaign, savedCampaign)
+                        } else null,
+                        nextLevelNumber = (current.level.number + 1).takeIf {
+                            LevelRouteRules.isUnlocked(it, loadedCampaign, savedCampaign)
+                        })
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -315,7 +342,7 @@ class GameViewModel(
             victoryFireworksPending = false
         } else if (uiState.value.finaleSummary == null && finaleSummary.isMaster) {
             // Снимок DataStore может прийти раньше возврата из записи ответа.
-            victoryFireworksPending = finaleTransition?.await() == true
+            victoryFireworksPending = finaleTransition?.await() == true && context.isCurrent
         }
         if (finaleSummary != null) onLeaveAchievementSession()
         mutableState.update { it.copy(loading = false, loadError = false, game = game,
@@ -339,14 +366,14 @@ class GameViewModel(
     }
 
     internal fun takeVictoryFireworks(): Boolean {
-        val pending = victoryFireworksPending
+        val pending = victoryFireworksPending && context.isCurrent
         victoryFireworksPending = false
         return pending
     }
 
     fun onCloseLevelComplete(openNext: Boolean) {
         val event = uiState.value.levelComplete ?: return
-        if (uiState.value.busy) return
+        if (uiState.value.busy || !context.acceptsActions) return
         mutableState.update { it.copy(levelComplete = null) }
         if (openNext && event.summary.hasNextLevel) onNextLevel()
     }
@@ -354,7 +381,7 @@ class GameViewModel(
     fun onNextLevel() {
         val before = uiState.value
         val target = before.nextLevelNumber ?: return
-        if (!before.canPlay) return
+        if (!before.canPlay || !context.acceptsActions) return
         // Захватываем переход синхронно: повторное нажатие не создаёт второй маршрут.
         mutableState.update { it.copy(navigatingNext = true) }
         viewModelScope.launch {
@@ -362,7 +389,7 @@ class GameViewModel(
                 // Не регистрируем сам барьер через trackOperation: иначе он ждал бы себя.
                 progress.awaitSaved()
                 val activeCampaign = requireNotNull(campaign)
-                val saved = progress.observeCampaignProgress().first()
+                val saved = progress.observeCampaignProgress(slot).first()
                 if (LevelRouteRules.isUnlocked(target, activeCampaign, saved)) {
                     onLeaveAchievementSession()
                     mutableState.update { it.copy(input = "", nextLevelNavigation = target) }
@@ -377,12 +404,14 @@ class GameViewModel(
     }
 
     fun onInputChanged(raw: String) {
+        if (!context.acceptsActions) return
         // Правильный ответ не длиннее исходника (≤ MAX_WORD_LENGTH), поэтому
         // произвольный ввод не обрезаем: скрытая потеря последних символов недопустима.
         mutableState.update { it.copy(input = raw, message = null) }
     }
 
     fun onTileTap(char: Char) {
+        if (!context.acceptsActions) return
         mutableState.update { state ->
             val game = state.game
             if (!state.canPlay || game == null) return@update state
@@ -406,17 +435,17 @@ class GameViewModel(
     fun onShuffle() {
         val before = uiState.value
         val word = before.game?.word ?: return
-        if (!before.canPlay) return
+        if (!before.canPlay || !context.acceptsActions) return
         val order = LetterOrder.shuffled(word, shuffleSeed(), before.tileOrder)
         mutableState.update { it.copy(tileOrder = order) }
     }
 
     fun onToggleInputMode() {
         val before = uiState.value
-        if (!before.canPlay || before.inputModeSaving) return
+        if (!before.canPlay || before.inputModeSaving || !context.acceptsActions) return
         val mode = if (before.inputMode == InputMode.TOUCH) InputMode.KEYBOARD else InputMode.TOUCH
         mutableState.update { it.copy(inputModeSaving = true) }
-        val job = viewModelScope.launch {
+        val job = context.start(viewModelScope) {
             try {
                 progress.setInputMode(mode)
                 mutableState.update { it.copy(inputMode = mode) }
@@ -428,13 +457,13 @@ class GameViewModel(
                 mutableState.update { it.copy(inputModeSaving = false) }
             }
         }
-        progress.trackOperation(job)
+        if (job == null) mutableState.update { it.copy(inputModeSaving = false) }
     }
 
     fun onSubmit() {
         val before = uiState.value
         val game = before.game ?: return
-        if (!before.canPlay) return
+        if (!before.canPlay || !context.acceptsActions) return
         val raw = before.input
         // Не отбрасываем посторонние символы молча: иначе проверяется не то
         // слово, которое набрал игрок.
@@ -451,18 +480,19 @@ class GameViewModel(
         val transition = CompletableDeferred<Boolean>()
         finaleTransition = transition
         mutableState.update { it.copy(busy = true) }
-        operation = viewModelScope.launch {
+        val job = context.start(viewModelScope) {
             try {
                 val activeCampaign = requireNotNull(campaign)
                 val submitted = progress.submitCampaignAnswerWithTransitions(
-                    activeCampaign, requireNotNull(before.campaignLevel).level.number, raw, words.requireIndex())
+                    activeCampaign, requireNotNull(before.campaignLevel).level.number, raw, words.requireIndex(),
+                    slot = slot)
                 // Миграция может восстановить все звёзды до того, как будет записан флаг финала.
                 transition.complete(submitted.reachedFinale && submitted.levelPassedNow)
                 val submission = Submission(submitted.submission.evaluation.state.game, submitted.submission.result,
                     submitted.submission.missingLetter, submitted.submission.probabilistic)
                 if (submission.result == AnswerResult.EMPTY) {
                     mutableState.update { it.copy(message = GameMessage(R.string.answer_empty, type = AlertType.Danger)) }
-                    return@launch
+                    return@start
                 }
                 val next = submission.state
                 currentCoroutineContext().ensureActive()
@@ -484,7 +514,7 @@ class GameViewModel(
                 }
                 val dialog = complete != null || submitted.reachedFinale
                 if (dialog) onLeaveAchievementSession()
-                if (!dialog && noticeSession == achievementSession && submission.result == AnswerResult.CORRECT &&
+                if (!dialog && context.isCurrent && noticeSession == achievementSession && submission.result == AnswerResult.CORRECT &&
                     uiState.value.finaleSummary == null) {
                     val earned = AchievementRules.active(submitted.newAchievements
                         .filter { it.first == levelNumber }.map { it.second })
@@ -492,7 +522,7 @@ class GameViewModel(
                         val count = withContext(computationDispatcher) {
                             AchievementRules.levelAvailability(next).admissibleWordCount
                         }
-                        if (noticeSession == achievementSession) {
+                        if (noticeSession == achievementSession && context.isCurrent) {
                             if (achievementQueue.isEmpty()) achievementRemaining = ACHIEVEMENT_DISPLAY_MILLIS
                             achievementQueue.addLast(AchievementNotice(nextAchievementId++, earned, count))
                         }
@@ -514,19 +544,24 @@ class GameViewModel(
                 finaleTransition = null
                 mutableState.update { it.copy(busy = false) }
             }
-        }.also(progress::trackOperation)
+        }
+        if (job == null) {
+            transition.complete(false)
+            finaleTransition = null
+            mutableState.update { it.copy(busy = false) }
+        }
     }
 
     fun onHint() {
         val state = uiState.value
-        if (!state.canPlay || hintJob?.isActive == true) return
+        if (!state.canPlay || hintJob?.isActive == true || !context.acceptsActions) return
         val current = state.campaignLevel ?: return
         val activeCampaign = campaign ?: return
         mutableState.update { it.copy(hintLoading = true) }
-        hintJob = viewModelScope.launch {
+        hintJob = context.start(viewModelScope) {
             try {
                 val result = progress.requestCampaignHint(activeCampaign, current.level.number,
-                    current.hints.shownSteps, words.requireIndex(), words.hintWordData(current.game.allWords))
+                    current.hints.shownSteps, words.requireIndex(), words.hintWordData(current.game.allWords), slot)
                 currentCoroutineContext().ensureActive()
                 if (result != null) {
                     uiState.first { (it.campaignLevel?.hints?.shownSteps ?: 0) >= result.state.hints.shownSteps }
@@ -543,19 +578,21 @@ class GameViewModel(
             } finally {
                 mutableState.update { it.copy(hintLoading = false) }
             }
-        }.also(progress::trackOperation)
+        }
+        if (hintJob == null) mutableState.update { it.copy(hintLoading = false) }
     }
 
     fun onHintTask(taskId: String?) {
         val state = uiState.value
-        if (!state.canPlay || hintJob?.isActive == true || state.hintPanel?.selectionLocked == true) return
+        if (!state.canPlay || hintJob?.isActive == true || state.hintPanel?.selectionLocked == true ||
+            !context.acceptsActions) return
         val current = state.campaignLevel ?: return
         val activeCampaign = campaign ?: return
         mutableState.update { it.copy(hintLoading = true) }
-        hintJob = viewModelScope.launch {
+        hintJob = context.start(viewModelScope) {
             try {
                 val selected = progress.selectCampaignHintTask(activeCampaign, current.level.number,
-                    taskId, words.requireIndex())
+                    taskId, words.requireIndex(), slot)
                 currentCoroutineContext().ensureActive()
                 uiState.first { it.campaignLevel?.hints?.preferredTaskId == selected.hints.preferredTaskId }
             } catch (cancelled: CancellationException) { throw cancelled }
@@ -564,7 +601,8 @@ class GameViewModel(
             } finally {
                 mutableState.update { it.copy(hintLoading = false) }
             }
-        }.also(progress::trackOperation)
+        }
+        if (hintJob == null) mutableState.update { it.copy(hintLoading = false) }
     }
 
     private suspend fun loadRiddles(current: CurrentCampaignLevel): Map<String, List<RiddleUiState>> =
@@ -574,12 +612,12 @@ class GameViewModel(
 
     // Подтверждаем только закрытие: до него событие восстанавливается из DataStore.
     fun onCloseFinale(toLevels: Boolean) {
-        if (uiState.value.finaleSummary == null || uiState.value.finaleClosing) return
+        if (uiState.value.finaleSummary == null || uiState.value.finaleClosing || !context.acceptsActions) return
         victoryFireworksPending = false
         mutableState.update { it.copy(finaleClosing = true) }
-        viewModelScope.launch {
+        val job = context.start(viewModelScope) {
             try {
-                progress.consumeCampaignFinaleDialog()
+                progress.consumeCampaignFinaleDialog(slot)
                 uiState.first { it.finaleSummary == null }
                 if (toLevels) leave()
             } catch (cancelled: CancellationException) {
@@ -589,7 +627,8 @@ class GameViewModel(
             } finally {
                 mutableState.update { it.copy(finaleClosing = false) }
             }
-        }.also(progress::trackOperation)
+        }
+        if (job == null) mutableState.update { it.copy(finaleClosing = false) }
     }
 
     fun onDismissExplanations() { mutableState.update { it.copy(explanations = emptyList()) } }

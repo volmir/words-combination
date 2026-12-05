@@ -11,6 +11,7 @@ import com.example.sostavslova.core.CampaignStatisticsBasis
 import com.example.sostavslova.data.LevelsRepository
 import com.example.sostavslova.data.ProgressRepository
 import com.example.sostavslova.data.WordRepository
+import com.example.sostavslova.ui.CampaignScreenContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -43,28 +44,31 @@ internal fun statsUiState(
     ))
 }
 
-class StatsViewModel(
-    private val levels: LevelsRepository,
-    private val progress: ProgressRepository,
-    private val words: WordRepository,
+class StatsViewModel internal constructor(
+    private val context: CampaignScreenContext,
     private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
+    constructor(levels: LevelsRepository, progress: ProgressRepository, words: WordRepository,
+        computationDispatcher: CoroutineDispatcher = Dispatchers.Default) :
+        this(CampaignScreenContext(progress, words, levels::getCampaign), computationDispatcher)
+
+    private val progress = context.progress
     private val mutableState = MutableStateFlow(StatsUiState())
     val uiState = mutableState.asStateFlow()
 
     init {
         viewModelScope.launch {
             try {
-                val campaign = levels.getCampaign()
+                val campaign = context.loadCampaign()
                 if (campaign == null) {
                     mutableState.update { it.copy(loading = false) }
                     return@launch
                 }
                 // Поиск по словарю выполняется один раз при открытии экрана, не на старте приложения.
                 val basis = withContext(computationDispatcher) {
-                    CampaignStatisticsAssembler.prepare(campaign, words.requireIndex())
+                    CampaignStatisticsAssembler.prepare(campaign, context.words.requireIndex())
                 }
-                progress.observeCampaignProgress()
+                progress.observeCampaignProgress(context.slot)
                     .map { saved -> statsUiState(campaign, basis, saved) }
                     .flowOn(computationDispatcher).collect { next ->
                         mutableState.update { current ->
@@ -85,6 +89,7 @@ class StatsViewModel(
     }
 
     fun onRequestReset() {
+        if (!context.acceptsActions) return
         mutableState.update { current ->
             if (current.loading || current.error || current.statistics == null ||
                 current.resetting || current.resetCompleted) current
@@ -103,10 +108,10 @@ class StatsViewModel(
         val current = mutableState.value
         if (!current.resetConfirmVisible || current.resetting || current.resetCompleted) return
         mutableState.update { it.copy(resetting = true, resetError = false) }
-        viewModelScope.launch {
+        val job = context.startAfterSaving(viewModelScope) { awaitPrecedingWrites ->
             try {
-                progress.awaitSaved()
-                progress.resetCampaignProgress()
+                awaitPrecedingWrites()
+                progress.resetCampaignProgress(context.slot)
                 mutableState.update {
                     it.copy(
                         resetConfirmVisible = false,
@@ -121,5 +126,6 @@ class StatsViewModel(
                 mutableState.update { it.copy(resetting = false, resetError = true) }
             }
         }
+        if (job == null) mutableState.update { it.copy(resetting = false) }
     }
 }

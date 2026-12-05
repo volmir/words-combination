@@ -8,11 +8,13 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.NavHostController
@@ -76,7 +78,14 @@ class CampaignJourneyUiTest {
                     val dispatcher = requireNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
                     val host = requireNotNull(LocalContext.current.findActivity())
                     SideEffect { nav = controller; back = dispatcher; activity = host }
-                    WordsTheme { if (fullApp) WordsApp() else WordsNavHost(controller) }
+                    val selection = androidx.compose.runtime.remember(current) { QaCampaign.selection(current) }
+                    val selected by selection.state.collectAsStateWithLifecycle()
+                    WordsTheme {
+                        if (fullApp) WordsApp(selection, current.progressRepository)
+                        else selected.session?.let {
+                            WordsNavHost(controller, it, selection, current.progressRepository)
+                        }
+                    }
                 }
             } }
         }

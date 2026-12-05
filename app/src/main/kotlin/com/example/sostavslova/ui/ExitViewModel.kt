@@ -17,6 +17,7 @@ data class ExitUiState(
     val error: Boolean = false,
     val finish: Boolean = false,
     val backDeadline: Long? = null,
+    val navigationId: String? = null,
 )
 
 class ExitViewModel(
@@ -24,17 +25,28 @@ class ExitViewModel(
     private val awaitSaved: suspend () -> Unit,
     private val now: () -> Long = SystemClock::elapsedRealtime,
 ) : ViewModel() {
-    private val state = MutableStateFlow(ExitUiState(dialog = handle["exit.dialog"] ?: false))
+    private val state = MutableStateFlow(ExitUiState(
+        dialog = handle["exit.dialog"] ?: false,
+        navigationId = handle["exit.navigationId"],
+    ))
     val uiState = state.asStateFlow()
     private var request: Job? = null
     private var generation = 0
 
     init { if (state.value.dialog) save(exit = false) }
 
+    fun bindToSession(id: String) {
+        val previous = state.value.navigationId
+        if (previous == id) return
+        if (previous != null) cancel()
+        handle["exit.navigationId"] = id
+        state.value = state.value.copy(navigationId = id)
+    }
+
     fun open() {
         if (state.value.dialog || state.value.busy) return
         handle["exit.dialog"] = true
-        state.value = ExitUiState(dialog = true)
+        state.value = ExitUiState(dialog = true, navigationId = state.value.navigationId)
         save(exit = false)
     }
 
@@ -42,7 +54,7 @@ class ExitViewModel(
         generation++
         request?.cancel()
         handle["exit.dialog"] = false
-        state.value = ExitUiState()
+        state.value = ExitUiState(navigationId = state.value.navigationId)
     }
 
     fun resetBack() { state.value = state.value.copy(backDeadline = null) }
