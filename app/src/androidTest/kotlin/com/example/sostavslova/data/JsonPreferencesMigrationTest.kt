@@ -5,11 +5,14 @@ import com.example.sostavslova.data.jsonstore.PreferenceDataStoreFactory
 import com.example.sostavslova.data.jsonstore.PreferencesSerializer
 import com.example.sostavslova.data.jsonstore.longPreferencesKey
 import com.example.sostavslova.data.jsonstore.stringPreferencesKey
+import com.example.sostavslova.core.CampaignProgress
+import com.example.sostavslova.core.TaskType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
@@ -33,18 +36,36 @@ class JsonPreferencesMigrationTest {
             entry("synthetic_legacy_value", wireLong(1234L)),
         )
         legacy.writeBytes(bytes)
+        val firstScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val migration = LegacyPreferencesMigration(legacy, true)
+            val store = PreferenceDataStoreFactory.create(firstScope, listOf(migration)) { output }
+            val repository = ProgressRepository(store, legacyPreferences = migration)
+            repository.markCampaignExplanationSeen(TaskType.T1, CampaignProgressSlot.SHORT)
+            assertNull(store.data.first()[stringPreferencesKey("campaignProgressV2")])
+            assertArrayEquals(bytes, legacy.readBytes())
+        } finally {
+            firstScope.coroutineContext.job.cancelAndJoin()
+        }
+
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         try {
-            val store = PreferenceDataStoreFactory.create(scope, listOf(LegacyPreferencesMigration(legacy, true))) { output }
+            val migration = LegacyPreferencesMigration(legacy, false)
+            val store = PreferenceDataStoreFactory.create(scope, listOf(migration)) { output }
+            val repository = ProgressRepository(store, legacyPreferences = migration)
+            val restored = repository.observeCampaignProgress(CampaignProgressSlot.NORMAL).first()
+            assertEquals(listOf("карта"), restored.levels.getValue("картотека").found)
             val snapshot = store.data.first()
             assertEquals(progress, snapshot[stringPreferencesKey("campaignProgressV2")])
             assertEquals("DONE", snapshot[stringPreferencesKey("welcomeStateV1")])
             assertEquals(1234L, snapshot[longPreferencesKey("synthetic_legacy_value")])
             assertArrayEquals(bytes, legacy.readBytes())
             assertTrue(output.exists())
-            assertEquals(snapshot, PreferencesSerializer.readFrom(output.inputStream()))
+            assertEquals(snapshot, output.inputStream().use { PreferencesSerializer.readFrom(it) })
+            assertEquals(setOf(TaskType.T1),
+                repository.observeCampaignProgress(CampaignProgressSlot.SHORT).first().seenExplanations)
         } finally {
-            scope.cancel()
+            scope.coroutineContext.job.cancelAndJoin()
         }
 
         val restartedScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -53,23 +74,32 @@ class JsonPreferencesMigrationTest {
             assertEquals(progress, restarted.data.first()[stringPreferencesKey("campaignProgressV2")])
             assertArrayEquals(bytes, legacy.readBytes())
         } finally {
-            restartedScope.cancel()
+            restartedScope.coroutineContext.job.cancelAndJoin()
         }
     }
 
-    @Test fun malformedLegacyFileNeverSilentlyCreatesEmptyProgress() = runBlocking {
+    @Test fun unavailableLegacyFileNeverSilentlyCreatesEmptyNormalProgress() = runBlocking {
         val directory = temporaryFolder.newFolder()
         val legacy = File(directory, "progress.preferences_pb").apply { writeBytes(byteArrayOf(10, 4, 1)) }
         val output = File(directory, "progress.json")
         val before = legacy.readBytes()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         try {
-            val store = PreferenceDataStoreFactory.create(scope, listOf(LegacyPreferencesMigration(legacy, true))) { output }
-            assertTrue(runCatching { store.data.first() }.isFailure)
+            val migration = LegacyPreferencesMigration(legacy, true)
+            val store = PreferenceDataStoreFactory.create(scope, listOf(migration)) { output }
+            val repository = ProgressRepository(store, legacyPreferences = migration)
+            assertEquals(CampaignProgress(), repository.observeCampaignProgress(CampaignProgressSlot.LONG).first())
+            val pending = output.readBytes()
+            assertTrue(legacy.delete())
+            assertTrue(runCatching { repository.observeCampaignProgress(CampaignProgressSlot.NORMAL).first() }.isFailure)
+            assertArrayEquals(pending, output.readBytes())
+            legacy.writeBytes(before)
+            assertTrue(runCatching { repository.observeCampaignProgress(CampaignProgressSlot.NORMAL).first() }.isFailure)
             assertArrayEquals(before, legacy.readBytes())
-            assertFalse(output.exists())
+            assertArrayEquals(pending, output.readBytes())
+            assertNull(store.data.first()[stringPreferencesKey("campaignProgressV2")])
         } finally {
-            scope.cancel()
+            scope.coroutineContext.job.cancelAndJoin()
         }
     }
 

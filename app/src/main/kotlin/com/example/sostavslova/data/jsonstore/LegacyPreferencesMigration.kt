@@ -1,6 +1,8 @@
 package com.example.sostavslova.data.jsonstore
 
 import androidx.datastore.core.DataMigration
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
@@ -8,8 +10,8 @@ import java.nio.ByteOrder
 import java.nio.charset.CodingErrorAction
 
 /**
- * Read the old AndroidX Preferences wire format once, without bundling protobuf.
- * The old file is deliberately retained: it is a recovery source, not a cache.
+ * Register the existing AndroidX Preferences source when creating the JSON store.
+ * Only a Normal operation decodes it. The source file is retained for recovery.
  */
 class LegacyPreferencesMigration(
     private val legacyFile: File,
@@ -20,12 +22,31 @@ class LegacyPreferencesMigration(
 
     override suspend fun migrate(currentData: Preferences): Preferences {
         check(currentData.asMap().isEmpty()) { "Refusing to overwrite saved JSON progress" }
-        if (!legacyFile.isFile) throw IOException("Previous preferences file disappeared")
-        if (legacyFile.length() > MAX_LEGACY_BYTES) throw IOException("Legacy preferences file is too large")
-        return LegacyPreferencesReader.decode(legacyFile.readBytes())
+        return Preferences(mapOf(pendingKey to true))
+    }
+
+    internal suspend fun restoreNormal(preferences: MutablePreferences, acceptKey: (String) -> Boolean) {
+        if (!isPending(preferences)) return
+        val source = withContext(Dispatchers.IO) {
+            if (!legacyFile.isFile) throw IOException("Previous preferences file is unavailable")
+            if (legacyFile.length() > MAX_LEGACY_BYTES) throw IOException("Legacy preferences file is too large")
+            LegacyPreferencesReader.decode(legacyFile.readBytes())
+        }
+        preferences.putMissing(source, acceptKey)
+        discard(preferences)
     }
 
     override suspend fun cleanUp() { /* User-owned legacy state is intentionally untouched. */ }
+
+    companion object {
+        private val pendingKey = booleanPreferencesKey("legacyPreferencesPendingV1")
+
+        internal fun isPending(preferences: Preferences): Boolean = preferences[pendingKey] == true
+
+        internal fun discard(preferences: MutablePreferences) {
+            preferences.remove(pendingKey)
+        }
+    }
 }
 
 /** Minimal strict decoder for AndroidX PreferenceMap, not a general Protobuf runtime. */

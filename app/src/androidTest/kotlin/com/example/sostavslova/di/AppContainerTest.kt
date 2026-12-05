@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.sostavslova.WordsApplication
 import com.example.sostavslova.BuildConfig
+import com.example.sostavslova.data.CampaignProgressSlot
 import com.example.sostavslova.data.LoadState
 import com.example.sostavslova.data.miniCampaignJson
 import kotlinx.coroutines.cancel
@@ -63,6 +64,7 @@ class AppContainerTest {
         val catalog = container.campaignRegistry.catalog()
         val campaignContext = container.campaignRegistry.defaultContext()
         assertEquals("normal15", catalog.defaultKey)
+        assertEquals(CampaignProgressSlot.NORMAL, campaignContext.progressSlot)
         assertSame(campaign, campaignContext.campaign)
         assertSame(container.wordRepository, campaignContext.wordRepository)
         assertEquals(

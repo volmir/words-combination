@@ -62,6 +62,13 @@ class MutablePreferences internal constructor(
         mutableValues.clear()
     }
 
+    internal fun putMissing(source: Preferences, acceptKey: (String) -> Boolean) {
+        val currentNames = mutableValues.keys.mapTo(HashSet()) { it.name }
+        for ((key, value) in source.asMap()) {
+            if (key.name !in currentNames && acceptKey(key.name)) mutableValues[key] = value
+        }
+    }
+
     internal fun freeze(): Preferences =
         Preferences(mutableValues.toMap())
 }

@@ -58,7 +58,9 @@ class AppContainer(
     private val storeDirectory = File(appContext.filesDir, "datastore")
     private val oldProgressFile = File(storeDirectory, "progress.preferences_pb")
     private val progressFileProvider = progressFile ?: { File(storeDirectory, "progress.json") }
-    private val migrateOldProgress = progressFile == null && !progressFileProvider().exists()
+    private val legacyProgressMigration = if (progressFile == null) {
+        LegacyPreferencesMigration(oldProgressFile, !progressFileProvider().exists())
+    } else null
 
     // Снимок до первого edit: отсутствие файла не доказывает новую установку,
     // но его наличие подтверждает локальное состояние старого запуска.
@@ -71,7 +73,7 @@ class AppContainer(
     private val progressDataStore by lazy {
         PreferenceDataStoreFactory.create(
             scope = CoroutineScope(applicationScope.coroutineContext + Dispatchers.IO),
-            migrations = if (migrateOldProgress) listOf(LegacyPreferencesMigration(oldProgressFile, true)) else emptyList(),
+            migrations = listOfNotNull(legacyProgressMigration),
             produceFile = { progressFileProvider().also { it.parentFile?.mkdirs() } },
         )
     }
@@ -80,6 +82,7 @@ class AppContainer(
             dataStore = progressDataStore,
             installEvidence = appContext::readInstallEvidence,
             hadLocalStateAtStartup = hadLocalStateAtStartup,
+            legacyPreferences = legacyProgressMigration,
         )
     }
 

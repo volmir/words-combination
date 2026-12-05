@@ -11,7 +11,9 @@ class CampaignContext internal constructor(
     val campaign: Campaign,
     val riddlesRepository: RiddlesRepository,
     val wordRepository: WordRepository,
-)
+) {
+    val progressSlot = CampaignProgressSlot.forKey(descriptor.key)
+}
 
 /** Only fully validated contexts are published. Failed reads can be retried. */
 class CampaignRegistry internal constructor(

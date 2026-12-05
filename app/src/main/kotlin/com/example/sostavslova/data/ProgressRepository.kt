@@ -1,6 +1,7 @@
 package com.example.sostavslova.data
 
 import androidx.datastore.core.DataStore
+import com.example.sostavslova.data.jsonstore.LegacyPreferencesMigration
 import com.example.sostavslova.data.jsonstore.MutablePreferences
 import com.example.sostavslova.data.jsonstore.Preferences
 import com.example.sostavslova.data.jsonstore.edit
@@ -59,6 +60,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.util.concurrent.ConcurrentHashMap
 
 @Serializable
 private data class CurrentGame(val word: String, val found: List<String> = emptyList(), val version: Int = 1)
@@ -80,12 +82,18 @@ class ProgressRepository(
     private val installEvidence: () -> InstallEvidence = { InstallEvidence.UNKNOWN },
     /** Снимок до первого обращения к DataStore: отличие старой установки от текущей сессии. */
     private val hadLocalStateAtStartup: Boolean = true,
+    private val legacyPreferences: LegacyPreferencesMigration? = null,
     /** Событие только после долговечной записи, до завершения trackOperation/awaitSaved. */
-    private val onCampaignCommitted: (CampaignProgress) -> Unit = {},
+    private val onCampaignCommitted: (CampaignProgressSlot, CampaignProgress) -> Unit = { _, _ -> },
 ) {
+    private class PendingWrite(
+        val slot: CampaignProgressSlot?,
+        val retry: suspend () -> (() -> Unit),
+    )
+
     private val writeMutex = Mutex()
     private val operations = mutableSetOf<Job>()
-    private val failedWrites = mutableListOf<suspend () -> Unit>()
+    private val failedWrites = mutableListOf<PendingWrite>()
 
     /** Регистрируется сразу при принятии UI-события, до фоновой подготовки записи. */
     fun trackOperation(job: Job) {
@@ -93,16 +101,30 @@ class ProgressRepository(
         job.invokeOnCompletion { synchronized(operations) { operations.remove(job) } }
     }
 
-    private suspend fun <T> committedWrite(block: suspend () -> T): T =
+    private suspend fun <T> committedWrite(
+        slot: CampaignProgressSlot? = null,
+        retryOnFailure: Boolean = true,
+        afterCommit: (T) -> Unit = {},
+        block: suspend () -> T,
+    ): T =
         withContext(NonCancellable + computationDispatcher) {
             writeMutex.withLock {
-                try { block() }
-                catch (error: Exception) {
+                val committed = try {
+                    block()
+                } catch (error: Exception) {
                     // Транзакции повторяются с исходными аргументами. Ответы объединяются,
                     // а расход подсказки защищён expectedShownSteps (SAVE-01).
-                    failedWrites.add { block(); Unit }
+                    if (retryOnFailure) {
+                        failedWrites += PendingWrite(slot) {
+                            val retried = block()
+                            val publish: () -> Unit = { afterCommit(retried) }
+                            publish
+                        }
+                    }
                     throw error
                 }
+                afterCommit(committed)
+                committed
             }
         }
 
@@ -116,8 +138,12 @@ class ProgressRepository(
         withContext(computationDispatcher) {
             writeMutex.withLock {
                 while (failedWrites.isNotEmpty()) {
-                    failedWrites.first().invoke()
-                    failedWrites.removeAt(0)
+                    currentCoroutineContext().ensureActive()
+                    withContext(NonCancellable) {
+                        val publish = failedWrites.first().retry()
+                        failedWrites.removeAt(0)
+                        publish()
+                    }
                 }
                 // Даже при отсутствии изменений проверяет доступность хранилища.
                 dataStore.edit { }
@@ -130,10 +156,9 @@ class ProgressRepository(
     private val levelProgressKey = stringPreferencesKey("levelProgress")
     private val levelAnswersKey = stringPreferencesKey("levelAnswers")
     private val legacyLevelsKey = stringPreferencesKey("levelSessionV1")
-    private val campaignProgressKey = stringPreferencesKey("campaignProgressV2")
-    private val campaignProgressArchiveKey = stringPreferencesKey("campaignProgressV2Archive")
     private val welcomeStateKey = stringPreferencesKey("welcomeStateV1")
     private val inputModeKey = stringPreferencesKey("inputModeV1")
+    private val activeCampaignKey = stringPreferencesKey("activeCampaignKeyV1")
 
     fun observeInputMode(): Flow<InputMode> = dataStore.data.map { preferences ->
         InputMode.entries.firstOrNull { it.name == preferences[inputModeKey] } ?: InputMode.TOUCH
@@ -143,14 +168,43 @@ class ProgressRepository(
         dataStore.edit { it[inputModeKey] = mode.name }
         Unit
     }
-    // Один неизменяемый снимок, строго по полному JSON, включая внешние записи/сброс.
+
+    // По одному неизменяемому снимку на слот, строго по полному JSON.
     // Кэш не является квитанцией commit: чтение всё равно начинается с DataStore.
-    @Volatile private var decodedCampaign: Pair<String, CampaignProgress>? = null
+    private val decodedCampaign = ConcurrentHashMap<CampaignProgressSlot, Pair<String, CampaignProgress>>()
+
+    /** Отсутствие выбора означает Обычную. Сохранённый ключ проверяет вызывающий код по каталогу. */
+    fun observeActiveCampaignKey(): Flow<String> = dataStore.data
+        .map { it[activeCampaignKey] ?: CampaignProgressSlot.NORMAL.campaignKey }
+        .distinctUntilChanged().flowOn(computationDispatcher)
+
+    /** Сбой выбора возвращается инициатору. Барьер записей не повторяет старый выбор. */
+    suspend fun setActiveCampaignSlot(slot: CampaignProgressSlot) {
+        currentCoroutineContext().ensureActive()
+        committedWrite(retryOnFailure = false) {
+            dataStore.edit { it[activeCampaignKey] = slot.campaignKey }
+        }
+    }
 
     /** Один снимок для уровня, доступа, подсказок и итогов CampaignRules.summary. */
-    fun observeCampaignProgress(): Flow<CampaignProgress> = dataStore.data
-        .map { readCampaign(it) }
-        .distinctUntilChanged().flowOn(computationDispatcher)
+    fun observeCampaignProgress(slot: CampaignProgressSlot = CampaignProgressSlot.NORMAL): Flow<CampaignProgress> =
+        (if (slot == CampaignProgressSlot.NORMAL) normalPreferences() else dataStore.data)
+            .map { readCampaign(it, slot) }
+            .distinctUntilChanged().flowOn(computationDispatcher)
+
+    private fun normalPreferences(): Flow<Preferences> = dataStore.data.map { preferences ->
+        if (legacyPreferences != null && LegacyPreferencesMigration.isPending(preferences)) {
+            committedWrite(retryOnFailure = false) { dataStore.edit { restoreLegacyPreferences(it) } }
+        } else preferences
+    }
+
+    private suspend fun restoreLegacyPreferences(preferences: MutablePreferences) {
+        legacyPreferences?.restoreNormal(preferences) { name ->
+            name != activeCampaignKey.name && CampaignProgressSlot.entries.none { slot ->
+                slot != CampaignProgressSlot.NORMAL && (name == slot.progressKey.name || slot.ownsArchive(name))
+            }
+        }
+    }
 
     /**
      * Вызывать после загрузки настоящей кампании v2 и нового словаря, до событий v2.
@@ -160,10 +214,14 @@ class ProgressRepository(
      * Идентичность — [CampaignIdentity] по исходным словам уровней. Правка порогов,
      * заданий, порядка или SHA файла не сбрасывает прогресс: уровни согласуются
      * адресно по слову через [CampaignProgressReconciler]. Полный сброс с архивом
-     * остаётся только для нечитаемого v2 и сохранения, где ни одно слово не совпало.
-     * Ключи v1 не удаляются.
+     * применяется, если ни одно слово не совпало. Нечитаемый v2 вызывает ошибку.
+     * Ключи v1 переносятся только при создании слота Обычной.
      */
-    suspend fun migrateCampaign(campaign: Campaign, index: WordIndex): CampaignProgress {
+    suspend fun migrateCampaign(
+        campaign: Campaign,
+        index: WordIndex,
+        slot: CampaignProgressSlot = CampaignProgressSlot.NORMAL,
+    ): CampaignProgress {
         require(campaign.version == 2 && campaign.levels.isNotEmpty()) { "Real v2 campaign is required" }
         require(campaign.levels.map { it.number } == (1..campaign.levels.size).toList())
         val sources = campaign.levels.map { Alphabet.normalize(it.word) }
@@ -171,17 +229,15 @@ class ProgressRepository(
             "Campaign source words must be canonical and unambiguous"
         }
         currentCoroutineContext().ensureActive()
-        return committedWrite {
+        return committedWrite(slot, retryOnFailure = false) {
             val committed = dataStore.edit { preferences ->
+                if (slot == CampaignProgressSlot.NORMAL) restoreLegacyPreferences(preferences)
                 val identity = CampaignIdentity.of(campaign)
-                if (preferences[campaignProgressKey] != null) {
+                val campaignProgressKey = slot.progressKey
+                val raw = preferences[campaignProgressKey]
+                if (raw != null) {
                     // Проверка также запрещает перезаписывать будущую версию или битый v2.
-                    val existing = readCampaignDto(preferences)
-                        ?: throw SerializationException("Null campaign progress")
-                    // Даже при совпадении/отсутствии ID проверяем версию и типы:
-                    // повреждённый v2 не должен молча оставаться "валидным".
-                    val existingCore = existing.toCore()
-                    val raw = preferences[campaignProgressKey] ?: throw SerializationException("Null campaign progress")
+                    val existingCore = decodeCampaign(raw, slot)
                     val reconciliation = CampaignProgressReconciler.reconcile(existingCore, campaign, index)
                     if (reconciliation.isCompatible) {
                         val lostData = reconciliation.resetLevels.isNotEmpty() ||
@@ -189,7 +245,7 @@ class ProgressRepository(
                                 it.kind == ReconciliationChangeKind.FOUND_WORDS_FILTERED ||
                                     it.kind == ReconciliationChangeKind.TASK_SEMANTICS_CHANGED
                             }
-                        if (lostData) archiveCampaignProgress(preferences, raw)
+                        if (lostData) archiveCampaignProgress(preferences, slot, raw)
                         val reconciled = reconciliation.state.copy(
                             resetReason = when {
                                 reconciliation.resetLevels.isNotEmpty() ->
@@ -205,14 +261,19 @@ class ProgressRepository(
                             preferences[campaignProgressKey] = json.encodeToString(CampaignProgressDto.fromCore(reconciled))
                         }
                     } else {
-                        archiveCampaignProgress(preferences, raw)
+                        archiveCampaignProgress(preferences, slot, raw)
                         val reset = CampaignProgress(
                             campaignId = identity,
-                            resetReason = "campaign-mismatch:${existing.campaignId ?: "unidentified-v2"}",
+                            resetReason = "campaign-mismatch:${existingCore.campaignId ?: "unidentified-v2"}",
                             hintedWords = reconciliation.state.hintedWords,
                         )
                         preferences[campaignProgressKey] = json.encodeToString(CampaignProgressDto.fromCore(reset))
                     }
+                    return@edit
+                }
+                if (slot != CampaignProgressSlot.NORMAL) {
+                    val empty = CampaignProgress(campaignId = identity)
+                    preferences[campaignProgressKey] = json.encodeToString(CampaignProgressDto.fromCore(empty))
                     return@edit
                 }
                 // В отличие от старых наблюдателей, здесь нет fallback на пустые данные.
@@ -264,17 +325,17 @@ class ProgressRepository(
                 preferences.remove(levelProgressKey)
                 preferences.remove(levelAnswersKey)
             }
-            readCampaign(committed)
+            readCampaign(committed, slot)
         }
     }
 
     /** Сохранить несовместимый v2 отдельно; повторный сброс не затирает прошлый архив. */
-    private fun archiveCampaignProgress(preferences: MutablePreferences, raw: String) {
-        var key = campaignProgressArchiveKey
+    private fun archiveCampaignProgress(preferences: MutablePreferences, slot: CampaignProgressSlot, raw: String) {
+        var key = slot.archiveKey
         var index = 1
         while (preferences[key] != null && preferences[key] != raw) {
             index++
-            key = stringPreferencesKey("campaignProgressV2Archive.$index")
+            key = stringPreferencesKey("${slot.archiveKey.name}.$index")
         }
         preferences[key] = raw
     }
@@ -286,7 +347,8 @@ class ProgressRepository(
         raw: String,
         index: WordIndex,
         knownWords: KnownWords? = null,
-    ): TaskSubmission = submitCampaignAnswerWithTransitions(campaign, levelNumber, raw, index, knownWords).submission
+        slot: CampaignProgressSlot = CampaignProgressSlot.NORMAL,
+    ): TaskSubmission = submitCampaignAnswerWithTransitions(campaign, levelNumber, raw, index, knownWords, slot).submission
 
     suspend fun submitCampaignAnswerWithTransitions(
         campaign: Campaign,
@@ -294,7 +356,8 @@ class ProgressRepository(
         raw: String,
         index: WordIndex,
         knownWords: KnownWords? = null,
-    ): CampaignAnswerUpdate = editCampaign { saved ->
+        slot: CampaignProgressSlot = CampaignProgressSlot.NORMAL,
+    ): CampaignAnswerUpdate = editCampaign(slot) { saved ->
         val current = openCampaignLevel(campaign, saved, levelNumber, index)
         val submitted = TaskRules.submit(current, raw, campaign.countMinLength, index, knownWords)
         val next = if (submitted.result == AnswerResult.CORRECT) {
@@ -337,7 +400,8 @@ class ProgressRepository(
         expectedShownSteps: Int,
         index: WordIndex,
         words: Map<String, HintWordData> = emptyMap(),
-    ): HintResult? = editCampaign { saved ->
+        slot: CampaignProgressSlot = CampaignProgressSlot.NORMAL,
+    ): HintResult? = editCampaign(slot) { saved ->
         val current = openCampaignLevel(campaign, saved, levelNumber, index)
         if (current.hints.shownSteps != expectedShownSteps) saved to null
         else {
@@ -355,28 +419,37 @@ class ProgressRepository(
         levelNumber: Int,
         taskId: String?,
         index: WordIndex,
-    ): CurrentCampaignLevel = editCampaign { saved ->
+        slot: CampaignProgressSlot = CampaignProgressSlot.NORMAL,
+    ): CurrentCampaignLevel = editCampaign(slot) { saved ->
         val current = openCampaignLevel(campaign, saved, levelNumber, index)
         val selected = HintRules.selectTask(current, taskId, campaign.countMinLength)
         CampaignRules.recordLevel(campaign, saved, selected) to selected
     }
 
     /** Посещение не изменяет границу открытия и не подменяет правило «Продолжить». */
-    suspend fun visitCampaignLevel(campaign: Campaign, levelNumber: Int) = editCampaign { saved ->
+    suspend fun visitCampaignLevel(
+        campaign: Campaign,
+        levelNumber: Int,
+        slot: CampaignProgressSlot = CampaignProgressSlot.NORMAL,
+    ) = editCampaign(slot) { saved ->
         require(CampaignRules.isUnlocked(campaign, saved, levelNumber)) { "Level is locked or unknown" }
         saved.copy(lastVisitedLevel = levelNumber) to Unit
     }
 
     /** true разрешает показ только после успешной записи; повторный показ не нужен. */
-    suspend fun markCampaignExplanationSeen(type: TaskType): Boolean = editCampaign { saved ->
+    suspend fun markCampaignExplanationSeen(
+        type: TaskType,
+        slot: CampaignProgressSlot = CampaignProgressSlot.NORMAL,
+    ): Boolean = editCampaign(slot) { saved ->
         saved.copy(seenExplanations = saved.seenExplanations + type) to (type !in saved.seenExplanations)
     }
 
     /** Подтверждение закрытого диалога. При открытии экрана этот метод не вызывается. */
-    suspend fun consumeCampaignFinaleDialog(): Boolean = editCampaign { saved ->
-        val presentation = CampaignRules.consumeFinaleDialog(saved)
-        presentation.state to presentation.showDialog
-    }
+    suspend fun consumeCampaignFinaleDialog(slot: CampaignProgressSlot = CampaignProgressSlot.NORMAL): Boolean =
+        editCampaign(slot) { saved ->
+            val presentation = CampaignRules.consumeFinaleDialog(saved)
+            presentation.state to presentation.showDialog
+        }
 
     /**
      * Отдельное от прогресса состояние приветствия. SHOW выдаётся только после
@@ -415,12 +488,14 @@ class ProgressRepository(
         "Level is locked or unknown"
     }
 
-    private fun readCampaign(preferences: Preferences): CampaignProgress {
-        val raw = preferences[campaignProgressKey] ?: return CampaignProgress()
-        val cached = decodedCampaign
+    private fun readCampaign(preferences: Preferences, slot: CampaignProgressSlot): CampaignProgress =
+        preferences[slot.progressKey]?.let { decodeCampaign(it, slot) } ?: CampaignProgress()
+
+    private fun decodeCampaign(raw: String, slot: CampaignProgressSlot): CampaignProgress {
+        val cached = decodedCampaign[slot]
         if (cached?.first == raw) return cached.second
         return json.decodeFromString<CampaignProgressDto>(raw).toCore().also {
-            decodedCampaign = raw to it
+            decodedCampaign[slot] = raw to it
         }
     }
 
@@ -431,37 +506,32 @@ class ProgressRepository(
             else -> WelcomeState.UNKNOWN
         }
 
-    private fun readCampaignDto(preferences: Preferences): CampaignProgressDto? =
-        preferences[campaignProgressKey]?.let { raw ->
-            // Повреждённый или будущий формат не превращаем в пустое сохранение на записи.
-            json.decodeFromString<CampaignProgressDto>(raw)
-        }
-
     private suspend fun <T> editCampaign(
+        slot: CampaignProgressSlot,
         change: (CampaignProgress) -> Pair<CampaignProgress, T>,
     ): T {
         currentCoroutineContext().ensureActive()
         // После принятия события навигация не отменяет запись. Ошибки DataStore
         // передаются вызывающему коду; результат публикуется только после edit.
-        return committedWrite {
+        return committedWrite(slot, afterCommit = { onCampaignCommitted(slot, it.first) }) {
             var result: Pair<CampaignProgress, T>? = null
             dataStore.edit { preferences ->
-                check(preferences[campaignProgressKey] != null || !hasLegacyProgress(preferences)) {
+                if (slot == CampaignProgressSlot.NORMAL) restoreLegacyPreferences(preferences)
+                check(slot != CampaignProgressSlot.NORMAL ||
+                    preferences[slot.progressKey] != null || !hasLegacyProgress(preferences)
+                ) {
                     "Migrate legacy progress with the real v2 campaign before writing campaign events"
                 }
-                val saved = readCampaign(preferences)
+                val saved = readCampaign(preferences, slot)
                 val changed = change(saved)
                 if (changed.first != saved) {
                     val raw = json.encodeToString(CampaignProgressDto.fromCore(changed.first))
-                    preferences[campaignProgressKey] = raw
-                    decodedCampaign = raw to changed.first
+                    preferences[slot.progressKey] = raw
                 }
                 result = changed
             }
-            val committed = checkNotNull(result)
-            onCampaignCommitted(committed.first)
-            committed.second
-        }
+            checkNotNull(result)
+        }.second
     }
 
     @Serializable
@@ -472,8 +542,9 @@ class ProgressRepository(
     )
 
     /** Переходная v1: оставлена для проверки старых сохранений и тестов, runtime v2 её не вызывает. */
-    suspend fun migrateLegacyLevels(levels: List<Level>) = committedWrite {
+    suspend fun migrateLegacyLevels(levels: List<Level>) = committedWrite(CampaignProgressSlot.NORMAL) {
         dataStore.edit { preferences ->
+            restoreLegacyPreferences(preferences)
             if (preferences[legacyLevelsKey] != null) return@edit
             validateLegacyPayloads(preferences)
             val rawAnswers = decodeLegacy<Map<String, List<String>>>(preferences[levelAnswersKey], emptyMap())
@@ -506,41 +577,58 @@ class ProgressRepository(
         } ?: LegacyLevels()
 
     /** Прогресс v1: оставлен для проверки старых сохранений и тестов, runtime v2 его не читает. */
-    fun observeLevelProgress(): Flow<Map<String, LevelProgress>> = dataStore.data
+    fun observeLevelProgress(): Flow<Map<String, LevelProgress>> = normalPreferences()
         .map { readLegacyLevels(it).progress.mapValues { entry -> entry.value.toCore() } }
         .distinctUntilChanged().flowOn(computationDispatcher)
 
     /**
      * Явный пользовательский сброс кампании («Начать заново»).
-     * Удаляет прогресс v2, legacy-ключи и прежние архивы, не создавая новый campaignProgressV2Archive*,
-     * и сохраняет welcomeStateV1, чтобы приветственное окно не показывалось повторно.
+     * Удаляет прогресс и архивы слота. Для Обычной очищаются также ключи v1.
+     * Настройки и выбор кампании общие и сохраняются.
      */
-    suspend fun resetCampaignProgress() = clearProgressData(preserveWelcome = true)
-
-    suspend fun clearAll() = clearProgressData(preserveWelcome = false)
-
-    private suspend fun clearProgressData(preserveWelcome: Boolean) = committedWrite {
-        decodedCampaign = null
-        dataStore.edit { preferences ->
-            preferences.remove(currentGameKey)
-            preferences.remove(levelProgressKey)
-            preferences.remove(levelAnswersKey)
-            preferences.remove(legacyLevelsKey)
-            preferences.remove(campaignProgressKey)
-            if (!preserveWelcome) {
-                preferences.remove(welcomeStateKey)
-                preferences.remove(inputModeKey)
+    suspend fun resetCampaignProgress(slot: CampaignProgressSlot = CampaignProgressSlot.NORMAL) =
+        committedWrite(slot, retryOnFailure = false, afterCommit = {
+            decodedCampaign.remove(slot)
+            failedWrites.removeAll { it.slot == slot }
+        }) {
+            dataStore.edit {
+                if (slot == CampaignProgressSlot.NORMAL) restoreLegacyPreferences(it)
+                clearSlot(it, slot)
             }
-            preferences.asMap().keys
-                .filter { it.name == campaignProgressArchiveKey.name || it.name.startsWith("${campaignProgressArchiveKey.name}.") }
-                .forEach { preferences.remove(it) }
+            Unit
+        }
+
+    suspend fun clearAll() = committedWrite(retryOnFailure = false, afterCommit = {
+        decodedCampaign.clear()
+        failedWrites.clear()
+    }) {
+        dataStore.edit { preferences ->
+            CampaignProgressSlot.entries.forEach { clearSlot(preferences, it) }
+            preferences.remove(welcomeStateKey)
+            preferences.remove(inputModeKey)
+            preferences.remove(activeCampaignKey)
+            LegacyPreferencesMigration.discard(preferences)
         }
         Unit
     }
 
+    private fun clearSlot(preferences: MutablePreferences, slot: CampaignProgressSlot) {
+        if (slot == CampaignProgressSlot.NORMAL) {
+            preferences.remove(currentGameKey)
+            preferences.remove(levelProgressKey)
+            preferences.remove(levelAnswersKey)
+            preferences.remove(legacyLevelsKey)
+        }
+        preferences.remove(slot.progressKey)
+        preferences.asMap().keys
+            .filter { slot.ownsArchive(it.name) }
+            .forEach { preferences.remove(it) }
+    }
+
     /** Звёзды и ответы v1 одной транзакцией: оставлено для проверки старых сохранений и тестов. */
-    suspend fun saveLevelResult(level: Level, found: List<String>) = committedWrite {
+    suspend fun saveLevelResult(level: Level, found: List<String>) = committedWrite(CampaignProgressSlot.NORMAL) {
         dataStore.edit { preferences ->
+            restoreLegacyPreferences(preferences)
             val saved = readLegacyLevels(preferences)
             val restored = (saved.answers[level.word].orEmpty() + found).distinct()
             val previous = saved.progress[level.word]?.toCore() ?: LevelProgress()
@@ -555,7 +643,7 @@ class ProgressRepository(
 
     /** Ответы v1: оставлены для проверки старых сохранений и тестов, runtime v2 их не читает. */
     suspend fun levelAnswers(word: String): List<String> = withContext(computationDispatcher) {
-        readLegacyLevels(dataStore.data.first()).answers[Alphabet.normalize(word)].orEmpty()
+        readLegacyLevels(normalPreferences().first()).answers[Alphabet.normalize(word)].orEmpty()
     }
 
     private inline fun <reified T> decodeLegacy(raw: String?, absent: T): T =
