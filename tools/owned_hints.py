@@ -15,6 +15,7 @@ from tools.campaign_rules import t3_accepts
 from tools.hint_text import prepare
 
 ROOT = Path(__file__).resolve().parents[1]
+SCREENING_THRESHOLD = 'exact/full-short-3-4-tokens/or-consecutive-5-tokens'
 
 
 def norm(value):
@@ -142,7 +143,7 @@ def compare_imported(entries, old_rows):
             hits.update(index.get(tuple(ts[i:i + 5]), ()))
         if hits:
             matches.append({'word': entry['word'], 'matched_old_words': sorted(hits)})
-    return {'old_rows_checked': count, 'threshold': 'exact/full-short-3-4-tokens/or-consecutive-5-tokens',
+    return {'old_rows_checked': count, 'threshold': SCREENING_THRESHOLD,
             'suspicious_matches': matches}
 
 

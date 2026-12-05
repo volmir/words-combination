@@ -41,11 +41,18 @@ def calendar_date(value):
     return date.fromisoformat(value)
 
 
+def evidence_version(bindings):
+    if bindings is None:
+        return 1
+    return 3 if 'payload_inputs_sha256' in bindings else 2
+
+
 def owner_decision(candidate_path, campaign_path, *, approval_path=None,
                    candidate_name='docs/owned_hints.json', bindings=None):
     """None for absent/exact unsigned template; otherwise validate the whole act.
 
     Version 2 binds the dictionary and lexical index from the source contract.
+    Version 3 also binds the campaign ID and the three-campaign payload digest.
     """
     path = approval_path or candidate_path.parent / 'OWN_HINTS_OWNER_APPROVAL.json'
     if not path.exists():
@@ -53,7 +60,7 @@ def owner_decision(candidate_path, campaign_path, *, approval_path=None,
     value = read_json(path)
     roles = targets(read_json(campaign_path))
     confirmations = CONFIRMATIONS if bindings is None else ('owner_reviewed_all_texts', *CONFIRMATIONS[1:])
-    expected = dict(schema='owned-hints-owner-approval', version=1 if bindings is None else 2,
+    expected = dict(schema='owned-hints-owner-approval', version=evidence_version(bindings),
                     candidate_path=candidate_name, candidate_sha256=sha(candidate_path),
                     campaign_sha256=sha(campaign_path), expected_unique_hints=len(roles),
                     expected_role_bindings=sum(map(len, roles.values())), license='CC0-1.0',
@@ -100,7 +107,7 @@ def publication_fields(candidate_path, campaign_path, decision, *, audit_path=No
     rows = [dict(word=e['word'], hint_sha256=hashlib.sha256(e['hint'].encode('utf-8')).hexdigest(),
                  quality='pass', originality='pass', correctness='pass', no_answer_leak='pass')
             for e in entries]
-    expected = dict(schema='owned-hints-human-audit', version=1 if bindings is None else 2,
+    expected = dict(schema='owned-hints-human-audit', version=evidence_version(bindings),
                     reviewer=value['reviewer'],
                     reviewed_on=value['reviewed_on'], candidate_sha256=sha(candidate_path),
                     campaign_sha256=sha(campaign_path), database_sha256=database_sha if bindings is not None else value.get('database_sha256'),

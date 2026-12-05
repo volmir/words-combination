@@ -122,9 +122,11 @@ def inputs(data, candidate_path=None, index_path=None, *, contract_path=None):
     return validate_inputs(data, candidate_path or CANDIDATE, index_path or INDEX, manifest, base is not None)
 
 
-def validate_inputs(data, candidate_path, index_path, manifest, strict):
-    campaign = read_json(data / 'campaign.json')
-    campaign_sha = sha(data / 'campaign.json')
+def validate_inputs(data, candidate_path, index_path, manifest, strict, *, campaign_path=None):
+    multi_campaign = campaign_path is not None
+    campaign_path = campaign_path or data / 'campaign.json'
+    campaign = read_json(campaign_path)
+    campaign_sha = sha(campaign_path)
     source = manifest['campaign_source']
     explicit = source['profile'] in EXPLICIT_LEVEL_COUNTS
     if strict:
@@ -163,13 +165,15 @@ def validate_inputs(data, candidate_path, index_path, manifest, strict):
         manifest.get('selection', {}).get('word_cleanup', {}).get('excluded', []))
     compact = index['word_metadata']
     taxonomy = json.loads((ROOT / 'tools/categories.json').read_text())
+    category_source = (r'(?:sense\.categories:[а-я]+|leading_label:[а-я]+|gloss_head:[a-z_]+|'
+                       r'unknown:[a-z_]+|ai:[a-z0-9_:/\.\-#]+|owner:SHORT15-05:2026-11-16)'
+                       r'(?:;(?:sense\.categories:[а-я]+|leading_label:[а-я]+|gloss_head:[a-z_]+))*')
+    if multi_campaign:
+        category_source += r'|editorial:[a-z0-9][a-z0-9_-]*'
     for word, info in compact.items():
         if (word not in index_words or set(info) != {'category', 'category_source', 'forms', 'related'} or
                 info['category'] not in taxonomy or
-                not re.fullmatch(r'(?:sense\.categories:[а-я]+|leading_label:[а-я]+|gloss_head:[a-z_]+|'
-                                 r'unknown:[a-z_]+|ai:[a-z0-9_:/\.\-#]+|owner:SHORT15-05:2026-11-16)'
-                                 r'(?:;(?:sense\.categories:[а-я]+|leading_label:[а-я]+|gloss_head:[a-z_]+))*',
-                                 info['category_source']) or
+                not re.fullmatch(category_source, info['category_source']) or
                 not all(isinstance(v, str) and v == v.lower().replace('ё', 'е') and v.isalpha()
                         for v in info['forms'] + info['related']) or
                 (info['category'] != 'other' and info['category_source'].startswith('unknown:'))):
@@ -227,21 +231,25 @@ def approved_inputs(data, candidate_path=None, index_path=None, *, contract_path
             rights['audit']['report_sha256'] != contract['audit_sha256']):
         raise ValueError('Owner approval and full human audit are required; no waiver')
     campaign = read_json(campaign_path)
-    tasks = t4_tasks(campaign)
-    keys = sorted({word for task in tasks for word in task['targets']})
-    if keys != contract['t4_keys']:
-        raise ValueError('T4 targets differ from the approved contract')
-    payload = dict(schema='owned-riddles', version=1, license='CC0-1.0',
-                   riddles={e['word']: e['hint'] for e in candidate['entries'] if e['word'] in keys})
+    payload = riddle_payload(candidate, campaign, contract['t4_keys'])
     hashes = dict(candidate_sha256=contract['candidate_sha256'], category_index_sha256=contract['index_sha256'])
     block = dict(schema='owned-riddles', version=1, sha256=hashlib.sha256(encoded(payload)).hexdigest(),
-                 count=len(keys), tasks=len(tasks), license='CC0-1.0', provenance='newly-authored-for-game',
+                 count=len(payload['riddles']), tasks=len(t4_tasks(campaign)), license='CC0-1.0',
+                 provenance='newly-authored-for-game',
                  campaign_sha256=sha(campaign_path), dictionary_words_sha256=sha(data / 'words.txt'), **hashes, **rights)
     if base is not None:
         block['coverage'] = coverage(candidate, campaign)
         if manifest['campaign_source'].get('validation_report_sha256'):
             block = installed_metadata(block)
     return payload, manifest, block
+
+
+def riddle_payload(candidate, campaign, expected_keys):
+    keys = {word for task in t4_tasks(campaign) for word in task['targets']}
+    if not exact(sorted(keys), expected_keys):
+        raise ValueError('T4 targets differ from the approved contract')
+    return dict(schema='owned-riddles', version=1, license='CC0-1.0',
+                riddles={e['word']: e['hint'] for e in candidate['entries'] if e['word'] in keys})
 
 
 def installed_metadata(block):
@@ -295,8 +303,21 @@ def main():
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--profile', choices=(HISTORICAL_PROFILE, ALL_STARS_PROFILE))
     parser.add_argument('--owned-hints-contract', type=Path, help='Trusted all-stars evidence contract for staging')
+    parser.add_argument('--multi-contract', type=Path, help='Three-campaign evidence contract for staging')
+    parser.add_argument('--preview', action='store_true', help='Validate multi-campaign authoring inputs without emitting assets')
     args = parser.parse_args()
     try:
+        if args.multi_contract is not None:
+            if (args.data.resolve() == ROOT / 'data' or args.profile or args.owned_hints_contract
+                    or args.check == args.preview):
+                parser.error('--multi-contract requires staging --data and exactly one of --check or --preview')
+            from tools.multi_campaign_owned_hints import preview, verify as verify_multi
+            check_text_storage(ROOT)
+            operation = preview if args.preview else verify_multi
+            print(json.dumps(operation(args.data, args.multi_contract), ensure_ascii=False))
+            return
+        if args.preview:
+            parser.error('--preview requires --multi-contract')
         if args.data.resolve() == ROOT / 'data':
             if args.profile not in (None, ALL_STARS_PROFILE):
                 raise ValueError('Production data requires the all-stars profile')
@@ -306,7 +327,7 @@ def main():
         operation = verify if args.check else install
         print(json.dumps(operation(args.data, contract_path=args.owned_hints_contract, profile=args.profile),
                          ensure_ascii=False))
-    except (ValueError, OSError, KeyError) as error:
+    except (ValueError, OSError, KeyError, TypeError, AttributeError) as error:
         parser.exit(2, str(error) + '\n')
 
 
