@@ -1,16 +1,11 @@
 #!/usr/bin/env python3
-"""Установить проверенный пакет short15 в data/ с откатом.
-
-Инструмент не генерирует кампанию и не скачивает данные: он принимает только
-staged-пакет, сверяет SHA256SUMS, отчёт GEN-04 (`installable=true`) и метрики
-качества, сохраняет копию текущего data/ для отката и записывает campaign_source
-в manifest. Сеть не используется.
-"""
+"""Проверить и транзакционно установить staged-пакет кампаний с резервной копией."""
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -166,11 +161,25 @@ def verify_gen05_diagnostic(package, quality, sums, validation_inputs):
         raise ValueError("Диагностика GEN-05 не соответствует проверенному пакету INT-02")
 
 
-def verify_package(package: Path, *, contract_path: Path | None = None) -> dict:
+def verify_package(package: Path, *, contract_path: Path | None = None, production=False) -> dict:
     """Проверить staged-пакет до любой записи. Возвращает сведения для manifest."""
     package = Path(package).resolve()
     if not package.is_dir():
         raise ValueError("Каталог пакета не найден")
+    from tools import multi_campaign_package as multi
+    manifest = multi.read_json(multi.regular(package, "manifest.json"))
+    if multi.is_multi(package, manifest):
+        checksums_sha = sha256(multi.regular(package, "SHA256SUMS"))
+        manifest = multi.verify(package, contract_path, production=production)
+        if sha256(package / "SHA256SUMS") != checksums_sha:
+            raise ValueError("SHA256SUMS изменился во время проверки пакета")
+        normal = next(row for row in manifest["campaigns"] if row["id"] == "normal15")
+        return dict(package=package, manifest=manifest, multi=True, words=manifest["words"],
+                    checksums_sha256=checksums_sha,
+                    campaign_sha256=normal["campaign"]["sha256"])
+    if production:
+        from tools.build_owned_hints import production_contract
+        contract_path = production_contract(contract_path)
     for name in (*ARTIFACTS, *EVIDENCE):
         if not (package / name).is_file():
             raise ValueError(f"В пакете нет обязательного файла: {name}")
@@ -182,9 +191,10 @@ def verify_package(package: Path, *, contract_path: Path | None = None) -> dict:
         if sha256(package / name) != expected:
             raise ValueError(f"SHA-256 не совпал: {name}")
 
-    manifest = read_json(package / "manifest.json")
     campaign = read_json(package / "campaign.json")
     profile = (manifest.get("campaign_source") or {}).get("profile")
+    if profile not in (PROFILE, ALL_STARS_PROFILE) or (production and profile != ALL_STARS_PROFILE):
+        raise ValueError("Неизвестный либо неподходящий production-профиль однокампанийного пакета")
     verify_campaign(campaign, profile=profile)
     campaign_sha = sha256(package / "campaign.json")
     words = [line for line in (package / "words.txt").read_text(encoding="utf-8").splitlines() if line]
@@ -269,6 +279,8 @@ def verify_package(package: Path, *, contract_path: Path | None = None) -> dict:
 
 
 def installed_manifest(info: dict) -> dict:
+    if info.get("multi"):
+        return info["manifest"]
     manifest = json.loads(json.dumps(info["manifest"]))
     manifest["campaign_source"] = {
         "generator": "tools/install_short15_package.py",
@@ -289,7 +301,13 @@ def installed_manifest(info: dict) -> dict:
 
 def verify_installed(directory: Path, manifest: dict | None = None, *, contract_path: Path | None = None) -> dict:
     directory = Path(directory)
-    manifest = manifest or read_json(directory / "manifest.json")
+    from tools import multi_campaign_package as multi
+    manifest = manifest or multi.read_json(multi.regular(directory, "manifest.json"))
+    if multi.is_multi(directory, manifest):
+        result = multi.verify(directory, contract_path, production=directory.resolve() == ROOT / "data")
+        if not multi.exact(result, manifest):
+            raise ValueError("Установленный манифест не совпадает с заданным")
+        return result
     campaign_source = manifest.get("campaign_source") or {}
     profile = campaign_source.get("profile")
     if profile not in (PROFILE, ALL_STARS_PROFILE):
@@ -325,82 +343,122 @@ def _backup_matches(directory: Path, files: dict[str, str]) -> bool:
                for name, digest in files.items())
 
 
-def backup_current(output: Path, backup: Path) -> dict | None:
+def backup_current(output: Path, backup: Path, *, contract_path=None, dry_run=False) -> dict | None:
     """Сохранить текущий data/ до замены; повтор с теми же байтами безопасен."""
     output, backup = Path(output), Path(backup)
-    if not any((output / name).exists() for name in ARTIFACTS):
+    from tools import multi_campaign_package as multi
+    if not any((output / name).exists() or (output / name).is_symlink() for name in multi.package_files()):
         return None
     if not (output / "manifest.json").is_file():
         raise ValueError("Текущий data/ без manifest.json нельзя считать точкой отката")
-    current = verify_installed(output) if (output / "campaign.json").is_file() else read_json(output / "manifest.json")
-    files = {name: sha256(output / name) for name in ARTIFACTS if (output / name).is_file()}
-    if (output / "campaign.json").exists() and (current.get("campaign_source") or {}).get("sha256") == files.get("campaign.json"):
-        # Уже установлен именно этот short15: не затираем первоначальную v1-копию.
-        if backup.exists():
-            return dict(status="kept", path=str(backup))
+    current = multi.read_json(multi.regular(output, "manifest.json"))
+    explicit = multi.is_multi(output, current)
+    if explicit or (output / "campaign.json").is_file():
+        verify_installed(output, current, contract_path=contract_path)
+    artifacts = sorted(multi.package_files()) if explicit else ARTIFACTS
+    files = {name: sha256(output / name) for name in artifacts if (output / name).is_file()}
     if backup.exists():
         if _backup_matches(backup, files):
             return dict(status="existing", path=str(backup))
         raise ValueError("Каталог отката уже содержит другие файлы; укажите другой --backup")
-    backup.mkdir(parents=True)
-    for name in ARTIFACTS:
-        if (output / name).is_file():
-            shutil.copyfile(output / name, backup / name)
+    if dry_run:
+        return dict(status="planned", path=str(backup), files=files)
+    backup.parent.mkdir(parents=True, exist_ok=True)
     checksum_text = "".join(f"{digest}  {name}\n" for name, digest in sorted(files.items()))
-    (backup / "SHA256SUMS.rollback").write_text(checksum_text, encoding="utf-8")
-    atomic_json(backup / "INSTALL_STATE.json", dict(
-        schema="short15-rollback-v1", source=str(output), manifest_sha256=files.get("manifest.json"),
-        campaign_present=(output / "campaign.json").exists(), files=files))
-    (backup / "RESTORE.md").write_text(
-        "# Откат пакета short15\n\n"
-        "Проверьте копию командой `sha256sum -c SHA256SUMS.rollback` в этом каталоге.\n"
-        "Восстановите точный набор из INSTALL_STATE.json вместе с кодом и документами\n"
-        "соответствующей версии. Затем штатно пересоберите assets через Gradle.\n",
-        encoding="utf-8")
+    with tempfile.TemporaryDirectory(prefix=".campaign-backup-", dir=backup.parent) as temp:
+        staged = Path(temp) / "backup"
+        staged.mkdir()
+        for name in files:
+            game.durable_copy(output / name, staged / name)
+        (staged / "SHA256SUMS.rollback").write_text(checksum_text, encoding="utf-8")
+        atomic_json(staged / "INSTALL_STATE.json", dict(
+            schema="multi-campaign-rollback-v1" if explicit else "short15-rollback-v1",
+            source=str(output), manifest_sha256=files.get("manifest.json"),
+            campaign_present=(output / "campaign.json").exists(), files=files))
+        (staged / "RESTORE.md").write_text(
+            "# Откат пакета кампаний\n\n"
+            "Проверьте копию командой `sha256sum -c SHA256SUMS.rollback` в этом каталоге.\n"
+            "Восстановите точный набор из INSTALL_STATE.json вместе с кодом и документами\n"
+            "соответствующей версии. Затем штатно пересоберите assets через Gradle.\n",
+            encoding="utf-8")
+        if not _backup_matches(staged, files):
+            raise ValueError("Резервная копия не совпадает с установленными файлами")
+        for name in ("SHA256SUMS.rollback", "INSTALL_STATE.json", "RESTORE.md"):
+            with (staged / name).open("rb") as stream:
+                os.fsync(stream.fileno())
+        game.sync_directory(staged)
+        staged.rename(backup)
+        game.sync_directory(backup.parent)
     return dict(status="created", path=str(backup), files=files)
 
 
 def install(package: Path, output: Path, backup: Path, *, dry_run: bool = False,
             contract_path: Path | None = None) -> dict:
     output, backup = Path(output).resolve(), Path(backup).resolve()
-    if output == ROOT / "data":
-        from tools.build_owned_hints import production_contract
-        contract_path = production_contract(contract_path)
-    info = verify_package(package, contract_path=contract_path)
-    if output == info["package"]:
-        raise ValueError("--package и --out должны различаться")
-    if output == ROOT / "data" and info["profile"] != ALL_STARS_PROFILE:
-        raise ValueError("Для production data требуется строгий пакет R=M")
-    already = False
-    if (output / "manifest.json").is_file():
-        current_profile = (read_json(output / "manifest.json").get("campaign_source") or {}).get("profile")
-        if current_profile == ALL_STARS_PROFILE and info["profile"] != ALL_STARS_PROFILE:
-            raise ValueError("Строгий пакет нельзя заменить историческим")
-        attempt = installed_manifest(info)
-        already = all((output / name).is_file() and sha256(output / name) == sha256(info["package"] / name)
-                      for name in ARTIFACTS if name != "manifest.json")
-        if already:
-            try:
-                verify_installed(output, attempt, contract_path=contract_path)
-            except ValueError:
-                already = False
-    backup_result = None
-    if not already and not dry_run:
-        backup_result = backup_current(output, backup)
+    from tools import multi_campaign_package as multi
+    production = output == ROOT / "data"
+    info = verify_package(package, contract_path=contract_path, production=production)
+    package = info["package"]
+    if any(left.is_relative_to(right) or right.is_relative_to(left)
+           for left, right in ((output, backup), (output, package), (package, backup))):
+        raise ValueError("--package, --out и --backup должны находиться в отдельных каталогах")
+    if backup in {game.publication_stage(output), output.parent / f".{output.name}.publish.lock"}:
+        raise ValueError("--backup не может совпадать со служебным путём транзакции")
+    explicit = info.get("multi", False)
+    artifacts = tuple(sorted(multi.package_files())) if explicit else ARTIFACTS
+    target_manifest = installed_manifest(info)
+
+    def preflight(*, readonly):
+        current_path = output / "manifest.json"
+        current = multi.read_json(multi.regular(output, "manifest.json")) if current_path.exists() else {}
+        current_multi = multi.is_multi(output, current)
+        current_profile = current.get("campaign_source", {}).get("profile")
+        if (current_multi and not explicit) or (
+                current_profile == ALL_STARS_PROFILE and not (explicit or info["profile"] == ALL_STARS_PROFILE)):
+            raise ValueError("Строгий пакет нельзя заменить историческим или однокампанийным")
+        if explicit and output.exists() and {path.name for path in output.iterdir()} - set(artifacts):
+            raise ValueError("В каталоге установки присутствуют файлы вне нового пакета")
+        if explicit and production and not current_multi:
+            multi.verify_production_baseline(output)
+        if multi.exact(current, target_manifest):
+            if explicit:
+                multi.verify(output, contract_path, production=production)
+            else:
+                verify_installed(output, current, contract_path=contract_path)
+            return True, None
+        old_contract = contract_path if current_multi or (not explicit and current_profile != PROFILE) else None
+        return False, backup_current(output, backup, contract_path=old_contract, dry_run=readonly)
+
+    result = dict(package=str(package), output=str(output), campaign_sha256=info["campaign_sha256"],
+                  words=info["words"])
+    if explicit:
+        result["checksums_sha256"] = info["checksums_sha256"]
     if dry_run:
-        return dict(status="dry-run", package=str(info["package"]), output=str(output),
-                    campaign_sha256=info["campaign_sha256"], words=info["words"], already_installed=already)
-    with tempfile.TemporaryDirectory(prefix="short15-install-", dir=output.parent) as temporary:
+        if game.publication_stage(output).exists():
+            raise ValueError("Каталог установки содержит незавершённую транзакцию")
+        already, _ = preflight(readonly=True)
+        return dict(result, status="dry-run", already_installed=already)
+
+    backup_result = None
+
+    def before_replace():
+        nonlocal backup_result
+        already, backup_result = preflight(readonly=False)
+        return not already
+
+    with tempfile.TemporaryDirectory(prefix="campaign-install-", dir=output.parent) as temporary:
         staging = Path(temporary)
-        for name in ARTIFACTS:
-            if name != "manifest.json":
-                shutil.copyfile(info["package"] / name, staging / name)
-        atomic_json(staging / "manifest.json", installed_manifest(info))
-        verify_installed(staging, contract_path=contract_path)
-        game.publish(staging, output, ARTIFACTS, owned_hints_contract=contract_path)
-    verify_installed(output, contract_path=contract_path)
-    return dict(status="installed", package=str(info["package"]), output=str(output),
-                campaign_sha256=info["campaign_sha256"], words=info["words"], backup=backup_result)
+        for name in artifacts:
+            if explicit or name != "manifest.json":
+                shutil.copyfile(package / name, staging / name)
+        if explicit:
+            if sha256(staging / "SHA256SUMS") != info["checksums_sha256"]:
+                raise ValueError("SHA256SUMS изменился после проверки пакета")
+        else:
+            atomic_json(staging / "manifest.json", target_manifest)
+            verify_installed(staging, contract_path=contract_path)
+        game.publish(staging, output, artifacts, owned_hints_contract=contract_path, before_replace=before_replace)
+    return dict(result, status="installed", backup=backup_result)
 
 
 def main(argv=None) -> int:
@@ -414,7 +472,7 @@ def main(argv=None) -> int:
     try:
         result = install(args.package, args.out, args.backup, dry_run=args.dry_run,
                          contract_path=args.owned_hints_contract)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 2
     print(json.dumps(result, ensure_ascii=False, sort_keys=True))

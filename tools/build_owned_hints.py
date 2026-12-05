@@ -318,6 +318,18 @@ def main():
             return
         if args.preview:
             parser.error('--preview requires --multi-contract')
+        from tools import multi_campaign_package as package
+        manifest = read_json(args.data / 'manifest.json')
+        if package.is_multi(args.data, manifest):
+            if not args.check:
+                raise ValueError('Three-campaign assets can only be installed as one verified package')
+            check_text_storage(ROOT)
+            verified = package.verify(args.data, args.owned_hints_contract,
+                                      production=args.data.resolve() == ROOT / 'data')
+            if args.profile not in (None, verified['campaigns'][package.IDS.index('normal15')]['profile']):
+                raise ValueError('Profile differs from verified Normal campaign')
+            print(json.dumps(verified['owned_hints'], ensure_ascii=False))
+            return
         if args.data.resolve() == ROOT / 'data':
             if args.profile not in (None, ALL_STARS_PROFILE):
                 raise ValueError('Production data requires the all-stars profile')

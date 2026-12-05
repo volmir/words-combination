@@ -596,6 +596,12 @@ def validate_installed(args):
     The original GEN-04 mode and its semantic checks remain separate.
     """
     campaign = json.loads(args.campaign.read_text(encoding='utf-8'))
+    from tools.multi_campaign_package import PAYLOAD
+    if (args.manifest.parent / PAYLOAD).is_file():
+        profile = campaign_profiles.get(args.profile)
+        if not campaign_profiles.is_explicit(profile):
+            raise ValueError('Multi-campaign payload requires an explicit profile')
+        return validate_explicit_runtime(args, profile, approved_payload=True)
     manifest = json.loads(args.manifest.read_text(encoding='utf-8'))
     words = args.words.read_text(encoding='utf-8').splitlines()
     profile = campaign_profiles.get(args.profile)
@@ -943,14 +949,14 @@ def run_jvm_audit(document, classpath=None, java='java'):
         return result, process.returncode, (process.stdout + process.stderr)[-4000:]
 
 
-def validate_explicit_runtime(args, profile, manifest=None):
+def validate_explicit_runtime(args, profile, manifest=None, *, approved_payload=False):
     """Audit the same gameplay in both modes. Only the installed path verifies rights."""
     from build_dictionary import manifest_min_length
     from tools.build_owned_hints import encoded, t4_tasks, verify
     from tools.owned_hints_rights import exact, read_json
     from tools.install_short15_package import verify_familiarity
 
-    strict = manifest is not None
+    strict = approved_payload or manifest is not None
     campaign = read_json(args.campaign)
     words = args.words.read_text(encoding='utf-8').splitlines()
     if not words or words != sorted(set(words)):
@@ -960,7 +966,21 @@ def validate_explicit_runtime(args, profile, manifest=None):
     if category_path is not None:
         paths['category_words'] = category_path
     inputs = {name: file_hash(path) for name, path in paths.items()}
-    if strict:
+    if approved_payload:
+        from tools.multi_campaign_package import strict_runtime
+        directory = args.manifest.parent
+        if getattr(args, 'runtime_preview', False):
+            raise ValueError('Preview cannot validate an approved payload')
+        item = strict_runtime(directory, getattr(args, 'owned_hints_contract', None), profile['id'])
+        expected_paths = dict(candidate=item.campaign_path, words=directory / 'words.txt',
+                              familiarity=directory / 'word_familiarity.txt', riddles=item.riddles,
+                              category_words=directory / item.entry['category_words']['path'])
+        if ({name: path.resolve() for name, path in paths.items()}
+                != {name: path.resolve() for name, path in expected_paths.items()}
+                or any(inputs[name] != item.inputs[name] for name in paths)):
+            raise ValueError('Strict runtime paths must come from the approved payload')
+        inputs = item.inputs
+    elif strict:
         contract = getattr(args, 'owned_hints_contract', None)
         if getattr(args, 'runtime_preview', False) or contract is None:
             raise ValueError('Strict explicit runtime requires an approved owned-hints contract')
@@ -1055,6 +1075,9 @@ def check_candidate_structure(path, profile_id=campaign_profiles.ALL_STARS_PROFI
 
 
 def main():
+    from tools.multi_campaign_package import PAYLOAD
+    from tools.multi_campaign_owned_hints import CAMPAIGN_FILES
+
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--installed-data', action='store_true',
@@ -1074,7 +1097,7 @@ def main():
                         help='Bind approved all-stars evidence to the installed-data validation report')
     rights.add_argument('--runtime-preview', action='store_true',
                         help='Audit all-stars reachability before approval, without producing installable evidence')
-    parser.add_argument('--words', type=Path, default=ROOT / 'data/words.txt')
+    parser.add_argument('--words', type=Path)
     parser.add_argument('--riddles', type=Path, help='Canonical T4 payload for explicit runtime audit')
     parser.add_argument('--familiarity', type=Path, help='Dictionary-aligned familiarity scores for explicit runtime audit')
     parser.add_argument('--category-words', type=Path, help='Editorial category-to-words JSON for T6')
@@ -1085,7 +1108,20 @@ def main():
     parser.add_argument('--jvm-classpath', help='Optional freshly compiled core+audit runtime classpath; JVM check remains mandatory')
     parser.add_argument('--java', default='java', help='Java executable for --jvm-classpath')
     args = parser.parse_args()
-    if args.installed_data and args.manifest.resolve() == ROOT / 'data/manifest.json':
+    directory = args.manifest.parent
+    multi = args.installed_data and (directory / PAYLOAD).is_file()
+    args.words = args.words or (directory / 'words.txt' if multi else ROOT / 'data/words.txt')
+    if multi:
+        if args.output.resolve().is_relative_to(directory.resolve()):
+            parser.error('Write strict reports outside the approved payload directory')
+        if args.profile not in campaign_profiles.EXPLICIT_LEVEL_COUNTS:
+            parser.error('Multi-campaign payload requires an explicit --profile')
+        key = args.profile.removesuffix('-all-stars-v1')
+        campaign, riddles = CAMPAIGN_FILES[key]
+        args.campaign = args.campaign or directory / campaign
+        args.riddles = args.riddles or directory / riddles
+        args.category_words = args.category_words or directory / f'categories_{key}.json'
+    elif args.installed_data and args.manifest.resolve() == ROOT / 'data/manifest.json':
         if args.profile not in (None, campaign_profiles.ALL_STARS_PROFILE) or args.runtime_preview:
             parser.error('Production data requires the approved all-stars profile')
         args.profile = campaign_profiles.ALL_STARS_PROFILE

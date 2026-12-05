@@ -22,7 +22,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from tools import lexical_json
-from tools.build_owned_hints import verify, inputs, coverage
+from tools.build_owned_hints import verify, inputs, coverage, encoded
+from tools import multi_campaign_package as multi
 from tools.build_library_notices import generate
 from tools.owned_hints import tokens
 
@@ -152,10 +153,29 @@ def screen_legacy(root, apk, source_files, database, expected_sha, resource_stri
 
 def audit(root, apk, profile, runtime_inputs):
     data = root / 'data'
-    minimal = verify(data)
-    candidate, index, metadata, manifest = inputs(data)
+    manifest = multi.read_json(data / 'manifest.json')
     expected = {name: (data / name).read_bytes() for name in
-                ('words.txt', 'word_familiarity.txt', 'word_sources.jsonl.gz', 'levels.json', 'campaign.json', 'owned_riddles.json')}
+                ('words.txt', 'word_familiarity.txt', 'word_sources.jsonl.gz', 'levels.json')}
+    explicit = multi.is_multi(data, manifest)
+    if explicit:
+        manifest = multi.verify(data, production=True)
+        minimal = manifest['owned_hints']
+        riddle_assets = [(row['id'], row['riddles']['path']) for row in manifest['campaigns']]
+        for row in manifest['campaigns']:
+            for key in ('campaign', 'riddles'):
+                name = row[key]['path']
+                expected[name] = (data / name).read_bytes()
+        expected['campaign_catalog.json'] = encoded(multi.runtime_catalog(manifest))
+        rights_rows = minimal['campaigns']
+        role_coverage = {key: block['coverage'] for key, block in rights_rows.items()}
+    else:
+        minimal = verify(data)
+        candidate, _, _, manifest = inputs(data)
+        for name in ('campaign.json', 'owned_riddles.json'):
+            expected[name] = (data / name).read_bytes()
+        riddle_assets = [('normal15', 'owned_riddles.json')]
+        rights_rows = {'normal15': manifest['owned_riddles']}
+        role_coverage = coverage(candidate, json.loads(expected['campaign.json']))
     for name in ('THIRD_PARTY_NOTICES.txt', 'Apache-2.0.txt', 'CC-BY-SA-4.0.txt',
                  'LIBRARY_NOTICES.txt', 'RUNTIME_LIBRARIES.json'):
         expected[name] = (root / 'legal' / name).read_bytes()
@@ -199,8 +219,13 @@ def audit(root, apk, profile, runtime_inputs):
         for name, value in actual_markers.items():
             if markers.get(name) != value:
                 raise ValueError('Unknown/stale dependency version marker: ' + name)
-        riddles = json.loads(archive.read('assets/owned_riddles.json'))['riddles']
-        rows = [dict(word=w, text_sha256=sha(t.encode('utf8')), characters=len(t)) for w,t in sorted(riddles.items())]
+        riddle_details = {}
+        text_rows = {}
+        for key, name in riddle_assets:
+            riddles = json.loads(archive.read('assets/' + name))['riddles']
+            text_rows[key] = [dict(word=word, text_sha256=sha(text.encode('utf8')), characters=len(text))
+                              for word, text in sorted(riddles.items())]
+            riddle_details[key] = dict(count=len(riddles), license="CC0-1.0", sha256=sha(expected[name]))
         members = [dict(path=i.filename, bytes=i.file_size, sha256=sha(archive.read(i.filename)))
                    for i in sorted(archive.infolist(), key=lambda i: i.filename) if not i.is_dir()]
         for member in members:
@@ -218,18 +243,22 @@ def audit(root, apk, profile, runtime_inputs):
         path = root / name
         if path.is_file():
             source_files.append(dict(path=name, bytes=path.stat().st_size, sha256=sha(path.read_bytes())))
+    verified_rights = {key: dict(audit_passed=block['audit']['passed'],
+                                 rights_review_passed=block['rights_review']['passed'],
+                                 license=block.get('own_license', 'CC0-1.0'),
+                                 status='BLOCKED_FOR_PUBLIC_RELEASE')
+                       for key, block in rights_rows.items()}
     return dict(status='MECHANICAL_CHECKS_PASS_PUBLIC_RELEASE_BLOCKED',
                 head=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root).decode().strip(),
                 tree_note='Working tree; source_files hashes define this candidate. No clean-clone claim.',
                 profile=profile, apk=dict(path=str(apk.relative_to(root)), bytes=apk.stat().st_size, sha256=sha(apk.read_bytes())),
                 words=len(words), provenance_rows=len(sources), provenance_urls=url_count,
-                coverage=coverage(candidate, json.loads(expected['campaign.json'])),
-                riddles=dict(count=len(rows), license="CC0-1.0", sha256=sha(expected["owned_riddles.json"])),
-                own_rows=rows, reproducibility=minimal, version_markers=actual_markers,
+                coverage=role_coverage,
+                riddles=riddle_details if explicit else riddle_details['normal15'],
+                own_rows=text_rows if explicit else text_rows['normal15'],
+                reproducibility=minimal, version_markers=actual_markers,
                 apk_members=members, source_files=source_files,
-                rights=dict(audit_passed=manifest['owned_riddles']['audit']['passed'],
-                            rights_review_passed=manifest['owned_riddles']['rights_review']['passed'],
-                            license=manifest['owned_riddles']['own_license'], status='BLOCKED_FOR_PUBLIC_RELEASE'))
+                rights=verified_rights if explicit else verified_rights['normal15'])
 
 
 def main():

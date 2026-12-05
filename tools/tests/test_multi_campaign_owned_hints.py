@@ -17,7 +17,7 @@ def write(path, value):
     path.write_bytes(encoded(value))
 
 
-class MultiCampaignOwnedHintsTest(unittest.TestCase):
+class MultiCampaignOwnedHintsFixture(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -138,6 +138,8 @@ class MultiCampaignOwnedHintsTest(unittest.TestCase):
         write(self.manifest_path, dict(self.manifest, owned_hints=evidence))
         return assets, evidence
 
+
+class MultiCampaignOwnedHintsTest(MultiCampaignOwnedHintsFixture):
     def test_preview_has_no_publication_rights_or_assets(self):
         draft = multi.preview(self.data, self.contract_path)
         self.assertIs(draft['installable'], False)

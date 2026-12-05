@@ -519,8 +519,25 @@ def recover_publication(output, stage):
     sync_directory(output.parent)
 
 
+def publication_stage(output):
+    return output.parent / ("." + output.name + ".publish-transaction")
+
+
+def publication_manifest(directory):
+    """Some callers use the byte transaction for artifacts with no dictionary metadata."""
+    path = directory / 'manifest.json'
+    if path.is_file():
+        try:
+            value = json.loads(path.read_bytes())
+            if isinstance(value, dict):
+                return value
+        except (json.JSONDecodeError, UnicodeError):
+            pass
+    return {}
+
+
 def publish(candidate, output, artifacts=ARTIFACTS, *, expected_manifest_sha256=None,
-            owned_hints_contract=None):
+            owned_hints_contract=None, before_replace=None):
     """Durable all-or-rollback installation; readers must verify manifest hashes.
 
     The journal/backups live beside output, never in disposable build/. A later
@@ -530,24 +547,34 @@ def publish(candidate, output, artifacts=ARTIFACTS, *, expected_manifest_sha256=
     artifacts = tuple(n for n in artifacts if n != "manifest.json") + ("manifest.json",)
     if len(set(artifacts)) != len(artifacts) or any(Path(n).name != n for n in artifacts):
         raise ValueError("Некорректные имена артефактов")
-    output.mkdir(parents=True, exist_ok=True)
     with exclusive_lock(output.parent / ("." + output.name + ".publish.lock")):
-        stage = output.parent / ("." + output.name + ".publish-transaction")
+        stage = publication_stage(output)
         if stage.exists():
             recover_publication(output, stage)
         current_manifest = output / 'manifest.json'
-        if output == ROOT / 'data':
+        from tools import multi_campaign_package as multi
+        current_document = publication_manifest(output)
+        candidate_document = publication_manifest(candidate)
+        explicit = multi.is_multi(candidate, candidate_document)
+        production = output == ROOT / 'data'
+        if explicit:
+            if set(artifacts) != multi.package_files():
+                raise ValueError('Three-campaign publication requires the entire verified package')
+            multi.verify(candidate, owned_hints_contract, production=production)
+            if production and not multi.is_multi(output, current_document):
+                multi.verify_production_baseline(output)
+            if output.exists() and {path.name for path in output.iterdir()} - set(artifacts):
+                raise ValueError('Unexpected files in the installation directory')
+        elif multi.is_multi(output, current_document):
+            raise ValueError('Cannot overwrite the installed three-campaign package with legacy data')
+        elif production:
             from campaign_profiles import ALL_STARS_PROFILE
             from tools.build_owned_hints import production_contract, verify
             verify(candidate, contract_path=production_contract(owned_hints_contract), profile=ALL_STARS_PROFILE)
         elif current_manifest.is_file():
             # publish() is also a byte-transaction primitive for non-dictionary
             # callers. Apply this guard only to a recognized dictionary manifest.
-            try:
-                current_document = json.loads(current_manifest.read_text())
-                current_policy = 'owned-riddles' if 'owned_riddles' in current_document else (current_document.get('definitions') or {}).get('rights_policy')
-            except json.JSONDecodeError:
-                current_policy = None
+            current_policy = 'owned-riddles' if 'owned_riddles' in current_document else (current_document.get('definitions') or {}).get('rights_policy')
             if current_policy in {'owned-minimal-hints-v1', 'owned-riddles'}:
                 from tools.build_owned_hints import verify
                 current_profile = (current_document.get('campaign_source') or {}).get('profile')
@@ -562,6 +589,9 @@ def publish(candidate, output, artifacts=ARTIFACTS, *, expected_manifest_sha256=
                        dictionary.sha256_file(candidate / n) for n in artifacts):
                     return  # idempotent repeat of the same complete installation
                 raise ValueError("Рабочий пакет изменился после подготовки; повторите подготовку")
+        if before_replace is not None and not before_replace():
+            return
+        output.mkdir(parents=True, exist_ok=True)
         stage.mkdir()
         state = dict(artifacts=artifacts, backups=[], committed=False)
         try:
@@ -580,6 +610,8 @@ def publish(candidate, output, artifacts=ARTIFACTS, *, expected_manifest_sha256=
             for name in artifacts:
                 os.replace(stage / name, output / name)
                 sync_directory(output)
+            if explicit:
+                multi.verify(output, owned_hints_contract, production=production)
             atomic_json(stage / "transaction.json", dict(state, committed=True))
             with (stage / "transaction.json").open("rb") as journal:
                 os.fsync(journal.fileno())
@@ -647,6 +679,16 @@ def require_release_audit(output, overrides=TOOLS / "overrides", config=TOOLS / 
                           allow_unaudited=False, *, profile=None, contract_path=None):
     if allow_unaudited:
         raise ValueError('Release waiver is not supported')
+    from tools import multi_campaign_package as multi
+    try:
+        manifest = multi.read_json(output / 'manifest.json')
+        if multi.is_multi(output, manifest):
+            checked = multi.verify(output, contract_path, production=output.resolve() == ROOT / 'data')
+            if profile is not None and profile != checked['campaigns'][multi.IDS.index('normal15')]['profile']:
+                raise ValueError('Release profile differs from the verified Normal campaign')
+            return dict(release_audit='ok', publishable=True)
+    except (ValueError, OSError, KeyError, TypeError, AttributeError) as error:
+        raise ValueError('Release blocked: ' + str(error)) from error
     if output.resolve() == ROOT / 'data':
         from campaign_profiles import ALL_STARS_PROFILE
         if profile not in (None, ALL_STARS_PROFILE):

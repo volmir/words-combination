@@ -116,3 +116,99 @@ python3 tools/install_short15_package.py --package "$stage" --dry-run \
 Команды сборки и проверки Gradle используют текущий профиль проекта.
 Доверенный контракт берётся из
 [dictionary_campaign_review/INT-02-source-contract.json](dictionary_campaign_review/INT-02-source-contract.json).
+
+## Единый пакет трёх кампаний
+
+Проверка и установка идут через тот же `tools/install_short15_package.py`.
+Формат с `manifest.campaigns` требует Обычную, Короткую и Длинную
+в одном комплекте. Старый однокампанийный формат и его команды проверки
+действуют на прежнем наборе данных.
+
+### Файлы и порядок формирования
+
+1. В staging поместите общий комплект `words.txt`,
+   `word_familiarity.txt`, `word_sources.jsonl.gz`, `golden_search.json`,
+   `levels.json` и три JSON кампаний под утверждёнными именами.
+   Для каждого ID подготовьте `profile_<id>.json` с точной записью из
+   реестра, `categories_<id>.json` со списками T6 и
+   `targets_<id>.json` с поуровневыми минимумами вероятности R=M.
+2. Создайте `payload_manifest.json` функцией
+   `multi_campaign_package.payload_document(stage, dictionary_manifest, rights_payload_sha256)`
+   и сериализуйте его через `build_owned_hints.encoded`. Передавайте
+   словарный манифест без полей кампаний, загадок, прав, `definitions` и
+   служебного `installable`. Последний аргумент берётся из
+   `multi_campaign_owned_hints.preview(...)["payload_inputs_sha256"]`.
+   Проекция закрепляет точные общие файлы, реестр, локальные категории,
+   цели симуляции, SHA конфигурации модели, авторские источники и индексы.
+3. MC-I01 закрепляет SHA канонических байтов `payload_manifest.json` и
+   SHA контракта прав MC-P01. В доверенном каталоге рядом с контрактом
+   находится `PACKAGE_DECISION.json` со схемой
+   `multi-campaign-package-decision-v1` и полями `decision: "approved"`,
+   `approved_on` (дата ISO), `payload_sha256`, `rights_contract_sha256`,
+   `quality_diagnostics` (объект по ID кампаний, пустой при отсутствии
+   точных диагностических решений). Для production каталог закреплён как
+   `docs/multi_campaign/`, имя контракта — `PACKAGE_RIGHTS.json`.
+   Согласованные авторские файлы, индексы, акты и ручные аудиты должны быть
+   доступны по путям контракта при последующих проверках. Установщик
+   читает эти документы из доверенного каталога за пределами пакета.
+4. После согласования получите три канонических файла T4 и метаданные
+   прав функцией `multi_campaign_owned_hints.approved_assets`.
+   Затем для каждого профиля запустите строгий аудит и симуляцию.
+   Каталог отчётов держите рядом со staging.
+
+   ```bash
+   python3 tools/rebalance_campaign.py --approved-package "$stage" \
+     --profile "$profile" --owned-hints-contract "$contract" \
+     --frequency-list "$frequency" --output "$report_dir"
+   ```
+
+   Поместите `validation_report.json`, `simulation_report.json` и
+   `witnesses.json` в пакет под именами `validation_<id>.json`,
+   `quality_<id>.json` и `witness_<id>.json` соответственно.
+   Запишите точную запись `evidence["campaigns"][id]` из проверенных
+   метаданных MC-P01 в `rights_<id>.json`.
+   Отчёт `out_of_bounds` допускается после отдельного решения владельца
+   именно по этим байтам. Запись `quality_diagnostics[id]` должна
+   содержать `decision: "accept-probability-deviation"`,
+   `report_sha256` строгого отчёта и `levels` с точными номерами
+   уровней с отклонением. Сам отчёт сохраняет `out_of_bounds` и
+   `installable=false`. Правило INT-02 для прежнего GEN-05 применяется
+   только исторической веткой установщика.
+5. Сформируйте `manifest.json` функцией
+   `derived_manifest(owner_inputs(stage, contract))`. Её результат
+   содержит `campaigns` в порядке `short10`, `normal15`, `long20`,
+   с путями, SHA, профилями, счётчиками и проверенными доказательствами.
+   В новом формате верхнеуровневые `campaign_source` и `owned_riddles`
+   запрещены. Сформируйте `SHA256SUMS` от всего комплекта, включая
+   `manifest.json` и `payload_manifest.json`, без самого `SHA256SUMS`.
+   Точный набор имён выдаёт `multi_campaign_package.package_files()`.
+   Отчёты ссылаются на SHA payload и прав, итоговый манифест указывает
+   на SHA отчётов и решения владельца. Зафиксируйте SHA файла `SHA256SUMS`
+   в итогах MC-P05.
+
+### Dry-run и чтение установленного пакета
+
+```bash
+python3 tools/install_short15_package.py --package "$stage" --out "$target" \
+  --backup "$backup" --owned-hints-contract "$contract" --dry-run
+python3 tools/build_game_data.py --check-release --out "$target" \
+  --campaign-profile normal15-all-stars-v1 --owned-hints-contract "$contract"
+```
+
+Для staging укажите контракт явно. Для production используется
+закреплённый путь. Сравните выданный dry-run `checksums_sha256` с
+зафиксированным MC-P05 SHA перед MC-I02. Dry-run проверяет пакет, текущее
+состояние и совместимость каталога отката без создания файлов. Для установки
+снимите `--dry-run` в MC-I02, вне параллельной Android-сборки.
+Установщик проверяет прежний production-снимок, сохраняет старые байты
+в backup и заменяет файлы общей транзакцией с манифестом последним.
+При частичном отказе журнал восстанавливает прежние байты и удаляет
+файлы, созданные транзакцией. Повторный запуск с тем же корректным пакетом
+восстанавливает прерванную транзакцию до сверки текущего состояния.
+
+Установленные файлы содержат точные байты пакета, включая `SHA256SUMS`.
+`--check-release` повторно проверяет решение, права, входы, отчёты и
+производный манифест. В APK допускаются только общие runtime-файлы,
+три кампании, три JSON загадок, каталог кампаний и предусмотренные
+релизной проверкой служебные файлы и notices. Эта проверка пакета не
+является разрешением на публикацию.

@@ -21,7 +21,7 @@ def exact(actual, expected):
     return json.dumps(actual, sort_keys=True) == json.dumps(expected, sort_keys=True)
 
 
-def read_json(path):
+def decode_json(raw, label):
     def unique(pairs):
         result = {}
         for key, value in pairs:
@@ -30,9 +30,13 @@ def read_json(path):
             result[key] = value
         return result
     try:
-        return json.loads(path.read_bytes(), object_pairs_hook=unique)
+        return json.loads(raw, object_pairs_hook=unique)
     except (UnicodeError, json.JSONDecodeError) as error:
-        raise ValueError('Invalid evidence JSON: ' + path.name) from error
+        raise ValueError('Invalid evidence JSON: ' + label) from error
+
+
+def read_json(path):
+    return decode_json(path.read_bytes(), path.name)
 
 
 def calendar_date(value):

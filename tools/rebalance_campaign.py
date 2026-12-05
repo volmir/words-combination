@@ -264,18 +264,30 @@ def simulate_runtime(args, candidate, words, familiarity, knowledge, config):
 
 def run_runtime(args, *, preview):
     from install_short15_package import verify_familiarity
+    from tools.multi_campaign_package import PAYLOAD, strict_runtime
 
     profile = campaign_profiles.get(getattr(args, 'profile', None) or campaign_profiles.ALL_STARS_PROFILE)
     explicit = campaign_profiles.is_explicit(profile)
     targets = getattr(args, 'runtime_targets', None)
     if not preview and getattr(args, 'owned_hints_contract', None) is None:
         raise ValueError('Approved runtime requires an owned-hints contract')
-    if not preview and explicit and targets is None:
-        raise ValueError('Approved explicit runtime requires --runtime-targets')
     if explicit and getattr(args, 'frequency_list', None) is None:
         raise ValueError('Explicit runtime requires a local --frequency-list')
     if explicit and getattr(args, 'jvm_classpath', None) is not None:
         raise ValueError('Explicit runtime checks use the repository Gradle audit')
+    multi = not preview and (args.approved_package / PAYLOAD).is_file()
+    if multi:
+        package = args.approved_package
+        item = strict_runtime(package, args.owned_hints_contract, profile['id'])
+        approved_targets = package / item.entry['runtime_targets']['path']
+        approved_categories = package / item.entry['category_words']['path']
+        if (args.config.resolve() != simulation.CONFIG.resolve()
+                or (targets is not None and targets.resolve() != approved_targets.resolve())
+                or (args.category_words is not None and args.category_words.resolve() != approved_categories.resolve())):
+            raise ValueError('Simulation inputs must come from the approved payload')
+        targets = approved_targets
+    if not preview and explicit and targets is None:
+        raise ValueError('Approved explicit runtime requires --runtime-targets')
     config_sha = validation.file_hash(args.config)
     target_sha = validation.file_hash(targets) if targets is not None else None
     config = simulation.load_runtime_config(args.config, profile, targets)
@@ -289,10 +301,13 @@ def run_runtime(args, *, preview):
         package = args.approved_package
         campaign, words_path, manifest_path, levels_path, familiarity_path = (
             package / name for name in ('campaign.json', 'words.txt', 'manifest.json', 'levels.json', 'word_familiarity.txt'))
+        if multi:
+            campaign = item.campaign_path
         candidate, audit = validation.validate_installed(SimpleNamespace(
             profile=profile['id'], campaign=campaign, words=words_path, manifest=manifest_path,
             owned_hints_contract=args.owned_hints_contract, familiarity=familiarity_path,
-            category_words=getattr(args, 'category_words', None), riddles=package / 'owned_riddles.json',
+            category_words=approved_categories if multi else getattr(args, 'category_words', None),
+            riddles=item.riddles if multi else package / 'owned_riddles.json',
         ))
     passed_audit = audit['runtime_valid'] if preview else valid(audit)
     audit['status'] = 'valid' if passed_audit else 'invalid'
@@ -306,7 +321,8 @@ def run_runtime(args, *, preview):
     familiarity = familiarity_path.read_text(encoding='utf-8')
     model_inputs = {}
     if not preview:
-        manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+        manifest = (json.loads((package / PAYLOAD).read_text(encoding='utf-8'))['dictionary'] if multi
+                    else json.loads(manifest_path.read_text(encoding='utf-8')))
         if not explicit:
             verify_familiarity(package, manifest, len(words))
     if explicit:
@@ -525,8 +541,6 @@ def main():
         parser.error('Явный профиль требует --candidate-preview или --approved-package')
     if args.runtime_targets is not None and not explicit:
         parser.error('--runtime-targets требует явный профиль')
-    if args.approved_package is not None and explicit and args.runtime_targets is None:
-        parser.error('Явный профиль с --approved-package требует --runtime-targets')
     try:
         report = run(args)
     except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as error:

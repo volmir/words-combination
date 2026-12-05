@@ -1,0 +1,264 @@
+"""Synthetic three-campaign installation, corruption and rollback."""
+import os
+from pathlib import Path
+from unittest.mock import patch
+
+from tools.tests.test_multi_campaign_owned_hints import MultiCampaignOwnedHintsFixture, write
+from tools import install_short15_package as installer
+from tools import multi_campaign_package as package
+from tools.owned_hints import sha
+from tools.owned_hints_rights import read_json
+import build_dictionary as dictionary
+from build_word_familiarity import thresholds_from
+import campaign_profiles
+from rebalance_campaign import runtime_processors
+import simulate_campaign as simulation
+import validate_campaign as validation
+
+
+def simulated_row(level, config, *, succeeds=True):
+    histogram = [0] * (len(level['tasks']) + 1)
+    histogram[-1 if succeeds else 0] = config['runs']
+    actions = dict.fromkeys(('attempts', 'search_words', 'hint_requests', 'paid', 'earned',
+                             'answer_shown', 'riddle_attempts'), 0)
+    return dict(simulation.summarize(level, histogram, actions, config),
+                p_no_hints=simulation.estimate(0, config['runs']))
+
+
+class PackageFixture(MultiCampaignOwnedHintsFixture):
+    def prepare_payload(self):
+        # Every synthetic level has a four-letter answer for its T1.
+        words = sorted(set((self.data / 'words.txt').read_text().splitlines()) | {'абвг'})
+        (self.data / 'words.txt').write_text('\n'.join(words) + '\n', encoding='utf-8')
+        (self.data / 'word_familiarity.txt').write_bytes(b'2\n' * len(words))
+        dictionary.write_word_sources(self.data / 'word_sources.jsonl.gz', {
+            word: [dict(title=word, line=number, source='https://ru.wiktionary.org/wiki/' + word)]
+            for number, word in enumerate(words, 1)
+        })
+        dictionary.write_golden_search(self.data / 'golden_search.json', words)
+        write(self.data / 'levels.json', [dict(index=1, word='абвгдежаб', answers=1, words=1, letter='а',
+                                             letterCount=1, available=1)])
+        self.contract['dictionary'] = {name: sha(self.data / name) for name in package.rights.DICTIONARY_FILES}
+        self.manifest.update(words=len(words), sha256_words_txt=sha(self.data / 'words.txt'))
+        for key in package.IDS:
+            self.pin(key, 'index', dict(self.get(key, 'index'), words_sha256=self.manifest['sha256_words_txt']))
+            write(self.data / package.evidence_name(key, 'profile'), campaign_profiles.get(f'{key}-all-stars-v1'))
+            write(self.data / package.evidence_name(key, 'categories'), dict(animals=['кот', 'крот']))
+            write(self.data / package.evidence_name(key, 'targets'), [
+                dict(level=row['number'], required_min=0.25) for row in self.campaigns[key]['levels']
+            ])
+        self.save_contract()
+        self.frequency = self.root / 'frequency.txt'
+        self.frequency.write_text(''.join(f'{word} 1000\n' for word in words), encoding='utf-8')
+        config = installer.TOOLS / 'selection_config.json'
+        frequency = dict(sha256=sha(self.frequency), license='CC-BY-SA-3.0')
+        self.manifest.update({
+            field: self.contract['dictionary'][name] for name, field in package.CHECKS.items()
+        })
+        self.manifest.update(
+            schema='dictionary-provenance-v1', minLen=2, maxLen=dictionary.MAX_LEN, alphabet=dictionary.ALPHABET,
+            levels_source=dict(license='MIT', snapshot_sha256=self.manifest['sha256_levels_json']),
+            selection=dict(frequency_source=frequency),
+            word_familiarity=dict(file='word_familiarity.txt', sha256=sha(self.data / 'word_familiarity.txt'),
+                                  words_sha256=self.manifest['sha256_words_txt'], word_count=len(words),
+                                  config_file_sha256=sha(config), thresholds=thresholds_from(read_json(config)),
+                                  frequency_source=frequency, license='CC-BY-SA-3.0'),
+        )
+        _, self.approved = self.prepare_approved_fixture()
+        write(self.data / package.PAYLOAD, package.payload_document(
+            self.data, self.manifest, self.approved['payload_inputs_sha256']))
+        self.decision = self.root / package.DECISION
+        write(self.decision, dict(schema='multi-campaign-package-decision-v1', decision='approved',
+                                  approved_on='2026-12-01', payload_sha256=sha(self.data / package.PAYLOAD),
+                                  rights_contract_sha256=sha(self.contract_path), quality_diagnostics={}))
+
+    def seal(self):
+        manifest = package.derived_manifest(package.owner_inputs(self.data, self.contract_path))
+        write(self.manifest_path, manifest)
+        self.checksum()
+
+    def checksum(self):
+        names = {path.name for path in self.data.iterdir()} - {'SHA256SUMS'}
+        (self.data / 'SHA256SUMS').write_text(''.join(f'{sha(self.data / n)}  {n}\n' for n in sorted(names)))
+
+    def write_reports(self):
+        context = package.owner_inputs(self.data, self.contract_path)
+        for key in package.IDS:
+            item = package.campaign_input(context, key)
+            config = item.config
+            audit = validation.validate_editorial_campaign(item.campaign, item.profile, context.words,
+                                                          dict(animals=['кот', 'крот']), context.words)
+            samples = [dict(number=row['number'], source=level['word'], words=row['witness'])
+                       for level, row in zip(item.campaign['levels'], audit['levels'])]
+            stars = item.entry['max_stars']
+            audit.update(schema='campaign-validation-v1', mode='installed-runtime', status='valid', installable=True,
+                         jvm_checked=True, runtime_valid=True, unreachable=[], balance_deviations=[],
+                         parity_deviations=[], inputs=item.inputs, witnesses=samples,
+                         profile_sha256=campaign_profiles.digest(item.profile),
+                         jvm=dict(finale_reached=True, all_answer_stars=stars, witness_stars=stars,
+                                  r_combinations_checked=item.entry['levels']))
+            config['profile']['max_stars'] = stars
+            config['max_stars'] = stars
+            config['knowledge']['pool'] = 'familiar_dictionary_headwords_3plus'
+            quality = dict(
+                schema='campaign-simulation-report-v1', mode='approved-runtime', status='balanced',
+                runtime_valid=True, installable=True, campaign=item.campaign, config=config, validation=audit,
+                inputs=dict(item.inputs, campaign=item.inputs['candidate'], config=sha(simulation.CONFIG),
+                            frequency=sha(self.frequency), runtime_targets=item.entry['runtime_targets']['sha256'],
+                            campaign_profiles_sha256=campaign_profiles.profiles_file_sha256(),
+                            processors=runtime_processors()),
+                levels=[simulated_row(level, config) for level in item.campaign['levels']],
+            )
+            for kind, document in dict(validation=audit, quality=quality, witness=samples,
+                                       rights=self.approved['campaigns'][key]).items():
+                write(self.data / package.evidence_name(key, kind), document)
+
+
+class MultiCampaignPackageTest(PackageFixture):
+    def setUp(self):
+        super().setUp()
+        self.prepare_payload()
+        self.write_reports()
+        self.seal()
+        self.output = self.root / 'data'
+        self.backup = self.root / 'backup'
+        self.output.mkdir()
+        (self.output / 'manifest.json').write_bytes(b'{}\n')
+        (self.output / 'words.txt').write_bytes(b'old dictionary')
+        self.before = self.snapshot(self.output)
+
+    @staticmethod
+    def snapshot(directory):
+        return {p.name: p.read_bytes() for p in directory.iterdir()}
+
+    def install(self, **kwargs):
+        return installer.install(self.data, self.output, self.backup, contract_path=self.contract_path, **kwargs)
+
+    def rejected(self, pattern):
+        with self.assertRaisesRegex(ValueError, pattern):
+            self.install()
+        self.assertEqual(self.before, self.snapshot(self.output))
+        self.assertFalse(self.backup.exists())
+
+    def test_exact_package_dry_run_install_release_and_repeat(self):
+        before = self.snapshot(self.root / 'package')
+        self.assertEqual('dry-run', self.install(dry_run=True)['status'])
+        self.assertEqual(self.before, self.snapshot(self.output))
+        self.assertFalse(self.backup.exists())
+        self.assertFalse((self.root / '.data.publish.lock').exists())
+        self.assertEqual('installed', self.install()['status'])
+        self.assertEqual(before, self.snapshot(self.output))
+        self.assertEqual(self.before, {name: (self.backup / name).read_bytes() for name in self.before})
+        self.assertTrue(self.install(dry_run=True)['already_installed'])
+        installer.game.require_release_audit(self.output, contract_path=self.contract_path,
+                                             profile='normal15-all-stars-v1')
+        with self.assertRaisesRegex(ValueError, 'profile'):
+            installer.game.require_release_audit(self.output, contract_path=self.contract_path, profile=installer.PROFILE)
+        self.assertEqual('installed', self.install()['status'])
+
+    def test_missing_extra_and_corrupt_assets(self):
+        asset = self.data / 'owned_riddles_long20.json'
+        original = asset.read_bytes()
+        asset.unlink()
+        self.rejected('missing.*owned_riddles_long20')
+        asset.write_bytes(original)
+        extra = self.data / 'extra.json'
+        extra.write_bytes(b'{}')
+        self.checksum()
+        self.rejected('extra.*extra.json')
+        extra.unlink()
+        self.checksum()
+        asset.write_bytes(b'bad')
+        self.rejected('stale SHA-256.*owned_riddles_long20')
+        self.checksum()
+        self.rejected('exact approved texts')
+
+    def test_duplicate_id_path_or_legacy_alias(self):
+        original = read_json(self.manifest_path)
+        for field in ('id', 'campaign'):
+            with self.subTest(field=field):
+                manifest = read_json(self.manifest_path)
+                manifest['campaigns'][2][field] = manifest['campaigns'][0][field]
+                write(self.manifest_path, manifest)
+                self.checksum()
+                self.rejected('canonical projection')
+                write(self.manifest_path, original)
+        write(self.manifest_path, dict(original, campaign_source=original['campaigns'][1]['campaign']))
+        self.checksum()
+        self.rejected('legacy aliases')
+
+    def test_refuses_missing_or_stale_owner_approval_before_write(self):
+        decision = read_json(self.decision)
+        self.decision.unlink()
+        self.rejected('Missing MC-I01')
+        write(self.decision, dict(decision, payload_sha256='0' * 64))
+        self.rejected('canonical payload SHA-256')
+        write(self.decision, decision)
+        write(self.contract_path, dict(read_json(self.contract_path), profiles_sha256='0' * 64))
+        self.rejected('exact rights contract')
+
+    def test_refuses_preview_and_rehashed_stale_evidence(self):
+        path = self.data / 'validation_short10.json'
+        original = read_json(path)
+        write(path, dict(original, mode='candidate-preview', installable=False))
+        self.checksum()
+        self.rejected('Preview')
+        write(path, dict(original, inputs=dict(original['inputs'], payload_sha256='0' * 64)))
+        self.checksum()
+        self.rejected('Strict JVM validation')
+
+    def test_refuses_historical_diagnostic_and_forged_profile(self):
+        quality = self.data / 'quality_short10.json'
+        original = quality.read_bytes()
+        write(quality, dict(mode='gen05-diagnostic-owner-approved'))
+        self.checksum()
+        self.rejected('historical GEN-05')
+        quality.write_bytes(original)
+        profile = self.data / 'profile_short10.json'
+        write(profile, campaign_profiles.get('normal15-all-stars-v1'))
+        payload = read_json(self.data / package.PAYLOAD)
+        payload['campaigns'][0]['profile_input']['sha256'] = sha(profile)
+        write(self.data / package.PAYLOAD, payload)
+        write(self.decision, dict(read_json(self.decision), payload_sha256=sha(self.data / package.PAYLOAD)))
+        self.checksum()
+        self.rejected('checked registry')
+
+    def test_out_of_bounds_requires_new_exact_decision(self):
+        path = self.data / 'quality_short10.json'
+        quality = read_json(path)
+        level = self.campaigns['short10']['levels'][0]
+        quality['levels'][0] = simulated_row(level, quality['config'], succeeds=False)
+        quality.update(status='out_of_bounds', installable=False)
+        write(path, quality)
+        self.checksum()
+        self.rejected('exact new owner decision')
+        decision = read_json(self.decision)
+        decision['quality_diagnostics']['short10'] = dict(decision='accept-probability-deviation',
+                                                         report_sha256=sha(path), levels=[1])
+        write(self.decision, decision)
+        self.seal()
+        self.assertEqual('installed', self.install()['status'])
+        path = self.output / path.name
+        path.write_bytes(path.read_bytes() + b'\n')
+        with self.assertRaisesRegex(ValueError, 'stale SHA-256'):
+            installer.verify_installed(self.output, contract_path=self.contract_path)
+
+    def test_partial_failure_restores_old_bytes_and_removes_new_assets(self):
+        replace = os.replace
+        replacements = []
+
+        def fail(source, target):
+            if Path(target).parent == self.output and Path(source).name != 'restore.tmp':
+                replacements.append(Path(target).name)
+                if Path(target).name == 'manifest.json':
+                    raise OSError('injected')
+            return replace(source, target)
+
+        with patch.object(installer.game.os, 'replace', side_effect=fail):
+            with self.assertRaisesRegex(OSError, 'injected'):
+                self.install()
+        self.assertIn('owned_riddles_long20.json', replacements)
+        self.assertEqual(self.before, self.snapshot(self.output))
+        self.assertFalse(installer.game.publication_stage(self.output).exists())
+        self.assertEqual(self.before, {name: (self.backup / name).read_bytes() for name in self.before})
+        self.assertEqual('installed', self.install()['status'])
