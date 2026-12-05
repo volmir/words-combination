@@ -25,6 +25,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import com.example.sostavslova.BuildConfig
@@ -36,16 +38,18 @@ import com.example.sostavslova.core.HintEconomy
 import com.example.sostavslova.core.LevelAchievement
 import com.example.sostavslova.core.RussianPlural
 import com.example.sostavslova.data.LoadState
+import com.example.sostavslova.data.CampaignDescriptor
 import com.example.sostavslova.ui.components.Well
 import com.example.sostavslova.ui.components.AchievementIcon
 import com.example.sostavslova.ui.components.achievementName
 import com.example.sostavslova.ui.components.achievementCondition
+import com.example.sostavslova.ui.components.campaignLabel
 import com.example.sostavslova.ui.theme.WordsCardShape
 import com.example.sostavslova.ui.theme.LocalWordsPalette
 import java.util.Locale
 
 @Composable
-fun RulesScreen() {
+fun RulesScreen(campaigns: List<CampaignDescriptor> = emptyList()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -62,6 +66,19 @@ fun RulesScreen() {
                 stringResource(R.string.rules_title),
                 style = MaterialTheme.typography.titleLarge,
             )
+
+            if (campaigns.isNotEmpty()) {
+                Well(Modifier.testTag("rules_campaigns")) {
+                    Text(stringResource(R.string.campaigns_title), Modifier.semantics { heading() },
+                        style = MaterialTheme.typography.titleMedium)
+                    for (campaign in campaigns.sortedBy { it.levelCount }) {
+                        Text(campaignLabel(campaign), style = MaterialTheme.typography.bodyLarge)
+                    }
+                    if (campaigns.size > 1) {
+                        Text(stringResource(R.string.rules_campaigns_length), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
 
             Well {
                 Text(

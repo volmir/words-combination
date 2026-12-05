@@ -215,6 +215,11 @@ class MainScenariosUiTest {
         container.progressRepository.clearAll()
 
         compose.onNodeWithContentDescription("Открыть меню").performClick()
+        val campaign = hasTestTag("drawer_campaign_normal15") and hasText("Звёзды 0/52")
+        compose.waitUntil(10_000) { compose.onAllNodes(campaign).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(campaign).assertIsSelected().assertTextContains("Обычная (15)")
+        compose.onNodeWithTag("drawer_campaign_short10").assertDoesNotExist()
+        compose.onNodeWithTag("drawer_campaign_long20").assertDoesNotExist()
         compose.onNode(hasText("Карта уровней") and hasClickAction()).performClick()
 
         compose.waitUntil(10_000) {

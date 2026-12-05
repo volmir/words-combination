@@ -171,7 +171,7 @@ class RulesScreenTest {
             "Некоторые слова, закрепившиеся в языке, принимаются."
         compose.onNodeWithTag("rules_item_3").performScrollTo().assertTextEquals(item3)
         val item7 = "7. Подсказки открывают буквы ответов из ещё не выполненных заданий и в конце показывают ответ целиком. " +
-            "На уровне есть запас подсказок (на ранних этапах больше). " +
+            "Каждый уровень задаёт начальный запас подсказок. " +
             "Платные подсказки расходуют этот запас, но не уменьшают число заработанных звёзд. " +
             "За каждые 4 найденных слова от трёх букв добавляется одна подсказка. Первая буква ответа в загадке открывается бесплатно."
         compose.onNodeWithTag("rules_item_7").performScrollTo().assertTextEquals(item7)
@@ -185,6 +185,7 @@ class RulesScreenTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val container = AppContainer(context)
         val campaign = requireNotNull(runBlocking { container.levelsRepository.getCampaign() })
+        val descriptors = runBlocking { container.campaignRegistry.catalog().descriptors }
         assertEquals(15, campaign.levels.size)
         assertEquals(6, campaign.stages.size)
         assertEquals(52, campaign.maxStars)
@@ -192,14 +193,17 @@ class RulesScreenTest {
 
         compose.setContent {
             CompositionLocalProvider(LocalAppContainer provides container) {
-                WordsTheme { RulesScreen() }
+                WordsTheme { RulesScreen(descriptors) }
             }
         }
         assertAllTasksRequired()
         compose.onNodeWithTag("rules_item_6").performScrollTo().assertTextEquals(
-            "6. В игре ${campaign.levels.size} уровней, объединённых в шесть этапов. " +
-                "Финал и статус «Мастер» открываются за все звёзды игры.",
+            "6. Этапы служат для группировки уровней на карте. " +
+                "Финал и статус «Мастер» открываются за все звёзды выбранной кампании.",
         )
+        compose.onNodeWithText("Обычная (${campaign.levels.size})").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("rules_item_1").performScrollTo()
+            .assertTextContains("учитываются в общей статистике", substring = true)
     }
 
     private fun assertAllTasksRequired() {

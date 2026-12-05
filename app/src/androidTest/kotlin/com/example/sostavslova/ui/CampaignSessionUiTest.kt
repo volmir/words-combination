@@ -1,11 +1,22 @@
 package com.example.sostavslova.ui
 
+import android.content.res.Configuration
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.datastore.core.DataStore
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -20,6 +31,7 @@ import com.example.sostavslova.core.CampaignTask
 import com.example.sostavslova.data.CampaignAsset
 import com.example.sostavslova.data.CampaignContext
 import com.example.sostavslova.data.CampaignDescriptor
+import com.example.sostavslova.data.CampaignProgressSlot.LONG
 import com.example.sostavslova.data.CampaignProgressSlot.NORMAL
 import com.example.sostavslova.data.CampaignProgressSlot.SHORT
 import com.example.sostavslova.data.CampaignRiddleAsset
@@ -131,6 +143,123 @@ class CampaignSessionUiTest {
         compose.onNodeWithTag("game_screen").assertDoesNotExist()
         compose.runOnIdle { back.onBackPressed() }
         compose.onNodeWithTag("levels_screen").assertIsDisplayed()
+    }
+
+    @Test fun drawerSelectsInstalledCampaignAndKeepsSelectionUntilRetryCommits() = runTest {
+        val fixture = Fixture(shortLevels = 10, normalLevels = 15)
+        val normal = fixture.idle()
+        val short = fixture.short
+        val index = short.wordRepository.requireIndex()
+        fixture.progress.migrateCampaign(short.campaign, index, SHORT)
+        fixture.progress.submitCampaignAnswer(short.campaign, 1, "кот", index, slot = SHORT)
+
+        mount(fixture)
+        compose.onNodeWithTag("app_campaign_title").assertTextEquals("Обычная")
+        openFirstLevel()
+        compose.onNodeWithTag("app_campaign_title").assertTextEquals("Обычная")
+        compose.onNodeWithTag("app_menu").performClick()
+        val normalRow = compose.onNodeWithTag("drawer_campaign_normal15")
+        val shortRow = compose.onNodeWithTag("drawer_campaign_short10")
+        val longRow = compose.onNodeWithTag("drawer_campaign_long20")
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag("drawer_campaign_short10") and hasText("Звёзды 1/10"))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
+        shortRow.assertTextEquals("Короткая (10)", "Звёзды 1/10").assertIsNotSelected()
+        longRow.performScrollTo().assertTextEquals("Длинная (20)", "Звёзды 0/20").assertIsNotSelected()
+        normalRow.performScrollTo().assertTextEquals("Обычная (15)", "Звёзды 0/15").assertIsSelected()
+            .performClick()
+        assertSame(normal, fixture.selection.state.value.session)
+        assertFalse(fixture.selection.state.value.busy)
+
+        val release = CompletableDeferred<Unit>()
+        requireNotNull(fixture.selection.tryStartOperation(normal, scope) { release.await() })
+        fixture.failShort.set(true)
+        try {
+            shortRow.performScrollTo().performClick()
+            shortRow.assertIsNotEnabled().assertIsNotSelected()
+            normalRow.assertIsNotEnabled().assertIsSelected()
+            longRow.assertIsNotEnabled()
+            assertSame(normal, fixture.selection.state.value.session)
+        } finally {
+            release.complete(Unit)
+        }
+        assertSame(normal, fixture.idle())
+        compose.onNodeWithTag("drawer_campaign_error").performScrollTo().assertIsDisplayed()
+        normalRow.assertIsSelected()
+        fixture.failShort.set(false)
+        compose.onNodeWithTag("drawer_campaign_retry").performScrollTo().performClick()
+        assertEquals(SHORT, fixture.idle().context.progressSlot)
+        awaitTag("level_card_2")
+        compose.onNodeWithTag("level_card_2").assertIsDisplayed()
+        compose.onNodeWithTag("game_screen").assertDoesNotExist()
+        compose.onNodeWithTag("app_campaign_title").assertTextEquals("Короткая")
+
+        compose.onNodeWithTag("app_menu").performClick()
+        shortRow.assertIsSelected()
+        compose.onNodeWithText("Статистика").performScrollTo().performClick()
+        awaitTag("stats_summary")
+        compose.onNodeWithTag("app_campaign_title").assertTextEquals("Короткая")
+        compose.onNodeWithTag("app_menu").performClick()
+        compose.onNodeWithText("Правила").performScrollTo().performClick()
+        compose.onNodeWithTag("rules_campaigns").assertIsDisplayed()
+        compose.onNode(hasText("Длинная (20)") and hasAnyAncestor(hasTestTag("rules_campaigns")))
+            .assertIsDisplayed()
+    }
+
+    @Test fun campaignsRemainReachableInDarkThemeAtLargeFontAndSmallSize() = runTest {
+        val fixture = Fixture(shortLevels = 10, normalLevels = 15)
+        fixture.idle()
+        compose.setContent {
+            val configuration = Configuration(LocalConfiguration.current).apply {
+                uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_YES
+            }
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, 2f),
+                LocalConfiguration provides configuration,
+            ) {
+                WordsTheme {
+                    Box(Modifier.size(320.dp, 480.dp)) { WordsApp(fixture.selection, fixture.progress) }
+                }
+            }
+        }
+        awaitTag("level_card_1")
+        compose.dismissWelcomeIfShown()
+        compose.onNodeWithTag("app_menu").performClick()
+        for (key in listOf("short10", "normal15", "long20")) {
+            val rowTag = "drawer_campaign_$key"
+            compose.onNodeWithTag(rowTag).performScrollTo().assertIsDisplayed().assertIsEnabled()
+            val textNodes = compose.onAllNodes(
+                hasAnyAncestor(hasTestTag(rowTag)) and
+                    SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),
+                useUnmergedTree = true,
+            )
+            textNodes.assertCountEquals(2)
+            for (index in 0..1) {
+                textNodes[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { readLayout ->
+                    val layouts = mutableListOf<TextLayoutResult>()
+                    assertTrue(readLayout(layouts))
+                    layouts.forEach { assertTextLayoutFits(it, rowTag) }
+                }
+            }
+        }
+        compose.onNodeWithTag("drawer_campaign_long20").performClick()
+        assertEquals(LONG, fixture.idle().context.progressSlot)
+        awaitTag("level_card_1")
+        compose.onNodeWithTag("app_campaign_title").assertTextEquals("Длинная").assertIsDisplayed()
+    }
+
+    @Test fun unavailableSavedSelectionOffersOnlyInstalledCampaign() = runTest {
+        val restorationGate = CompletableDeferred<Unit>()
+        val fixture = Fixture(normalOnly = true, restorationGate = restorationGate)
+        fixture.progress.setActiveCampaignSlot(LONG)
+        restorationGate.complete(Unit)
+        eventually { fixture.selection.state.first { it.error != null } }
+        compose.setContent { WordsTheme { WordsApp(fixture.selection, fixture.progress) } }
+        compose.onNodeWithText("Длинная (20)").assertDoesNotExist()
+        compose.onNodeWithText("Обычная (1)").assertIsDisplayed().performClick()
+        assertEquals(NORMAL, fixture.idle().context.progressSlot)
+        awaitTag("level_card_1")
     }
 
     @Test fun switchDismissesExitDialogFromPreviousMap() = runTest {
@@ -275,7 +404,12 @@ class CampaignSessionUiTest {
     private suspend fun <T> eventually(block: suspend () -> T): T =
         withContext(Dispatchers.Default) { withTimeout(10_000) { block() } }
 
-    private inner class Fixture(shortLevels: Int = 1) {
+    private inner class Fixture(
+        shortLevels: Int = 1,
+        normalLevels: Int = 1,
+        normalOnly: Boolean = false,
+        restorationGate: CompletableDeferred<Unit>? = null,
+    ) {
         val failShort = AtomicBoolean()
         val pauseNormalFinale = AtomicBoolean()
         val normalFinaleWritten = CompletableDeferred<Unit>()
@@ -300,14 +434,19 @@ class CampaignSessionUiTest {
                 }
             })
             val words = WordRepository({ "кот\nкрот\nкарта" })
-            val normal = context(NORMAL.campaignKey, "картотека", "Загадка А", 1, words)
+            val normal = context(NORMAL.campaignKey, "картотека", "Загадка А", normalLevels, words)
             short = context(SHORT.campaignKey, "электрокарта", "Загадка Б", shortLevels, words)
+            val long = context(LONG.campaignKey, "термокарта", "Загадка В", 20, words)
+            val installed = (if (normalOnly) listOf(normal) else listOf(short, normal, long))
+                .associateBy { it.descriptor.key }
             selection = CampaignSelectionCoordinator(scope,
-                loadInstalled = { listOf(normal.descriptor, short.descriptor) },
+                loadInstalled = {
+                    restorationGate?.await()
+                    installed.values.map { it.descriptor }
+                },
                 loadContext = { key ->
-                    if (key == NORMAL.campaignKey) normal
-                    else if (failShort.get()) throw IOException("Synthetic load failure")
-                    else short
+                    if (key == SHORT.campaignKey && failShort.get()) throw IOException("Synthetic load failure")
+                    installed.getValue(key)
                 },
                 progress = progress)
         }
@@ -325,7 +464,7 @@ class CampaignSessionUiTest {
             val levels = (1..count).map { number ->
                 val task = if (number == 1) CampaignTask.T4("task-1", listOf("кот"))
                     else CampaignTask.T1("task-$number", 1)
-                val word = if (number == 1) source else "электрокарта" + ('а' + number)
+                val word = if (number == 1) source else source + ('а' + number)
                 CampaignLevel(number, word, null, 1, listOf(task))
             }
             val descriptor = CampaignDescriptor(key, "fixture", "campaign_$key", count, count,

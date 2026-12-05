@@ -105,7 +105,7 @@ internal fun WordsNavHost(
                 if (canLeave(entry)) navController.returnToLevels()
             }
         }
-        composable(Destination.Rules.route) { RulesScreen() }
+        composable(Destination.Rules.route) { RulesScreen(selected.installed) }
         composable(Destination.About.route) { AboutScreen() }
     }
     BackHandler(enabled = !enabled) { }

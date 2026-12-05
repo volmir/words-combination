@@ -2,6 +2,7 @@ package com.example.sostavslova.data
 
 import androidx.annotation.StringRes
 import com.example.sostavslova.R
+import com.example.sostavslova.core.CampaignRules
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -12,7 +13,13 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -79,6 +86,13 @@ class CampaignSelectionCoordinator internal constructor(
 
     internal fun acceptsActions(session: CampaignSession): Boolean =
         state.value.let { it.session === session && !it.busy }
+
+    internal fun observeStars(session: CampaignSession, descriptor: CampaignDescriptor) = flow<Int?> {
+        val context = if (descriptor == session.context.descriptor) session.context else loadContext(descriptor.key)
+        emitAll(progress.observeCampaignProgress(context.progressSlot).map { saved ->
+            context.campaign.levels.sumOf { CampaignRules.stars(it, saved) }
+        })
+    }.catch { emit(null) }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     /** Принятие и регистрация операции происходят под тем же замком, что и приём смены. */
     fun tryStartOperation(

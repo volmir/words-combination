@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
@@ -53,8 +55,8 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.sostavslova.R
+import com.example.sostavslova.data.CampaignSelectionState
 import com.example.sostavslova.data.CampaignSelectionCoordinator
-import com.example.sostavslova.data.CampaignSelectionError
 import com.example.sostavslova.data.CampaignSession
 import com.example.sostavslova.data.ProgressRepository
 import com.example.sostavslova.di.appContainer
@@ -63,6 +65,8 @@ import com.example.sostavslova.nav.WordsNavHost
 import com.example.sostavslova.nav.returnToLevels
 import com.example.sostavslova.ui.components.WordsDrawer
 import com.example.sostavslova.ui.components.WordsTopBar
+import com.example.sostavslova.ui.components.campaignLabel
+import com.example.sostavslova.ui.components.titleResource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -85,9 +89,20 @@ internal fun WordsApp(selection: CampaignSelectionCoordinator, progress: Progres
         Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
             val error = selected.error
             if (error == null) CircularProgressIndicator()
-            else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            else Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 Text(stringResource(error.message))
-                TextButton(onClick = selection::retry) { Text(stringResource(R.string.retry)) }
+                if (error.message == R.string.campaign_selection_unknown_saved) {
+                    for (campaign in selected.installed.sortedBy { it.levelCount }) {
+                        TextButton(onClick = {
+                            if (!selection.state.value.busy) selection.select(campaign.key)
+                        }) { Text(campaignLabel(campaign)) }
+                    }
+                } else {
+                    TextButton(onClick = selection::retry) { Text(stringResource(R.string.retry)) }
+                }
             }
         }
         return
@@ -105,7 +120,7 @@ internal fun WordsApp(selection: CampaignSelectionCoordinator, progress: Progres
         CompositionLocalProvider(LocalContext provides controllerContext) {
             val navController = rememberNavController()
             CompositionLocalProvider(LocalContext provides context) {
-                WordsSessionApp(navController, navOwner, session, selection, progress, selected.busy, selected.error)
+                WordsSessionApp(navController, navOwner, session, selection, progress, selected)
             }
         }
     }
@@ -136,9 +151,10 @@ private fun WordsSessionApp(
     session: CampaignSession,
     selection: CampaignSelectionCoordinator,
     progress: ProgressRepository,
-    switching: Boolean,
-    selectionError: CampaignSelectionError?,
+    selected: CampaignSelectionState,
 ) {
+    val switching = selected.busy
+    val selectionError = selected.error
     val context = LocalContext.current
     val exit: ExitViewModel = viewModel(factory = viewModelFactory {
         initializer { ExitViewModel(createSavedStateHandle(), progress::awaitSaved) }
@@ -156,14 +172,34 @@ private fun WordsSessionApp(
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
 
-    val inLevel = backStackEntry?.destination?.route == Destination.Game.route
+    val route = backStackEntry?.destination?.route
+    val inLevel = route == Destination.Game.route
+    val showCampaignTitle = inLevel || route == Destination.Levels.route || route == Destination.Stats.route
+    val drawerVisible = drawerState.isOpen || drawerState.targetValue == DrawerValue.Open
 
     ModalNavigationDrawer(
         drawerState = drawerState,
         gesturesEnabled = !inLevel && !switching,
         drawerContent = {
+            val stars = if (drawerVisible) selected.installed.associate { descriptor ->
+                key(descriptor.key) {
+                    val counts = remember(selection, session, descriptor) { selection.observeStars(session, descriptor) }
+                    descriptor.key to counts.collectAsStateWithLifecycle(initialValue = null).value
+                }
+            } else emptyMap()
             WordsDrawer(
-                backStackEntry?.destination?.route,
+                route,
+                campaigns = selected.installed,
+                activeCampaignKey = session.context.descriptor.key,
+                stars = stars,
+                switching = switching,
+                selectionError = selectionError.takeIf { drawerVisible },
+                onSelectCampaign = { campaignKey ->
+                    if (campaignKey != session.context.descriptor.key && selection.acceptsActions(session)) {
+                        selection.select(campaignKey)
+                    }
+                },
+                onRetrySelection = selection::retry,
                 onExit = {
                     if (selection.acceptsActions(session)) {
                         exit.open()
@@ -187,7 +223,7 @@ private fun WordsSessionApp(
         content = {
             Scaffold(
                 snackbarHost = {
-                    if (selectionError != null) Snackbar(action = {
+                    if (selectionError != null && !drawerVisible) Snackbar(action = {
                         TextButton(onClick = selection::retry) { Text(stringResource(R.string.retry)) }
                     }) {
                         Text(stringResource(selectionError.message))
@@ -195,17 +231,23 @@ private fun WordsSessionApp(
                         Text(stringResource(R.string.exit_press_back_again))
                     }
                 },
-                topBar = { WordsTopBar(onBack = if (inLevel) ({
-                    if (selection.acceptsActions(session)) navController.returnToLevels()
-                }) else null) {
-                    if (selection.acceptsActions(session)) scope.launch { drawerState.open() }
-                } },
+                topBar = {
+                    WordsTopBar(
+                        onBack = if (inLevel) ({
+                            if (selection.acceptsActions(session)) navController.returnToLevels()
+                        }) else null,
+                        campaignTitle = session.context.descriptor.titleResource().takeIf { showCampaignTitle },
+                        enabled = !switching,
+                    ) {
+                        if (selection.acceptsActions(session)) scope.launch { drawerState.open() }
+                    }
+                },
             ) { innerPadding ->
                 CompositionLocalProvider(LocalViewModelStoreOwner provides navOwner) {
                     WordsNavHost(
                         navController, session, selection, progress,
                         Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
-                        gameObscured = drawerState.isOpen || drawerState.targetValue == DrawerValue.Open,
+                        gameObscured = drawerVisible,
                         gameBlockingDialog = exitState.dialog,
                     )
                 }

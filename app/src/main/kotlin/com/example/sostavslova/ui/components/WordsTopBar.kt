@@ -1,6 +1,7 @@
 package com.example.sostavslova.ui.components
 
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,7 +27,12 @@ import com.example.sostavslova.R
 import com.example.sostavslova.ui.theme.LocalWordsPalette
 
 @Composable
-fun WordsTopBar(onBack: (() -> Unit)? = null, onOpenMenu: () -> Unit) {
+fun WordsTopBar(
+    onBack: (() -> Unit)? = null,
+    @androidx.annotation.StringRes campaignTitle: Int? = null,
+    enabled: Boolean = true,
+    onOpenMenu: () -> Unit,
+) {
     Surface(color = LocalWordsPalette.current.navbar, contentColor = LocalWordsPalette.current.navbarActive) {
         Row(
             modifier = Modifier.fillMaxWidth()
@@ -34,20 +40,27 @@ fun WordsTopBar(onBack: (() -> Unit)? = null, onOpenMenu: () -> Unit) {
                 .heightIn(min = 64.dp).padding(horizontal = 4.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack ?: onOpenMenu, modifier = Modifier.size(48.dp).testTag(if (onBack != null) "game_back" else "app_menu")) {
+            IconButton(onClick = onBack ?: onOpenMenu, enabled = enabled,
+                modifier = Modifier.size(48.dp).testTag(if (onBack != null) "game_back" else "app_menu")) {
                 Icon(painterResource(if (onBack != null) R.drawable.ic_arrow_back else R.drawable.ic_menu),
                     stringResource(if (onBack != null) R.string.back_to_levels else R.string.open_menu))
             }
             if (onBack != null) {
-                IconButton(onClick = onOpenMenu, modifier = Modifier.size(48.dp).testTag("app_menu")) {
+                IconButton(onClick = onOpenMenu, enabled = enabled, modifier = Modifier.size(48.dp).testTag("app_menu")) {
                     Icon(painterResource(R.drawable.ic_menu), stringResource(R.string.open_menu))
                 }
             }
-            Text(
-                stringResource(R.string.top_bar_title),
-                modifier = Modifier.weight(1f).padding(end = 12.dp).testTag("app_title"),
-                style = MaterialTheme.typography.titleMedium,
-            )
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                if (onBack == null || campaignTitle == null) {
+                    Text(stringResource(R.string.top_bar_title), Modifier.testTag("app_title"),
+                        style = MaterialTheme.typography.titleMedium)
+                }
+                if (campaignTitle != null) {
+                    Text(stringResource(campaignTitle), Modifier.testTag("app_campaign_title"),
+                        style = if (onBack == null) MaterialTheme.typography.bodyMedium
+                        else MaterialTheme.typography.titleMedium)
+                }
+            }
         }
     }
 }

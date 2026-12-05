@@ -41,7 +41,10 @@ class ComponentInteractionTest {
         compose.onNodeWithText("Поиск слов").assertDoesNotExist()
         compose.onNodeWithText("Словарь").assertDoesNotExist()
         compose.runOnIdle {
-            assertEquals(setOf("levels", "level/{index}", "time", "rules", "about"), Destination.entries.map { it.route }.toSet())
+            assertEquals(
+                setOf("levels", "level/{campaignKey}/{index}", "time", "rules", "about"),
+                Destination.entries.map { it.route }.toSet(),
+            )
         }
     }
 
