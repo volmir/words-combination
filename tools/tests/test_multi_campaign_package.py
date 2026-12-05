@@ -1,7 +1,10 @@
 """Synthetic three-campaign installation, corruption and rollback."""
+from copy import deepcopy
 import json
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
 from unittest.mock import patch
 
 from tools.tests.test_multi_campaign_owned_hints import MultiCampaignOwnedHintsFixture, write
@@ -25,6 +28,54 @@ def simulated_row(level, config, *, succeeds=True):
                              'answer_shown', 'riddle_attempts'), 0)
     return dict(simulation.summarize(level, histogram, actions, config),
                 p_no_hints=simulation.estimate(0, config['runs']))
+
+
+class ProtectedNormalTest(TestCase):
+    def test_only_approved_t6_changes_pass_the_production_check(self):
+        stage = dict(number=1, firstLevel=10, lastLevel=14)
+        ten = dict(number=10, word='пуэрториканец', requiredStars=1, initialHintBudget=4,
+                   excludedHintTargets=[],
+                   tasks=[dict(type='T6', n=2, words=['енот', 'кит', 'кот', 'крот', 'рак', 'ротан'])])
+        fourteen = dict(number=14, word='контрабандист', requiredStars=1, initialHintBudget=3,
+                        excludedHintTargets=['кантор'],
+                        tasks=[dict(type='T6', n=4, words=['акробат', 'артистка', 'бариста', 'бортник'])])
+        original = dict(stages=[dict(stage, name='Разминка')], levels=[
+            dict(level, stage=1, maxStars=1, achievementBaseline={}) for level in (ten, fourteen)
+        ])
+        approved = dict(stages=[dict(stage, titleKey='stage_warmup')], levels=deepcopy([ten, fourteen]))
+        approved['levels'][0]['tasks'][0]['words'] = ['енот', 'крот']
+        approved['levels'][0]['excludedHintTargets'] = ['кит', 'кот', 'рак', 'ротан']
+        approved['levels'][1]['tasks'][0]['words'] = ['акробат', 'бариста', 'баритон', 'бортник']
+        approved['levels'][1]['excludedHintTargets'] = ['артистка', 'кантор']
+        riddles = {'утро': 'Пример текста'}
+        legacy = '0' * 64
+        manifest = dict(sha256_levels_json=legacy)
+
+        with TemporaryDirectory() as temp:
+            review = Path(temp)
+            candidate = review / 'campaign.json'
+            riddle_asset = review / 'owned_riddles.json'
+            write(review / 'normal-baseline.json', dict(campaign=original, ownedRiddles=riddles))
+            write(review / 'hashes.json', {'data': {'data/levels.json': legacy}})
+            write(candidate, approved)
+            write(riddle_asset, riddles)
+            with patch.object(package, 'REVIEW', review):
+                package.verify_protected_normal(review, manifest)
+                for index, field, value in ((0, 'tasks', ten['tasks']),
+                                            (1, 'excludedHintTargets', fourteen['excludedHintTargets']),
+                                            (1, 'initialHintBudget', 4)):
+                    with self.subTest(field=field):
+                        changed = deepcopy(approved)
+                        changed['levels'][index][field] = value
+                        write(candidate, changed)
+                        with self.assertRaisesRegex(ValueError, 'Ordinary campaign differs'):
+                            package.verify_protected_normal(review, manifest)
+                write(candidate, approved)
+                with self.assertRaisesRegex(ValueError, 'Legacy levels differ'):
+                    package.verify_protected_normal(review, dict(sha256_levels_json='1' * 64))
+                write(riddle_asset, {'утро': 'Другой текст'})
+                with self.assertRaisesRegex(ValueError, 'Ordinary campaign differs'):
+                    package.verify_protected_normal(review, manifest)
 
 
 class PackageFixture(MultiCampaignOwnedHintsFixture):

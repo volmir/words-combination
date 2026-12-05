@@ -251,8 +251,18 @@ def verify_protected_normal(directory, manifest):
         level['maxStars'] = len(level['tasks'])
     if 'maxStars' in actual:
         actual.pop('maxStars')
+    # Apply the two T6 changes approved in MC-I01 to the historical snapshot.
+    approved_t6_changes = {
+        10: ({'кит', 'кот', 'рак', 'ротан'}, set()),
+        14: ({'артистка'}, {'баритон'}),
+    }
     for level in expected['levels']:
         del level['achievementBaseline']
+        if level['number'] in approved_t6_changes:
+            removed, added = approved_t6_changes[level['number']]
+            task, = (task for task in level['tasks'] if task['type'] == 'T6')
+            task['words'] = sorted((set(task['words']) - removed) | added)
+            level['excludedHintTargets'] = sorted(set(level['excludedHintTargets']) | removed)
     if (not exact(actual, expected)
             or not exact(read_json(directory / 'owned_riddles.json'), baseline['ownedRiddles'])):
         raise ValueError('Ordinary campaign differs from the accepted content and budgets')
