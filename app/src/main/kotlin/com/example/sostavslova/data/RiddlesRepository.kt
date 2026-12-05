@@ -12,7 +12,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.security.MessageDigest
 
 fun interface RiddlesRepository {
     /** Missing or invalid mandatory content fails loading; never substitutes another clue. */
@@ -28,21 +27,26 @@ class JsonRiddlesRepository(
     private val mutex = Mutex()
     private var cached: Map<String, String>? = null
 
-    override suspend fun textFor(word: String): String = withContext(Dispatchers.IO) {
+    override suspend fun textFor(word: String): String =
+        requireNotNull(texts()[Alphabet.normalize(word)]) { "Missing approved riddle" }
+
+    internal suspend fun validateCount(expectedCount: Int) {
+        require(texts().size == expectedCount) { "Riddle count differs from the catalog" }
+    }
+
+    private suspend fun texts(): Map<String, String> = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val texts = cached ?: run {
+            cached ?: run {
                 val expectedTargets = requireNotNull(readCampaign()).levels
                     .flatMap { it.tasks.filterIsInstance<CampaignTask.T4>() }
                     .flatMap { it.targets }.toSet()
                 parse(readAsset(), expectedTargets).also { cached = it }
             }
-            requireNotNull(texts[Alphabet.normalize(word)]) { "Missing approved riddle" }
         }
     }
 
     private fun parse(bytes: ByteArray, expectedTargets: Set<String>): Map<String, String> {
-        val sha = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-        require(expectedSha256.isNotEmpty() && sha == expectedSha256) { "Riddle asset SHA mismatch" }
+        require(sha256(bytes) == expectedSha256) { "Riddle asset SHA mismatch" }
         val raw = bytes.decodeToString(throwOnInvalidSequence = true)
         val value = Json.parseToJsonElement(raw).jsonObject
         require(value.keys == setOf("schema", "version", "license", "riddles"))

@@ -3,6 +3,7 @@ package com.example.sostavslova.di
 import android.content.Context
 import com.example.sostavslova.data.jsonstore.PreferenceDataStoreFactory
 import com.example.sostavslova.BuildConfig
+import com.example.sostavslova.data.CampaignRegistry
 import com.example.sostavslova.data.RiddlesRepository
 import com.example.sostavslova.data.LevelsRepository
 import com.example.sostavslova.data.ProgressRepository
@@ -35,18 +36,24 @@ class AppContainer(
         readWords = { readAsset("words.txt") },
         readFamiliarity = { readAsset("word_familiarity.txt") },
     )
-    val levelsRepository = LevelsRepository(
-        readCampaign = readCampaign ?: {
-            // Check presence separately: an existing but unreadable/damaged v2 must never become v1.
-            if ("campaign.json" in appContext.assets.list("").orEmpty()) readAsset("campaign.json") else null
-        },
-        expectedCampaignSha256 = if (readCampaign == null) BuildConfig.CAMPAIGN_SHA256.takeIf { it.isNotBlank() } else null,
-        productionProfile = if (readCampaign == null) BuildConfig.CAMPAIGN_PROFILE else null,
+    val campaignRegistry = CampaignRegistry(
+        readAsset = ::readAssetBytes,
+        expectedCatalogSha256 = BuildConfig.CAMPAIGN_CATALOG_SHA256,
+        wordRepository = wordRepository,
     )
-    val riddlesRepository: RiddlesRepository = riddles ?: JsonRiddlesRepository(
-        readAsset = { appContext.assets.open("owned_riddles.json").use { it.readBytes() } },
-        readCampaign = levelsRepository::getCampaign,
-    )
+    val levelsRepository = if (readCampaign == null) {
+        LevelsRepository(load = { campaignRegistry.defaultContext().campaign })
+    } else {
+        LevelsRepository(readCampaign = readCampaign)
+    }
+    val riddlesRepository: RiddlesRepository = riddles ?: if (readCampaign == null) {
+        RiddlesRepository { word -> campaignRegistry.defaultContext().riddlesRepository.textFor(word) }
+    } else {
+        JsonRiddlesRepository(
+            readAsset = { readAssetBytes("owned_riddles.json") },
+            readCampaign = levelsRepository::getCampaign,
+        )
+    }
 
     private val storeDirectory = File(appContext.filesDir, "datastore")
     private val oldProgressFile = File(storeDirectory, "progress.preferences_pb")
@@ -83,6 +90,9 @@ class AppContainer(
     suspend fun awaitSaved() {
         progressRepository.awaitSaved()
     }
+
+    private fun readAssetBytes(name: String): ByteArray =
+        appContext.assets.open(name).use { it.readBytes() }
 
     private fun readAsset(name: String): String =
         appContext.assets.open(name).bufferedReader(Charsets.UTF_8).use { it.readText() }

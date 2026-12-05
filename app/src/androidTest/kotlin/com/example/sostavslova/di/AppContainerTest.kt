@@ -60,6 +60,20 @@ class AppContainerTest {
         assertEquals(15, campaign.levels.size)
         assertEquals(52, campaign.maxStars)
         assertEquals(BuildConfig.CAMPAIGN_SHA256, campaign.contentSha256)
+        val catalog = container.campaignRegistry.catalog()
+        val campaignContext = container.campaignRegistry.defaultContext()
+        assertEquals("normal15", catalog.defaultKey)
+        assertSame(campaign, campaignContext.campaign)
+        assertSame(container.wordRepository, campaignContext.wordRepository)
+        assertEquals(
+            campaignContext.riddlesRepository.textFor("бумага"),
+            container.riddlesRepository.textFor("бумага"),
+        )
+        if (BuildConfig.CAMPAIGN_PROFILE == "short15-all-stars-v1") {
+            assertEquals(listOf("normal15"), catalog.descriptors.map { it.key })
+            val error = runCatching { container.campaignRegistry.context("short10") }.exceptionOrNull()
+            assertTrue(error is IllegalArgumentException && error.message.orEmpty().contains("not installed"))
+        }
         container.wordRepository.ensureLoaded()
         assertTrue((container.wordRepository.state.value as LoadState.Ready).wordCount > 0)
     }
