@@ -299,19 +299,18 @@ class CampaignJourneyUiTest {
         toMap(); open(2); answer("трек", 5)
         toMap(); open(3); answer("кот", 6)
         assertFalse(saved().finaleReached)
-        // Финальный ответ открывает модальный диалог и отключает ввод.
-        enter("крот")
-        awaitTag("level_finale_dialog")
+        // Старый порог 2/3 сохраняется для карты, но победного события нет.
+        answer("крот", 7)
         val pending = saved()
         assertEquals(2, pending.levels.getValue("электрокарта").completedTaskIds.size)
-        assertTrue(pending.finaleReached); assertFalse(pending.finaleShown)
+        assertTrue(pending.finaleReached)
+        assertFalse(pending.finaleShown)
         assertFalse(CampaignRules.summary(campaign, pending).isMaster)
+        compose.onNodeWithTag("level_finale_dialog").assertDoesNotExist()
         restart()
         assertEquals(pending, saved())
-        openFinaleLevel()
-        compose.onNodeWithText("Звёзды: 7 из 8").assertExists()
-        compose.onNodeWithText("Продолжить поиск слов").performScrollTo().performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("level_finale_dialog").fetchSemanticsNodes().isEmpty() }
+        open(3)
+        compose.onNodeWithTag("level_finale_dialog").assertDoesNotExist()
         answer("карта", 8); answer("река", 9)
         val master = saved()
         assertTrue(CampaignRules.summary(campaign, master).isMaster)
@@ -330,11 +329,6 @@ class CampaignJourneyUiTest {
         compose.onNodeWithTag("level_finale_dialog").assertDoesNotExist()
     }
 
-    private fun openFinaleLevel() {
-        compose.onNodeWithTag("levels_grid").performScrollToNode(hasTestTag("level_card_3"))
-        compose.onNodeWithTag("level_card_3").performClick()
-        awaitTag("level_finale_dialog")
-    }
 
     @Test fun closedDeepLinkUsesInjectedCampaignWithoutChangingProgress() = runTest {
         begin()

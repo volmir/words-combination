@@ -354,7 +354,7 @@ class StatsScreenTest {
         }
         compose.onNodeWithTag("stats_screen").performScrollToKey("stats_data_section")
         compose.onNodeWithTag("stats_data_heading").assertTextEquals("Данные")
-        compose.onNodeWithTag("stats_reset_button").assertTextEquals("Начать заново")
+        compose.onNodeWithTag("stats_reset_button").assertTextEquals("Начать кампанию «Обычная» заново")
     }
 
     @Test fun ungroupedStatisticsShowsAllRowsAndKeepsExpansion() {
@@ -368,6 +368,18 @@ class StatsScreenTest {
         compose.onNodeWithTag("stats_toggle_15").performScrollTo().performClick()
         compose.onNodeWithTag("stats_hints_15", useUnmergedTree = true)
             .assertTextEquals("Подсказок использовано: 19")
+    }
+
+    @Test fun untitledGroupsKeepAllLevelRows() {
+        val grouped = statistics()
+        val untitled = grouped.copy(stages = grouped.stages.map { it.copy(stage = it.stage.copy(titleKey = null)) })
+        compose.setContent { WordsTheme { StatsScreen(StatsUiState(loading = false, statistics = untitled)) } }
+
+        compose.onNodeWithTag("stats_stage_1").assertDoesNotExist()
+        for (row in untitled.levels) {
+            compose.onNodeWithTag("stats_screen").performScrollToKey("stats_level_${row.number}")
+            compose.onNodeWithTag("stats_row_${row.number}").assertExists()
+        }
     }
 
     @Test fun loadingReadErrorAndUnavailableCampaignDoNotPretendToBeZero() {
@@ -418,10 +430,10 @@ class StatsScreenTest {
 
         compose.onNodeWithTag("stats_reset_dialog")
             .assertIsDisplayed()
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Начать заново?"))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Начать кампанию «Обычная» заново?"))
         compose.onNodeWithTag("stats_reset_dialog_message")
             .assertIsDisplayed()
-            .assertTextEquals("Весь прогресс и найденные слова будут удалены. Это нельзя отменить.")
+            .assertTextEquals("Прогресс кампании «Обычная» и найденные в ней слова будут удалены. Это нельзя отменить.")
         compose.onNodeWithTag("stats_reset_cancel").assertIsDisplayed()
         compose.onNodeWithTag("stats_reset_confirm").assertIsDisplayed()
 

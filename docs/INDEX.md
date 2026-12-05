@@ -31,6 +31,7 @@
 | `multi_campaign/MC-D06.md` | проверка достижимости и симуляция 45 уровней в staging | — |
 | `multi_campaign/BALANCE.md` | сравнение нагрузки, свидетель-наборов и диагностических отклонений трёх кампаний | — |
 | `multi_campaign/MC-P03.md` | проверенный каталог и синхронизация assets в Gradle | — |
+| `multi_campaign/MC-S05.md` | статистика, локальный сброс, финал и перенос прогресса | `SPEC.md` |
 | `dictionary_campaign_review/INT-03.md` | установка и проверка текущего пакета | — |
 | `dictionary_campaign_review/BAL-08.md` | проверка полного маршрута и интерфейса установленной кампании | — |
 | `dictionary_campaign_review/INT-04.md` | воспроизводимость и регрессии текущего пакета | — |

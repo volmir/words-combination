@@ -15,6 +15,7 @@ import com.example.sostavslova.core.CampaignLevelProgress
 import com.example.sostavslova.core.CampaignProgress
 import com.example.sostavslova.core.CampaignProgressReconciler
 import com.example.sostavslova.core.CampaignRules
+import com.example.sostavslova.core.CampaignSummary
 import com.example.sostavslova.core.CampaignTask
 import com.example.sostavslova.core.CurrentCampaignLevel
 import com.example.sostavslova.core.GameState
@@ -75,7 +76,10 @@ data class CampaignAnswerUpdate(
     val levelProgress: CampaignLevelProgress,
     /** Только что выданные достижения в порядке показа: номер уровня и вид. */
     val newAchievements: List<Pair<Int, LevelAchievement>> = emptyList(),
+    val victory: CampaignVictory? = null,
 )
+
+data class CampaignVictory(val summary: CampaignSummary, val earnedAchievements: Int)
 
 class ProgressRepository(
     private val dataStore: DataStore<Preferences>,
@@ -414,13 +418,25 @@ class ProgressRepository(
                 newAchievements = LevelAchievement.active.filter { it in fresh }.map { level.number to it }
             }
         }
+        val reachedFinale = next.finaleReached && !saved.finaleReached
+        val levelPassedNow = submitted.result == AnswerResult.CORRECT &&
+            !CampaignRules.isPassed(current.level, saved) && CampaignRules.isPassed(current.level, finalState)
+        val victory = if (reachedFinale && levelPassedNow &&
+            campaign.levels.all { it.requiredStars == it.maxStars }
+        ) {
+            val summary = CampaignRules.summary(campaign, finalState)
+            check(summary.isMaster)
+            CampaignVictory(summary, campaign.levels.sumOf { level ->
+                AchievementRules.active(finalState.levels[level.word]?.achievements.orEmpty()).size
+            })
+        } else null
         finalState to CampaignAnswerUpdate(submitted,
             openedNextLevel = next.highestUnlockedLevel > saved.highestUnlockedLevel,
-            reachedFinale = next.finaleReached && !saved.finaleReached,
-            levelPassedNow = submitted.result == AnswerResult.CORRECT &&
-                !CampaignRules.isPassed(current.level, saved) && CampaignRules.isPassed(current.level, finalState),
+            reachedFinale = reachedFinale,
+            levelPassedNow = levelPassedNow,
             levelProgress = finalState.levels[current.level.word] ?: CampaignLevelProgress(),
-            newAchievements = newAchievements)
+            newAchievements = newAchievements,
+            victory = victory)
     }
 
     /**

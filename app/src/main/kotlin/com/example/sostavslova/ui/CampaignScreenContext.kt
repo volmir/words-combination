@@ -1,11 +1,13 @@
 package com.example.sostavslova.ui
 
+import com.example.sostavslova.R
 import com.example.sostavslova.core.Campaign
 import com.example.sostavslova.data.CampaignProgressSlot
 import com.example.sostavslova.data.CampaignSelectionCoordinator
 import com.example.sostavslova.data.CampaignSession
 import com.example.sostavslova.data.ProgressRepository
 import com.example.sostavslova.data.WordRepository
+import com.example.sostavslova.ui.components.titleResource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -25,6 +27,7 @@ internal class CampaignScreenContext private constructor(
     constructor(progress: ProgressRepository, words: WordRepository, loadCampaign: suspend () -> Campaign?) :
         this(progress, words, loadCampaign, null, null)
 
+    val titleResource = session?.context?.descriptor?.titleResource() ?: R.string.campaign_normal15
     val slot = session?.context?.progressSlot ?: CampaignProgressSlot.NORMAL
     val isCurrent: Boolean get() = session == null || selection?.isCurrent(session) == true
     val acceptsActions: Boolean get() = session == null || selection?.acceptsActions(session) == true

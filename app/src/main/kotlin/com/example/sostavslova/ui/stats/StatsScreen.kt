@@ -84,6 +84,7 @@ internal fun StatsRoute(context: CampaignScreenContext, enabled: Boolean, onRetu
         onRequestReset = model::onRequestReset,
         onConfirmReset = model::onConfirmReset,
         onDismissReset = model::onDismissReset,
+        campaignTitle = context.titleResource,
     )
 }
 
@@ -94,7 +95,9 @@ fun StatsScreen(
     onRequestReset: () -> Unit = {},
     onConfirmReset: () -> Unit = {},
     onDismissReset: () -> Unit = {},
+    @androidx.annotation.StringRes campaignTitle: Int = R.string.campaign_normal15,
 ) {
+    val campaignName = stringResource(campaignTitle)
     val statisticsScroll = rememberLazyListState()
     val placeholderScroll = rememberLazyListState()
     LazyColumn(modifier.fillMaxSize().testTag("stats_screen"),
@@ -139,8 +142,9 @@ fun StatsScreen(
                     items(statistics.levels, key = { "stats_level_${it.number}" }) { row -> StatsLevelRow(row) }
                 } else {
                     statistics.stages.forEach { (stage, rows) ->
-                        item(key = "stats_stage_${stage.number}") {
-                            val title = stringResource(requireNotNull(stage.titleKey?.let(StageNames::resource)))
+                        val titleResource = stage.titleKey?.let(StageNames::resource)
+                        if (titleResource != null) item(key = "stats_stage_${stage.number}") {
+                            val title = stringResource(titleResource)
                             Text(stringResource(R.string.levels_stage, title, stage.firstLevel, stage.lastLevel),
                                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
                                     .testTag("stats_stage_${stage.number}").semantics { heading() },
@@ -172,7 +176,7 @@ fun StatsScreen(
                             ),
                             modifier = Modifier.heightIn(min = 48.dp).testTag("stats_reset_button"),
                         ) {
-                            Text(stringResource(R.string.stats_reset_button))
+                            Text(stringResource(R.string.stats_reset_button, campaignName))
                         }
                     }
                 }
@@ -181,12 +185,12 @@ fun StatsScreen(
     }
     if (state.resetConfirmVisible) {
         WordsDialog(
-            title = stringResource(R.string.stats_reset_dialog_title),
+            title = stringResource(R.string.stats_reset_dialog_title, campaignName),
             onDismiss = { if (!state.resetting) onDismissReset() },
             modifier = Modifier.testTag("stats_reset_dialog"),
         ) {
             Text(
-                stringResource(R.string.stats_reset_dialog_message),
+                stringResource(R.string.stats_reset_dialog_message, campaignName),
                 Modifier.testTag("stats_reset_dialog_message"),
                 style = MaterialTheme.typography.bodyLarge,
             )

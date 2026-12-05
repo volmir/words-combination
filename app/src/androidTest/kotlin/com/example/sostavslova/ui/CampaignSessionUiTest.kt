@@ -28,6 +28,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.sostavslova.core.Campaign
 import com.example.sostavslova.core.CampaignLevel
 import com.example.sostavslova.core.CampaignTask
+import com.example.sostavslova.core.LevelAchievement
+import com.example.sostavslova.core.CampaignStatistics
 import com.example.sostavslova.data.CampaignAsset
 import com.example.sostavslova.data.CampaignContext
 import com.example.sostavslova.data.CampaignDescriptor
@@ -279,9 +281,89 @@ class CampaignSessionUiTest {
         compose.onNodeWithTag("level_header").assertTextEquals("Уровень 1 из 2")
     }
 
+    @Test fun victoryIsNamedAndDoesNotReplayAfterRestorationOrSwitch() = runTest {
+        val fixture = Fixture()
+        fixture.progress.setInputMode(InputMode.KEYBOARD)
+        val restoration = mount(fixture)
+        openFirstLevel()
+        compose.onNodeWithTag("game_input").performScrollTo().performTextReplacement("кот")
+        compose.onNodeWithTag("game_submit").performScrollTo().performClick()
+        awaitTag("level_finale_dialog")
+        compose.onNodeWithText("Кампания «Обычная» пройдена").assertIsDisplayed()
+
+        restoration.emulateSavedInstanceStateRestore()
+        awaitTag("game_submit")
+        compose.onNodeWithTag("level_finale_dialog").assertDoesNotExist()
+        compose.onNodeWithTag("game_victory_fireworks", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("game_input").performScrollTo().performTextReplacement("кот")
+        compose.onNodeWithTag("game_submit").performScrollTo().performClick()
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithText("Вы уже нашли слово кот").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("level_finale_dialog").assertDoesNotExist()
+
+        fixture.selection.select(SHORT.campaignKey)
+        assertEquals(SHORT, fixture.idle().context.progressSlot)
+        awaitTag("level_card_1")
+        openFirstLevel()
+        compose.onNodeWithTag("level_finale_dialog").assertDoesNotExist()
+        compose.onNodeWithTag("game_victory_fireworks", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("app_menu").performClick()
+        compose.onNodeWithText("Статистика").performClick()
+        awaitTag("stats_summary")
+        compose.onNodeWithTag("stats_screen").performScrollToKey("stats_data_section")
+        compose.onNodeWithTag("stats_reset_button").assertTextEquals("Начать кампанию «Короткая» заново").performClick()
+        compose.onNodeWithTag("stats_reset_dialog_message")
+            .assertTextEquals("Прогресс кампании «Короткая» и найденные в ней слова будут удалены. Это нельзя отменить.")
+    }
+
+    @Test fun threeSlotsShowIndependentStatisticsAndAwards() = runTest {
+        val fixture = Fixture(shortLevels = 2)
+        suspend fun readStats(session: CampaignSession): CampaignStatistics {
+            val model = create { StatsViewModel(fixture.screen(session)) }
+            return requireNotNull(eventually { model.uiState.first { !it.loading } }.statistics)
+        }
+        suspend fun answer(session: CampaignSession, word: String) {
+            val context = session.context
+            val index = context.wordRepository.requireIndex()
+            fixture.progress.migrateCampaign(context.campaign, index, context.progressSlot)
+            fixture.progress.submitCampaignAnswer(context.campaign, 1, word, index, slot = context.progressSlot)
+        }
+
+        val normal = fixture.idle()
+        answer(normal, "кот")
+        val normalStats = readStats(normal)
+        fixture.selection.select(SHORT.campaignKey)
+        val short = fixture.idle()
+        val shortStats = readStats(short)
+        fixture.selection.select(LONG.campaignKey)
+        val long = fixture.idle()
+        answer(long, "карта")
+        answer(long, "крот")
+        val longStats = readStats(long)
+
+        assertEquals(listOf(1, 0, 0), listOf(normalStats.stars, shortStats.stars, longStats.stars))
+        assertEquals(listOf(1, 0, 2), listOf(normalStats.foundWords, shortStats.foundWords, longStats.foundWords))
+        assertEquals(listOf(1, 2, 20), listOf(normalStats.levels.size, shortStats.levels.size, longStats.levels.size))
+        assertEquals(listOf(4, 0, 3), listOf(normalStats.achievementsEarned,
+            shortStats.achievementsEarned, longStats.achievementsEarned))
+        assertEquals(listOf(4, 8, 80), listOf(normalStats.achievementsTotal,
+            shortStats.achievementsTotal, longStats.achievementsTotal))
+        assertTrue(LevelAchievement.NO_HINTS in normalStats.levels.single().achievements)
+        assertFalse(LevelAchievement.NO_HINTS in longStats.levels.first().achievements)
+        assertTrue(listOf(normalStats, shortStats, longStats).flatMap { it.levels }.none {
+            LevelAchievement.STRAIGHT_A in it.achievements || LevelAchievement.STRAIGHT_A in it.achievementsAvailable
+        })
+    }
+
     @Test fun delayedFinaleAndStaleViewModelsStayInTheirSlots() = runTest {
         val fixture = Fixture()
         val a = fixture.idle()
+        val long = fixture.long
+        val index = long.wordRepository.requireIndex()
+        fixture.progress.migrateCampaign(long.campaign, index, LONG)
+        fixture.progress.submitCampaignAnswer(long.campaign, 1, "карта", index, slot = LONG)
+        val savedC = fixture.progress.observeCampaignProgress(LONG).first()
         val aContext = fixture.screen(a)
         val gameA = create { fixture.game(a) }
         val levelsA = create { LevelsViewModel(aContext) }
@@ -298,6 +380,8 @@ class CampaignSessionUiTest {
         }
         eventually { fixture.normalFinaleWritten.await() }
         try {
+            assertNull(gameA.uiState.value.finaleSummary)
+            assertFalse(withContext(Dispatchers.Main) { gameA.takeVictoryFireworks() })
             fixture.selection.select(SHORT.campaignKey)
             assertSame(a, fixture.selection.state.value.session)
             assertTrue(fixture.selection.state.value.busy)
@@ -369,6 +453,7 @@ class CampaignSessionUiTest {
         }
         assertNull(levelsA.uiState.value.openLevel)
         assertEquals(savedA, fixture.progress.observeCampaignProgress(NORMAL).first())
+        assertEquals(savedC, fixture.progress.observeCampaignProgress(LONG).first())
         assertFalse(fixture.progress.observeCampaignProgress(SHORT).first().finaleReached)
     }
 
@@ -417,6 +502,7 @@ class CampaignSessionUiTest {
         val progress: ProgressRepository
         val selection: CampaignSelectionCoordinator
         val short: CampaignContext
+        val long: CampaignContext
 
         init {
             val file = temporary.root.resolve("progress.json")
@@ -436,7 +522,7 @@ class CampaignSessionUiTest {
             val words = WordRepository({ "кот\nкрот\nкарта" })
             val normal = context(NORMAL.campaignKey, "картотека", "Загадка А", normalLevels, words)
             short = context(SHORT.campaignKey, "электрокарта", "Загадка Б", shortLevels, words)
-            val long = context(LONG.campaignKey, "термокарта", "Загадка В", 20, words)
+            long = context(LONG.campaignKey, "термокарта", "Загадка В", 20, words)
             val installed = (if (normalOnly) listOf(normal) else listOf(short, normal, long))
                 .associateBy { it.descriptor.key }
             selection = CampaignSelectionCoordinator(scope,

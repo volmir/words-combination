@@ -39,7 +39,6 @@ import com.example.sostavslova.data.WordRepository
 import com.example.sostavslova.ui.CampaignScreenContext
 import com.example.sostavslova.ui.components.AlertType
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -191,7 +190,7 @@ class GameViewModel internal constructor(
     private var sessionJob: Job? = null
     private var observation: Job? = null
     private var hintJob: Job? = null
-    private var finaleTransition: CompletableDeferred<Boolean>? = null
+    private var screenVisit = 0L
     private var victoryFireworksPending = false
 
     private var campaign: Campaign? = null
@@ -300,15 +299,8 @@ class GameViewModel internal constructor(
                             completedTaskIds = snapshot.completedTaskIds.intersect(current.level.tasks.map { it.id }.toSet()),
                             hints = snapshot.hints).let { HintRules.restore(it) }
                     }
-                    mutableState.update { it.copy(finaleAchievements = loadedCampaign.levels.sumOf { level ->
-                        savedCampaign.levels[level.word]?.achievements
-                            ?.let(AchievementRules::active)?.size ?: 0
-                    }) }
                     publishSession(restored.game, restored,
                         earnedAchievements = snapshot.achievements,
-                        finaleSummary = if (savedCampaign.finaleReached && !savedCampaign.finaleShown) {
-                            CampaignRules.summary(loadedCampaign, savedCampaign)
-                        } else null,
                         nextLevelNumber = (current.level.number + 1).takeIf {
                             LevelRouteRules.isUnlocked(it, loadedCampaign, savedCampaign)
                         })
@@ -323,7 +315,7 @@ class GameViewModel internal constructor(
 
     private suspend fun publishSession(game: GameState, current: CurrentCampaignLevel,
         earnedAchievements: Set<LevelAchievement>,
-        finaleSummary: CampaignSummary? = null, nextLevelNumber: Int? = null) {
+        nextLevelNumber: Int? = null) {
         val (shownHints, panel) = withContext(computationDispatcher) {
             val shown = current.takeIf { HintRules.currentStep(it) != null }?.hints?.ladder?.shown.orEmpty()
             val countMinLength = campaign?.countMinLength ?: 4
@@ -338,17 +330,9 @@ class GameViewModel internal constructor(
             task.id to task.targets.map { it in game.found }
         }
         currentCoroutineContext().ensureActive()
-        if (finaleSummary == null) {
-            victoryFireworksPending = false
-        } else if (uiState.value.finaleSummary == null && finaleSummary.isMaster) {
-            // Снимок DataStore может прийти раньше возврата из записи ответа.
-            victoryFireworksPending = finaleTransition?.await() == true && context.isCurrent
-        }
-        if (finaleSummary != null) onLeaveAchievementSession()
         mutableState.update { it.copy(loading = false, loadError = false, game = game,
             tileOrder = if (it.game?.word == game.word) it.tileOrder else LetterOrder.natural(game.word),
             nextLevelNumber = nextLevelNumber,
-            finaleSummary = finaleSummary,
             stageTitleKey = campaign?.stages?.find { it.number == current.level.stage }?.titleKey,
             campaignLevel = current, campaignHint = shownHints.lastOrNull(), campaignHints = shownHints,
             countMinLength = campaign?.countMinLength ?: 4,
@@ -359,14 +343,15 @@ class GameViewModel internal constructor(
             } }) }
     }
 
-    // Черновик живёт только пока открыт экран, даже если ViewModel пережила Activity.
+    // События экрана и черновик не переносятся при повторном входе.
     fun onScreenClosed() {
+        screenVisit++
         victoryFireworksPending = false
-        mutableState.update { it.copy(input = "") }
+        mutableState.update { it.copy(input = "", finaleSummary = null) }
     }
 
     internal fun takeVictoryFireworks(): Boolean {
-        val pending = victoryFireworksPending && context.isCurrent
+        val pending = victoryFireworksPending && context.acceptsActions
         victoryFireworksPending = false
         return pending
     }
@@ -477,8 +462,7 @@ class GameViewModel internal constructor(
             return
         }
         val noticeSession = achievementSession
-        val transition = CompletableDeferred<Boolean>()
-        finaleTransition = transition
+        val visit = screenVisit
         mutableState.update { it.copy(busy = true) }
         val job = context.start(viewModelScope) {
             try {
@@ -486,8 +470,6 @@ class GameViewModel internal constructor(
                 val submitted = progress.submitCampaignAnswerWithTransitions(
                     activeCampaign, requireNotNull(before.campaignLevel).level.number, raw, words.requireIndex(),
                     slot = slot)
-                // Миграция может восстановить все звёзды до того, как будет записан флаг финала.
-                transition.complete(submitted.reachedFinale && submitted.levelPassedNow)
                 val submission = Submission(submitted.submission.evaluation.state.game, submitted.submission.result,
                     submitted.submission.missingLetter, submitted.submission.probabilistic)
                 if (submission.result == AnswerResult.EMPTY) {
@@ -512,7 +494,8 @@ class GameViewModel internal constructor(
                         submitted.levelProgress, activeCampaign.levels.size, submitted.levelPassedNow,
                         submitted.newAchievements.map { it.second }.toSet())
                 }
-                val dialog = complete != null || submitted.reachedFinale
+                val victory = submitted.victory?.takeIf { visit == screenVisit && context.acceptsActions }
+                val dialog = complete != null || victory != null
                 if (dialog) onLeaveAchievementSession()
                 if (!dialog && context.isCurrent && noticeSession == achievementSession && submission.result == AnswerResult.CORRECT &&
                     uiState.value.finaleSummary == null) {
@@ -528,8 +511,11 @@ class GameViewModel internal constructor(
                         }
                     }
                 }
+                if (victory != null) victoryFireworksPending = true
                 mutableState.update { it.copy(message = if (complete == null) message else null,
-                    levelComplete = complete?.let(::LevelComplete), achievementNotice = achievementQueue.firstOrNull()) }
+                    finaleSummary = victory?.summary, finaleAchievements = victory?.earnedAchievements ?: 0,
+                    levelComplete = if (victory == null) complete?.let(::LevelComplete) else null,
+                    achievementNotice = achievementQueue.firstOrNull()) }
                 if (complete == null) awardMessage(
                     stars = submitted.submission.evaluation.newlyCompletedTaskIds.size,
                     openedNextLevel = submitted.openedNextLevel,
@@ -540,16 +526,10 @@ class GameViewModel internal constructor(
             } catch (_: Exception) {
                 mutableState.update { it.copy(message = GameMessage(R.string.game_save_error, type = AlertType.Danger)) }
             } finally {
-                transition.complete(false)
-                finaleTransition = null
                 mutableState.update { it.copy(busy = false) }
             }
         }
-        if (job == null) {
-            transition.complete(false)
-            finaleTransition = null
-            mutableState.update { it.copy(busy = false) }
-        }
+        if (job == null) mutableState.update { it.copy(busy = false) }
     }
 
     fun onHint() {
@@ -610,7 +590,7 @@ class GameViewModel internal constructor(
             task.id to task.targets.map { answer -> RiddleUiState(riddles.textFor(answer)) }
         }
 
-    // Подтверждаем только закрытие: до него событие восстанавливается из DataStore.
+    // Отмечаем закрытие в сохранении текущего слота.
     fun onCloseFinale(toLevels: Boolean) {
         if (uiState.value.finaleSummary == null || uiState.value.finaleClosing || !context.acceptsActions) return
         victoryFireworksPending = false
@@ -618,7 +598,7 @@ class GameViewModel internal constructor(
         val job = context.start(viewModelScope) {
             try {
                 progress.consumeCampaignFinaleDialog(slot)
-                uiState.first { it.finaleSummary == null }
+                mutableState.update { it.copy(finaleSummary = null) }
                 if (toLevels) leave()
             } catch (cancelled: CancellationException) {
                 throw cancelled

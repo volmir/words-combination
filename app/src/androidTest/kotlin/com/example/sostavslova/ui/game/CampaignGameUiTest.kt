@@ -577,7 +577,7 @@ class CampaignGameUiTest {
             }
         }
         compose.onNodeWithTag("level_finale_dialog").assertExists()
-        compose.onNodeWithText("Игра пройдена").assertIsDisplayed()
+        compose.onNodeWithText("Кампания «Обычная» пройдена").assertIsDisplayed()
         compose.onNodeWithText("Звёзды: 52 из 52").assertExists()
         compose.onNodeWithText("Найдено: 241 слово").assertExists()
         compose.onNodeWithText("Использовано подсказок: 12").assertExists()

@@ -182,7 +182,7 @@
     <string name="correct_three_letter_answer">Слово записано в найденные. В заданиях на число слов и на первую букву учитываются слова от %1$d %2$s.</string>
     <string name="correct_found_only_answer">Слово записано в найденные. Двухбуквенные слова не продвигают задания и не дают звёзд.</string>
     <string name="game_next_opened">Открыт следующий уровень!</string>
-    <string name="game_finale_title">Игра пройдена</string>
+    <string name="game_finale_title">Кампания «%1$s» пройдена</string>
     <string name="game_finale_stars">Звёзды: %1$d из %2$d</string>
     <string name="game_finale_words">Найдено: %1$d %2$s</string>
     <string name="game_finale_hints">Использовано подсказок: %1$d</string>
@@ -296,9 +296,9 @@
     <string name="stats_collapsed">свёрнуто</string>
     <string name="stats_not_passed">Уровень ещё не пройден</string>
     <string name="stats_data_heading">Данные</string>
-    <string name="stats_reset_button">Начать заново</string>
-    <string name="stats_reset_dialog_title">Начать заново?</string>
-    <string name="stats_reset_dialog_message">Весь прогресс и найденные слова будут удалены. Это нельзя отменить.</string>
+    <string name="stats_reset_button">Начать кампанию «%1$s» заново</string>
+    <string name="stats_reset_dialog_title">Начать кампанию «%1$s» заново?</string>
+    <string name="stats_reset_dialog_message">Прогресс кампании «%1$s» и найденные в ней слова будут удалены. Это нельзя отменить.</string>
     <string name="stats_reset_cancel">Отмена</string>
     <string name="stats_reset_confirm">Начать заново</string>
     <string name="stats_reset_error">Не удалось сбросить данные. Нажмите «Начать заново», чтобы повторить.</string>

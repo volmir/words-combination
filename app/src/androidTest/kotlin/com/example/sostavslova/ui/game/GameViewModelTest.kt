@@ -520,7 +520,7 @@ class GameViewModelTest {
     }
 
     @Test fun fifteenthLevelShowsOnlyFinaleWithoutCompletionDialogOrDuplicateAwards() = runTest {
-        val campaignLevels = LevelsRepository(readCampaign = { firstAppearanceCampaignJson() })
+        val campaignLevels = LevelsRepository(readCampaign = { firstAppearanceCampaignJson(allStars = true) })
         val campaign = requireNotNull(campaignLevels.getCampaign())
         val campaignWords = WordRepository({ "карта\nкрот\nкот\nторт\nрот" })
         val seeded = org.json.JSONObject().put("version", 2).put("highestUnlockedLevel", 15)
@@ -570,20 +570,21 @@ class GameViewModelTest {
         assertNull(model.uiState.value.levelComplete)
         assertNull(withContext(Dispatchers.Default) { withTimeoutOrNull(200) { model.events.first() } })
 
-        // Повторное открытие уровня до подтверждения восстанавливает только финальный диалог.
+        // Повторное открытие восстанавливает игру и награды без победного события.
         val restored = model(SavedStateHandle(mapOf("index" to "15")),
             wordRepository = campaignWords, levelRepository = campaignLevels)
-        val restoredState = restored.await { it.finaleSummary != null }
-        assertEquals(finale, restoredState.finaleSummary)
+        val restoredState = restored.ready()
+        assertNull(restoredState.finaleSummary)
         assertNull(restoredState.levelComplete)
         assertNull(restoredState.achievementNotice)
-        assertEquals(answered.finaleAchievements, restoredState.finaleAchievements)
+        assertEquals(2, restoredState.campaignLevel?.completedTaskIds?.size)
+        assertFalse(withContext(Dispatchers.Main) { restored.takeVictoryFireworks() })
         assertNull(withContext(Dispatchers.Default) { withTimeoutOrNull(200) { restored.events.first() } })
 
         // После подтверждения на уровне 15 нет ни финала, ни обычного диалога прохождения.
-        withContext(Dispatchers.Main) { restored.onCloseFinale(false) }
-        restored.await { it.finaleSummary == null }
-        assertNull(restored.uiState.value.levelComplete)
+        withContext(Dispatchers.Main) { model.onCloseFinale(false) }
+        model.await { it.finaleSummary == null }
+        assertNull(model.uiState.value.levelComplete)
         val reopened = model(SavedStateHandle(mapOf("index" to "15")),
             wordRepository = campaignWords, levelRepository = campaignLevels)
         val reopenedState = reopened.ready()
@@ -906,7 +907,7 @@ class GameViewModelTest {
         return """{"version":2,"countMinLength":4,"stages":[{"number":1,"firstLevel":1,"lastLevel":30}],"levels":[$levels]}"""
     }
 
-    @Test fun finaleAtFourOfFiveSurvivesRecreationUntilClosedAndNeverRepeatsAtHundred() = runTest {
+    @Test fun legacyPartialThresholdNeverShowsCampaignVictory() = runTest {
         val campaignLevels = LevelsRepository(readCampaign = { finaleCampaignJson() })
         val campaign = requireNotNull(campaignLevels.getCampaign())
         val campaignWords = WordRepository({ "карта\nкрот\nкот\nторт" })
@@ -929,24 +930,17 @@ class GameViewModelTest {
         withContext(Dispatchers.Main) { model.onHint() }
         model.await { !it.hintLoading }
         model.answer("кот") // T6: ровно 4/5.
-        val finale = requireNotNull(model.await { it.finaleSummary != null }.finaleSummary)
-        assertEquals(99, finale.stars)
-        assertEquals(100, finale.maxStars)
-        assertEquals(2, finale.foundWords)
-        assertEquals(1, finale.shownHintSteps)
-        assertFalse(progress.observeCampaignProgress().first().finaleShown)
+        val pending = progress.observeCampaignProgress().first()
+        val partial = com.example.sostavslova.core.CampaignRules.summary(campaign, pending)
+        assertTrue(pending.finaleReached)
+        assertEquals(99, partial.stars)
+        assertEquals(100, partial.maxStars)
+        assertEquals(2, partial.foundWords)
+        assertEquals(1, partial.shownHintSteps)
+        assertNull(model.uiState.value.finaleSummary)
         assertFalse(withContext(Dispatchers.Main) { model.takeVictoryFireworks() })
-        withContext(Dispatchers.Main) { model.onGameOpened() }
-        assertEquals(finale, model.uiState.value.finaleSummary)
-        // Новая ViewModel и новый репозиторий читают только сохранённое событие.
-        val restored = open(repository = ProgressRepository(store))
-        assertEquals(finale, restored.await { it.finaleSummary != null }.finaleSummary)
-        withContext(Dispatchers.Main) { restored.onCloseFinale(false) }
-        restored.await { it.canPlay && !it.finaleClosing }
-        assertFalse(restored.uiState.value.returnLevels)
-        assertTrue(progress.observeCampaignProgress().first().finaleShown)
-        val restarted = open(); restarted.ready()
-        assertNull(restarted.uiState.value.finaleSummary)
+        val restarted = open(repository = ProgressRepository(store))
+        assertNull(restarted.ready().finaleSummary)
         val previous = open("1"); previous.ready()
         previous.answer("кот")
         assertNull(previous.uiState.value.finaleSummary)
@@ -999,11 +993,11 @@ class GameViewModelTest {
         assertFalse(reached.finaleShown)
         assertTrue(winner.takeFireworks())
         assertFalse(winner.takeFireworks())
-        val model = open("2", ProgressRepository(store))
-        model.await { it.finaleSummary != null }
-        assertFalse(model.takeFireworks())
-        withContext(Dispatchers.Main) { model.onCloseFinale(true) }
-        model.await { it.returnLevels }
+        val restored = open("2", ProgressRepository(store))
+        assertNull(restored.ready().finaleSummary)
+        assertFalse(restored.takeFireworks())
+        withContext(Dispatchers.Main) { winner.onCloseFinale(true) }
+        winner.await { it.returnLevels }
         assertTrue(progress.observeCampaignProgress().first().finaleShown)
         val reopened = open("1")
         assertNull(reopened.ready().finaleSummary)
@@ -1013,6 +1007,18 @@ class GameViewModelTest {
         assertTrue(acknowledged.finaleShown)
         progress.resetCampaignProgress()
         assertTrue(finishCampaign().takeFireworks())
+        assertFalse(progress.observeCampaignProgress().first().finaleShown)
+
+        // Повторный запуск открывает файл с победой, диалог которой не закрывали.
+        withContext(Dispatchers.Main) { owners.forEach { it.viewModelStore.clear() } }
+        scope.cancel()
+        scope.coroutineContext.job.join()
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        store = PreferenceDataStoreFactory.create(scope = scope) { File(directory, "progress.json") }
+        progress = ProgressRepository(store)
+        val restarted = open("2")
+        assertNull(restarted.ready().finaleSummary)
+        assertFalse(restarted.takeFireworks())
 
         // Миграция может пересчитать все звёзды без выставления флагов диалога.
         val key = com.example.sostavslova.data.jsonstore.stringPreferencesKey("campaignProgressV2")
@@ -1022,7 +1028,7 @@ class GameViewModelTest {
         }
         val recalculated = open("2")
         recalculated.ready()
-        assertTrue(recalculated.answer("рот").finaleSummary?.isMaster == true)
+        assertNull(recalculated.answer("рот").finaleSummary)
         assertFalse(recalculated.takeFireworks())
     }
 
@@ -1383,7 +1389,7 @@ class GameViewModelTest {
     }
 
     /** 15 уровней: T1 знаком с первого уровня, T6 впервые на 14, T7 — на 15. */
-    private fun firstAppearanceCampaignJson(): String {
+    private fun firstAppearanceCampaignJson(allStars: Boolean = false): String {
         val suffixes = "бвгдзлмнпсфхцчшщ"
         val levels = (1..15).joinToString(",") { number ->
             val word = "картотека" + suffixes[number - 1]
@@ -1402,7 +1408,8 @@ class GameViewModelTest {
                     {"id":"contains15","type":"T7","letter":"р","n":1}"""
                 else -> """{"id":"count$number","type":"T1","n":1}"""
             }
-            """{"number":$number,"word":"$word","stage":$stage,"requiredStars":1,"tasks":[$tasks]}"""
+            val requiredStars = if (allStars && number >= 14) 2 else 1
+            """{"number":$number,"word":"$word","stage":$stage,"requiredStars":$requiredStars,"tasks":[$tasks]}"""
         }
         val stages = """[{"number":1,"firstLevel":1,"lastLevel":3},
             {"number":2,"firstLevel":4,"lastLevel":5},

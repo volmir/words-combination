@@ -152,7 +152,7 @@ internal fun GameRoute(
             onOpenStatistics()
         }, onAchievementBlocked = model::onLeaveAchievementSession,
         achievementObscured = obscured || blockingDialog,
-        onStartVictoryFireworks = model::takeVictoryFireworks)
+        onStartVictoryFireworks = model::takeVictoryFireworks, campaignTitle = context.titleResource)
 }
 
 @Composable
@@ -179,6 +179,7 @@ fun GameScreen(
     onAchievementBlocked: () -> Unit = {},
     achievementObscured: Boolean = false,
     onStartVictoryFireworks: () -> Boolean = { false },
+    @androidx.annotation.StringRes campaignTitle: Int = R.string.campaign_normal15,
 ) {
     var choosingHintTask by rememberSaveable(state.game?.word) { mutableStateOf(false) }
     val taskPickerPanel = state.hintPanel?.takeIf {
@@ -351,7 +352,7 @@ fun GameScreen(
         LevelCompleteDialog(event.summary, { onCloseLevelComplete(false) }, { onCloseLevelComplete(true) })
     }
     state.finaleSummary?.let { summary ->
-        WordsDialog(stringResource(R.string.game_finale_title), { onCloseFinale(false) },
+        WordsDialog(stringResource(R.string.game_finale_title, stringResource(campaignTitle)), { onCloseFinale(false) },
             background = {
                 if (!state.finaleClosing) VictoryFireworks(onStartVictoryFireworks)
             }) {

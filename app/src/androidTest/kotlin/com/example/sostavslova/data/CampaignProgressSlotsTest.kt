@@ -125,7 +125,10 @@ class CampaignProgressSlotsTest {
             repository.submitCampaignAnswer(campaign, 1, "карта", filtered, slot = NORMAL)
             repository.submitCampaignAnswer(campaign, 1, "кот", filtered, slot = NORMAL)
             repository.visitCampaignLevel(campaign, 2, NORMAL)
-            repository.submitCampaignAnswer(campaign, 2, "торт", filtered, slot = NORMAL)
+            val finished = repository.submitCampaignAnswerWithTransitions(campaign, 2, "торт", filtered, slot = NORMAL)
+            val victory = requireNotNull(finished.victory)
+            assertEquals(3, victory.summary.stars)
+            assertEquals(3, victory.summary.maxStars)
             assertTrue(repository.consumeCampaignFinaleDialog(NORMAL))
 
             repository.selectCampaignHintTask(campaign, 1, "riddle", filtered, LONG)
@@ -170,6 +173,12 @@ class CampaignProgressSlotsTest {
             assertEquals(InputMode.KEYBOARD, repository.observeInputMode().first())
             assertEquals(WelcomeState.DONE, repository.resolveWelcomeState())
             assertEquals("short10", repository.observeActiveCampaignKey().first())
+            val repeated = repository.submitCampaignAnswerWithTransitions(
+                campaign, 2, "торт", WordIndex(words - "крот"), slot = NORMAL,
+            )
+            assertEquals(AnswerResult.ALREADY_FOUND, repeated.submission.result)
+            assertNull(repeated.victory)
+            assertEquals(normal, repository.snapshot(NORMAL))
             failing.failNext = true
             assertTrue(runCatching { repository.resetCampaignProgress(SHORT) }.exceptionOrNull() is IOException)
             repository.awaitSaved()
