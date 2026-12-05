@@ -27,6 +27,7 @@
 | `multi_campaign/LONG_CANDIDATE.md` | 20 уровней Длинной, тематические пулы, сравнение кампаний и воспроизводимый staging | — |
 | `multi_campaign/NORMAL_DIFF.md` | Обычная в явной схеме, сверка с принятым снимком и влияние общего словаря | — |
 | `multi_campaign/MC-P01.md` | staging-контракт авторских текстов и прав для трёх кампаний | — |
+| `multi_campaign/AUTHORING_REVIEW.md` | MC-D05, редакционный разбор загадок, локальных тем и целевых слов | — |
 | `dictionary_campaign_review/INT-03.md` | установка и проверка текущего пакета | — |
 | `dictionary_campaign_review/BAL-08.md` | проверка полного маршрута и интерфейса установленной кампании | — |
 | `dictionary_campaign_review/INT-04.md` | воспроизводимость и регрессии текущего пакета | — |
