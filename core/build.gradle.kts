@@ -25,6 +25,10 @@ tasks.test {
     useJUnitPlatform()
 }
 
+tasks.processTestResources {
+    from(rootProject.file("docs/dictionary_campaign_review/bal-05-witnesses.json"))
+}
+
 tasks.register<JavaExec>("auditDefinitionHints") {
     group = "verification"
     description = "Проверяет все локальные толкования обработчиком подсказок core (два пути через --args)."

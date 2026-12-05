@@ -1,7 +1,6 @@
 package com.example.sostavslova.core
 
 import java.io.File
-import java.security.MessageDigest
 import org.json.JSONObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -9,8 +8,8 @@ import kotlin.test.assertTrue
 
 class OwnedRiddlesAssetTest {
     @Test fun exactApprovedTextsCoverAllTenTasksAndSeventeenTargets() {
-        val asset = File("../data/owned_riddles.json").readBytes()
-        val json = JSONObject(asset.decodeToString())
+        val reference = requireNotNull(TestData.normalCampaign).riddles
+        val json = JSONObject(TestData.checkedText(reference))
         assertEquals("owned-riddles", json.getString("schema"))
         assertEquals(1, json.getInt("version"))
         assertEquals("CC0-1.0", json.getString("license"))
@@ -31,8 +30,6 @@ class OwnedRiddlesAssetTest {
             assertEquals(source[word], text)
             assertEquals(text, DefinitionHint.prepare(word, text))
         }
-        val sha = MessageDigest.getInstance("SHA-256").digest(asset).joinToString("") { "%02x".format(it) }
-        assertEquals(JSONObject(File("../data/manifest.json").readText()).getJSONObject("owned_riddles").getString("sha256"), sha)
         val level = campaign.levels.single { it.number == 12 }
         assertEquals("проблематика", level.word)
         assertEquals(8, level.tasks.filterIsInstance<CampaignTask.T3>().single().minLength)

@@ -16,6 +16,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -121,7 +122,17 @@ class LevelsRepositoryTest {
         assertEquals(BuildConfig.CAMPAIGN_SHA256, sha256(bytes("campaign.json")))
         assertEquals(BuildConfig.WORDS_SHA256, sha256(bytes("words.txt")))
         assertEquals(BuildConfig.RIDDLES_SHA256, sha256(bytes("owned_riddles.json")))
-        assertEquals("short15-all-stars-v1", BuildConfig.CAMPAIGN_PROFILE)
+        val catalogBytes = bytes("campaign_catalog.json")
+        assertEquals(BuildConfig.CAMPAIGN_CATALOG_SHA256, sha256(catalogBytes))
+        val catalog = JSONObject(catalogBytes.decodeToString())
+        assertEquals("normal15", catalog.getString("defaultKey"))
+        val entries = catalog.getJSONArray("campaigns")
+        val normal = (0 until entries.length()).map(entries::getJSONObject).single { it.getString("id") == "normal15" }
+        assertEquals(if (entries.length() == 1) "short15-all-stars-v1" else "normal15-all-stars-v1",
+            BuildConfig.CAMPAIGN_PROFILE)
+        assertEquals(BuildConfig.CAMPAIGN_PROFILE, normal.getString("profile"))
+        assertEquals(BuildConfig.CAMPAIGN_SHA256, normal.getJSONObject("campaign").getString("sha256"))
+        assertEquals(BuildConfig.RIDDLES_SHA256, normal.getJSONObject("riddles").getString("sha256"))
         assertTrue(campaign.levels.all { it.requiredStars == it.maxStars })
         assertTrue(ProductionCampaignValidator.validate(campaign, BuildConfig.CAMPAIGN_PROFILE).isEmpty())
         val partialCampaign = asset("campaign.json").replaceFirst(

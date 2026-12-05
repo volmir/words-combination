@@ -5,9 +5,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Проверка именно установленной short15-кампании, а не синтетического 30/100 стенда. */
+/** Регрессии контента и игрового поведения Обычной кампании. */
 class Short15ProductionCampaignTest {
-    private val campaign = requireNotNull(TestData.campaign) { "В data/manifest.json нет campaign_source" }
+    private val normal = requireNotNull(TestData.normalCampaign) { "В манифесте нет Обычной кампании" }
+    private val campaign = normal.campaign
 
     private fun earn(progress: CampaignProgress, level: CampaignLevel, tasks: Int): CampaignProgress {
         val current = CurrentCampaignLevel(
@@ -28,8 +29,9 @@ class Short15ProductionCampaignTest {
         assertEquals(17, campaign.levels.flatMap { it.tasks.filterIsInstance<CampaignTask.T4>() }.sumOf { it.targets.size })
         assertEquals(5, campaign.levels.last().requiredStars)
         assertTrue(campaign.levels.all { it.requiredStars == it.maxStars })
-        assertEquals("short15-all-stars-v1", TestData.campaignProfile)
-        assertTrue(ProductionCampaignValidator.validate(campaign, "short15-all-stars-v1").isEmpty())
+        assertEquals(if (TestData.manifest.has("campaigns")) "normal15-all-stars-v1" else "short15-all-stars-v1",
+            normal.profile)
+        assertTrue(ProductionCampaignValidator.validate(campaign, normal.profile).isEmpty())
         assertEquals(listOf("чемпионство", "вегетарианец", "аккумулятор"), campaign.levels.take(3).map { it.word })
     }
 
@@ -38,7 +40,7 @@ class Short15ProductionCampaignTest {
         val withT8 = first.copy(tasks = first.tasks + CampaignTask.T8("l1-t8", 1),
             requiredStars = first.requiredStars + 1)
         val candidate = campaign.copy(levels = listOf(withT8) + campaign.levels.drop(1))
-        assertEquals(emptyList(), ProductionCampaignValidator.validate(candidate, "short15-all-stars-v1"))
+        assertEquals(emptyList(), ProductionCampaignValidator.validate(candidate, normal.profile))
     }
 
     @Test fun ordinaryEndingsKeepTheirOriginalSingleAnswerPredicates() {

@@ -41,7 +41,7 @@ class InstalledCampaignProgressTest {
         try {
             val campaign = requireNotNull(app.levelsRepository.getCampaign())
             val index = app.wordRepository.requireIndex()
-            val witnesses = JSONArray(instrumentation.context.assets.open("bal-05-witnesses.json")
+            val witnesses = JSONArray(instrumentation.context.assets.open("witness_normal15.json")
                 .bufferedReader().use { it.readText() })
             var repository = app.progressRepository
             suspend fun snapshot() = repository.observeCampaignProgress().first()

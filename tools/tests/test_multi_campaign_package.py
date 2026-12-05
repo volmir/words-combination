@@ -1,4 +1,5 @@
 """Synthetic three-campaign installation, corruption and rollback."""
+import json
 import os
 from pathlib import Path
 from unittest.mock import patch
@@ -6,6 +7,7 @@ from unittest.mock import patch
 from tools.tests.test_multi_campaign_owned_hints import MultiCampaignOwnedHintsFixture, write
 from tools import install_short15_package as installer
 from tools import multi_campaign_package as package
+from tools.campaign_build_assets import CATALOG, LEGAL_ASSETS, SHARED_ASSETS, verified_inventory
 from tools.owned_hints import sha
 from tools.owned_hints_rights import read_json
 import build_dictionary as dictionary
@@ -155,6 +157,25 @@ class MultiCampaignPackageTest(PackageFixture):
         with self.assertRaisesRegex(ValueError, 'profile'):
             installer.game.require_release_audit(self.output, contract_path=self.contract_path, profile=installer.PROFILE)
         self.assertEqual('installed', self.install()['status'])
+
+    def test_build_inventory_projects_only_runtime_files_from_verified_package(self):
+        raw, hashes = verified_inventory(self.data, self.contract_path)
+        catalog = json.loads(raw)
+        self.assertEqual({'version', 'defaultKey', 'campaigns'}, catalog.keys())
+        self.assertEqual('normal15', catalog['defaultKey'])
+        self.assertEqual([(key, count, count + 3) for key, count in zip(package.IDS, (10, 15, 20))],
+                         [(entry['id'], entry['levels'], entry['max_stars']) for entry in catalog['campaigns']])
+        expected = {*SHARED_ASSETS, *LEGAL_ASSETS, 'LICENSE', CATALOG}
+        for entry in catalog['campaigns']:
+            self.assertEqual({'id', 'profile', 'title_key', 'levels', 'max_stars', 'campaign', 'riddles'}, entry.keys())
+            for kind in ('campaign', 'riddles'):
+                reference = entry[kind]
+                expected.add(reference['path'])
+                self.assertEqual(sha(self.data / reference['path']), hashes[reference['path']])
+                self.assertEqual(reference['sha256'], hashes[reference['path']])
+        self.assertEqual(expected, hashes.keys())
+        with self.assertRaisesRegex(ValueError, 'trusted'):
+            verified_inventory(self.data)
 
     def test_missing_extra_and_corrupt_assets(self):
         asset = self.data / 'owned_riddles_long20.json'

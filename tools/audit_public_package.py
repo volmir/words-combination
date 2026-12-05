@@ -24,6 +24,7 @@ sys.path.insert(0, str(ROOT))
 from tools import lexical_json
 from tools.build_owned_hints import verify, inputs, coverage, encoded
 from tools import multi_campaign_package as multi
+from tools.campaign_build_assets import CATALOG, SHARED_ASSETS, campaign_assets, legal_assets
 from tools.build_library_notices import generate
 from tools.owned_hints import tokens
 
@@ -154,45 +155,24 @@ def screen_legacy(root, apk, source_files, database, expected_sha, resource_stri
 def audit(root, apk, profile, runtime_inputs):
     data = root / 'data'
     manifest = multi.read_json(data / 'manifest.json')
-    expected = {name: (data / name).read_bytes() for name in
-                ('words.txt', 'word_familiarity.txt', 'word_sources.jsonl.gz', 'levels.json')}
     explicit = multi.is_multi(data, manifest)
     if explicit:
         manifest = multi.verify(data, production=True)
         minimal = manifest['owned_hints']
-        riddle_assets = [(row['id'], row['riddles']['path']) for row in manifest['campaigns']]
-        for row in manifest['campaigns']:
-            for key in ('campaign', 'riddles'):
-                name = row[key]['path']
-                expected[name] = (data / name).read_bytes()
-        expected['campaign_catalog.json'] = encoded(multi.runtime_catalog(manifest))
         rights_rows = minimal['campaigns']
         role_coverage = {key: block['coverage'] for key, block in rights_rows.items()}
     else:
         minimal = verify(data)
         candidate, _, _, manifest = inputs(data)
-        for name in ('campaign.json', 'owned_riddles.json'):
-            expected[name] = (data / name).read_bytes()
-        riddle_assets = [('normal15', 'owned_riddles.json')]
         rights_rows = {'normal15': manifest['owned_riddles']}
-        role_coverage = coverage(candidate, json.loads(expected['campaign.json']))
-    for name in ('THIRD_PARTY_NOTICES.txt', 'Apache-2.0.txt', 'CC-BY-SA-4.0.txt',
-                 'LIBRARY_NOTICES.txt', 'RUNTIME_LIBRARIES.json'):
-        expected[name] = (root / 'legal' / name).read_bytes()
-    expected['LICENSE'] = (root / 'LICENSE').read_bytes()
-    sources = [json.loads(line) for line in gzip.decompress(expected['word_sources.jsonl.gz']).decode().splitlines()]
-    words = set(expected['words.txt'].decode().splitlines())
-    if len(sources) != len(words) or {r['word'] for r in sources} != words:
-        raise ValueError('Provenance must cover every word exactly once')
-    url_count = 0
-    for row in sources:
-        if set(row) != {'word', 'sources'} or not row['sources']:
-            raise ValueError('Invalid provenance schema')
-        for source in row['sources']:
-            if (set(source) != {'title', 'line', 'source'} or
-                    not source['source'].startswith('https://ru.wiktionary.org/wiki/')):
-                raise ValueError('Foreign text/invalid source in word_sources')
-            url_count += 1
+        role_coverage = coverage(candidate, multi.read_json(data / 'campaign.json'))
+    catalog = multi.runtime_catalog(manifest)
+    riddle_assets = [(row['id'], row['riddles']['path']) for row in catalog['campaigns']]
+    expected = {name: (data / name).read_bytes() for name in (*SHARED_ASSETS, *campaign_assets(catalog))}
+    expected[CATALOG] = encoded(catalog)
+    expected.update({name: path.read_bytes() for name, path in legal_assets(root).items()})
+    words = expected['words.txt'].decode().splitlines()
+    url_count = multi.verify_word_sources(data, words)
     profiles = json.loads(runtime_inputs.read_text())
     cache = Path.home() / '.gradle/caches/modules-2/files-2.1'
     for name, content in generate(runtime_inputs, cache, root / 'legal').items():
@@ -252,7 +232,7 @@ def audit(root, apk, profile, runtime_inputs):
                 head=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root).decode().strip(),
                 tree_note='Working tree; source_files hashes define this candidate. No clean-clone claim.',
                 profile=profile, apk=dict(path=str(apk.relative_to(root)), bytes=apk.stat().st_size, sha256=sha(apk.read_bytes())),
-                words=len(words), provenance_rows=len(sources), provenance_urls=url_count,
+                words=len(words), provenance_rows=len(words), provenance_urls=url_count,
                 coverage=role_coverage,
                 riddles=riddle_details if explicit else riddle_details['normal15'],
                 own_rows=text_rows if explicit else text_rows['normal15'],

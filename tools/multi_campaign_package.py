@@ -82,6 +82,28 @@ def verify_reference(directory, value, name):
     return directory / name
 
 
+def verify_word_sources(directory, words):
+    source_words = []
+    url_count = 0
+    with gzip.open(regular(directory, 'word_sources.jsonl.gz'), 'rt', encoding='utf-8') as stream:
+        for line in stream:
+            row = decode_json(line, 'word_sources.jsonl.gz')
+            rights.require_keys(row, ('word', 'sources'), 'word provenance')
+            source_words.append(row['word'])
+            if not isinstance(row['sources'], list) or not row['sources']:
+                raise ValueError('Missing word provenance')
+            for source in row['sources']:
+                rights.require_keys(source, ('title', 'line', 'source'), 'word source')
+                if (not isinstance(source['title'], str) or not source['title'].strip()
+                        or type(source['line']) is not int or source['line'] <= 0
+                        or not source['source'].startswith('https://ru.wiktionary.org/wiki/')):
+                    raise ValueError('Invalid source or foreign prose in word provenance')
+                url_count += 1
+    if source_words != words:
+        raise ValueError('Provenance must cover each dictionary word once in dictionary order')
+    return url_count
+
+
 def verify_dictionary(directory, manifest):
     from tools.install_short15_package import verify_familiarity
 
@@ -105,22 +127,7 @@ def verify_dictionary(directory, manifest):
         raise ValueError('Expected canonical sorted shared dictionary')
     verify_familiarity(directory, manifest, len(words))
 
-    with gzip.open(directory / 'word_sources.jsonl.gz', 'rt', encoding='utf-8') as stream:
-        source_words = []
-        for line in stream:
-            row = decode_json(line, 'word_sources.jsonl.gz')
-            rights.require_keys(row, ('word', 'sources'), 'word provenance')
-            source_words.append(row['word'])
-            if not isinstance(row['sources'], list) or not row['sources']:
-                raise ValueError('Missing word provenance')
-            for source in row['sources']:
-                rights.require_keys(source, ('title', 'line', 'source'), 'word source')
-                if (not isinstance(source['title'], str) or not source['title'].strip()
-                        or type(source['line']) is not int or source['line'] <= 0
-                        or not source['source'].startswith('https://ru.wiktionary.org/wiki/')):
-                    raise ValueError('Invalid source or foreign prose in word provenance')
-        if source_words != words:
-            raise ValueError('Provenance must cover each dictionary word once in dictionary order')
+    verify_word_sources(directory, words)
     golden = {}
     for source in dictionary.GOLDEN_WORDS:
         found = sorted(dictionary.search(words, source), key=lambda word: (len(word), word))
@@ -374,9 +381,18 @@ def derived_manifest(context):
 
 
 def runtime_catalog(manifest):
+    if 'campaigns' in manifest:
+        entries = manifest['campaigns']
+    else:
+        campaign, riddles = manifest['campaign_source'], manifest['owned_riddles']
+        campaign_path, riddles_path = rights.CAMPAIGN_FILES['normal15']
+        entries = [dict(id='normal15', title_key='campaign_normal15', profile=campaign['profile'],
+                        levels=campaign['levels'], max_stars=campaign['max_stars'],
+                        campaign=dict(path=campaign_path, sha256=campaign['sha256']),
+                        riddles=dict(path=riddles_path, sha256=riddles['sha256'], count=riddles['count']))]
     fields = ('id', 'profile', 'title_key', 'levels', 'max_stars', 'campaign', 'riddles')
     return dict(version=1, defaultKey='normal15',
-                campaigns=[{field: entry[field] for field in fields} for entry in manifest['campaigns']])
+                campaigns=[{field: entry[field] for field in fields} for entry in entries])
 
 
 def verify(directory, contract_path=None, *, production=False):

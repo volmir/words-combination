@@ -14,7 +14,7 @@ class DictionaryIntegrityTest {
 
     @Test
     fun countMatchesManifest() {
-        assertEquals(19770, words.size)
+        if (!TestData.manifest.has("campaigns")) assertEquals(19770, words.size)
         assertEquals(TestData.manifest.getInt("words"), words.size)
     }
 
@@ -23,7 +23,7 @@ class DictionaryIntegrityTest {
         assertEquals(words.sorted(), words)
         assertEquals(words.size, words.toSet().size)
         val installedMinLength = TestData.manifest.getInt("minLen")
-        assertEquals(3, installedMinLength)
+        assertEquals(if (TestData.manifest.has("campaigns")) 2 else 3, installedMinLength)
         for (w in words) {
             assertTrue(w.length in installedMinLength..Alphabet.MAX_WORD_LENGTH, w)
             assertTrue(w.all { Alphabet.indexOf(it) >= 0 }, w)
@@ -85,7 +85,7 @@ class DictionaryIntegrityTest {
 
     @Test
     fun containsAllLevelWords() {
-        assertEquals(15, TestData.currentSourceWords.size)
+        assertEquals(TestData.installedCampaigns.sumOf { it.levels }, TestData.currentSourceWords.size)
         val missing = TestData.currentSourceWords.filterNot { TestData.index.contains(it) }
         assertTrue(missing.isEmpty(), "В словаре отсутствуют слова уровней: ${missing.joinToString(", ")}")
     }

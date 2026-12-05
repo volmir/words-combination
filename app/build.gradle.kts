@@ -1,10 +1,14 @@
 import com.android.build.api.artifact.SingleArtifact
+import com.android.build.api.variant.BuildConfigField
 import groovy.json.JsonSlurper
 import groovy.json.JsonOutput
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.security.MessageDigest
 import java.security.KeyStore
 import java.security.cert.X509Certificate
 import java.util.Properties
+import javax.inject.Inject
 import javax.naming.ldap.LdapName
 import javax.xml.parsers.DocumentBuilderFactory
 import javax.xml.transform.TransformerFactory
@@ -18,7 +22,6 @@ plugins {
 }
 
 val dictionaryData = rootProject.layout.projectDirectory.dir("data")
-val activeCampaignProfile = "short15-all-stars-v1"
 
 // Только локальные секреты. Переменные окружения имеют приоритет для каждого поля.
 val releaseProperties = Properties().apply {
@@ -89,24 +92,41 @@ fun sha256(file: File): String {
     return digest.digest().joinToString("") { "%02x".format(it) }
 }
 
-// SHA установленной кампании попадает в BuildConfig, чтобы androidTest проверял
-// реально упакованный asset, а не только исходный data/.
-val installedManifest: Map<*, *>? = runCatching {
-    JsonSlurper().parse(dictionaryData.file("manifest.json").asFile) as Map<*, *>
-}.getOrNull()
-// SHA-256 кампании вычисляется непосредственно из актуального data/campaign.json
-// при сборке, чтобы не требовать ручного обновления manifest.json.
-val campaignSha256: String = sha256(dictionaryData.file("campaign.json").asFile)
-val wordsSha256: String = (installedManifest?.get("sha256_words_txt") as? String).orEmpty()
-val riddlesSha256: String =
-    ((installedManifest?.get("owned_riddles") as? Map<*, *>)?.get("sha256") as? String).orEmpty()
+val verifiedAssets = layout.buildDirectory.dir("generated/verified-campaign-assets")
+val verifyOwnedHints = tasks.register<Exec>("verifyOwnedHints") {
+    description = "Проверяет словарь и все кампании с их правами. Генерирует runtime-каталог и список SHA assets."
+    group = "verification"
+    workingDir(rootProject.projectDir)
+    inputs.dir(dictionaryData)
+    inputs.dir(rootProject.file("legal"))
+    inputs.file(rootProject.file("LICENSE"))
+    outputs.dir(verifiedAssets)
+    // Проверка прав и допустимых файлов читает также документы и исходники проекта.
+    outputs.upToDateWhen { false }
+    commandLine("python3", "tools/campaign_build_assets.py",
+        "--data", dictionaryData.asFile.absolutePath, "--output", verifiedAssets.get().asFile.absolutePath)
+}
+
+val verifiedCatalogFile = verifyOwnedHints.flatMap { verifiedAssets.map { it.file("campaign_catalog.json") } }
+val verifiedHashesFile = verifyOwnedHints.flatMap { verifiedAssets.map { it.file("asset-sha256.json") } }
+val verifiedCatalog = providers.fileContents(verifiedCatalogFile).asText.map {
+    JsonSlurper().parseText(it) as Map<*, *>
+}
+val assetHashes = providers.fileContents(verifiedHashesFile).asText.map {
+    val hashes = JsonSlurper().parseText(it) as Map<*, *>
+    hashes.entries.associate { (name, sha) -> name as String to sha as String }
+}
+val verifiedCampaigns = verifiedCatalog.map { catalog ->
+    (catalog["campaigns"] as List<*>).map { it as Map<*, *> }
+}
+val normalCampaign = verifiedCampaigns.map { campaigns -> campaigns.single { it["id"] == "normal15" } }
 
 val verifyDefinitionsAudit = tasks.register<Exec>("verifyDefinitionsAudit") {
     description = "Требует решение владельца и отдельный полный ручной аудит подсказок; waiver недопустим."
     group = "verification"
     workingDir(rootProject.projectDir)
     commandLine("python3", "tools/build_game_data.py", "--check-release",
-        "--out", dictionaryData.asFile.absolutePath, "--campaign-profile", activeCampaignProfile)
+        "--out", dictionaryData.asFile.absolutePath)
 }
 
 tasks.matching { it.name in setOf("preReleaseBuild", "assembleRelease", "bundleRelease") }.configureEach {
@@ -114,90 +134,9 @@ tasks.matching { it.name in setOf("preReleaseBuild", "assembleRelease", "bundleR
 }
 
 val verifyDictionaryLicenses = tasks.register("verifyDictionaryLicenses") {
-    description = "Проверяет происхождение и хэши словаря, узнаваемости, уровней, кампании и JSON-загадок."
+    description = "Проверяет происхождение словаря, права кампаний, лицензии библиотек и графики."
     group = "verification"
-    dependsOn("verifyOwnedHints", "verifyRuntimeNotices", "verifyGraphics")
-    inputs.files(dictionaryData.file("manifest.json"), dictionaryData.file("words.txt"), dictionaryData.file("word_sources.jsonl.gz"), dictionaryData.file("levels.json"))
-    inputs.files(dictionaryData.file("campaign.json"))
-    inputs.files(dictionaryData.file("owned_riddles.json"))
-    inputs.files(dictionaryData.file("word_familiarity.txt"), rootProject.file("tools/selection_config.json"))
-    doLast {
-        val manifest = JsonSlurper().parse(dictionaryData.file("manifest.json").asFile) as Map<*, *>
-        val source = manifest["source"] as? Map<*, *>
-        check(manifest["schema"] == "dictionary-provenance-v1" && source?.get("license") == "CC-BY-SA-4.0") {
-            "Нет подтверждённого происхождения словаря: пересоберите tools/build_dictionary.py."
-        }
-        check(sha256(dictionaryData.file("words.txt").asFile) == manifest["sha256_words_txt"] &&
-            sha256(dictionaryData.file("word_sources.jsonl.gz").asFile) == manifest["sha256_word_sources"]) {
-            "Словарь или файл происхождения изменены после генерации."
-        }
-        val familiarityFile = dictionaryData.file("word_familiarity.txt").asFile
-        val familiarity = manifest["word_familiarity"] as? Map<*, *>
-        val wordCount = dictionaryData.file("words.txt").asFile.readLines().size
-        check(familiarityFile.isFile && familiarity?.get("sha256") == sha256(familiarityFile) &&
-            familiarity?.get("words_sha256") == manifest["sha256_words_txt"] &&
-            (familiarity?.get("word_count") as? Number)?.toInt() == wordCount &&
-            (manifest["words"] as? Number)?.toInt() == wordCount) {
-            "Узнаваемость отсутствует или не совпадает со словарём/manifest: запустите tools/build_word_familiarity.py."
-        }
-        val familiarityBytes = familiarityFile.readBytes()
-        check(familiarityBytes.size == wordCount * 2 && familiarityBytes.indices.all { index ->
-            if (index % 2 == 0) familiarityBytes[index].toInt() in 48..51
-            else familiarityBytes[index].toInt() == 10
-        }) { "word_familiarity.txt должен содержать ровно одну цифру 0–3 и LF на каждое слово." }
-        val frequencySource = (manifest["selection"] as? Map<*, *>)?.get("frequency_source") as? Map<*, *>
-        val familiarityConfig = rootProject.file("tools/selection_config.json")
-        val thresholds = (JsonSlurper().parse(familiarityConfig) as Map<*, *>)["familiarity"] as? Map<*, *>
-        val frequentRank = (thresholds?.get("frequent_max_rank") as? Number)?.toInt() ?: 0
-        val ordinaryRank = (thresholds?.get("ordinary_max_rank") as? Number)?.toInt() ?: 0
-        check(familiarity?.get("frequency_source") == frequencySource &&
-            frequencySource?.get("license") == "CC-BY-SA-3.0" && familiarity?.get("license") == "CC-BY-SA-3.0" &&
-            familiarity?.get("thresholds") == thresholds && frequentRank > 0 && ordinaryRank > frequentRank &&
-            familiarity?.get("config_file_sha256") == sha256(familiarityConfig)) {
-            "Источник, лицензия или пороги узнаваемости не совпадают с конфигом/manifest."
-        }
-        check(sha256(dictionaryData.file("levels.json").asFile) == manifest["sha256_levels_json"] &&
-            (manifest["levels_source"] as? Map<*, *>)?.get("license") == "MIT") {
-            "Уровни изменены после генерации либо отсутствует их происхождение."
-        }
-        val campaignSource = manifest["campaign_source"] as? Map<*, *>
-        val campaignFile = dictionaryData.file("campaign.json").asFile
-        val campaignLevels = (JsonSlurper().parse(campaignFile) as? Map<*, *>)?.get("levels") as? List<*>
-        val campaignStars = campaignLevels?.sumOf { level ->
-            ((level as? Map<*, *>)?.get("tasks") as? List<*>)?.size ?: 0
-        } ?: 0
-        val manifestStars = (campaignSource?.get("max_stars") as? Number)?.toInt()
-        check(campaignFile.isFile && campaignSource?.get("profile") == activeCampaignProfile &&
-            campaignSource?.get("levels") == 15 &&
-            manifestStars == campaignStars && campaignStars > 0) {
-            "Кампания отсутствует или не совпадает с manifest.campaign_source: установите проверенный short15-пакет."
-        }
-        check(campaignLevels?.size == 15 && campaignStars > 0) {
-            "campaign.json должен содержать 15 уровней и хотя бы одну звезду."
-        }
-        check(campaignSource?.get("sha256") == sha256(campaignFile)) {
-            "SHA-256 кампании должен совпадать с manifest.campaign_source."
-        }
-        check(campaignLevels.all { level ->
-            val record = level as? Map<*, *> ?: return@all false
-            val count = (record["tasks"] as? List<*>)?.size
-            count != null && count > 0 && record["requiredStars"] == count
-        }) { "Для каждого уровня требуется R=M." }
-        val riddles = dictionaryData.file("owned_riddles.json").asFile
-        val block = manifest["owned_riddles"] as? Map<*, *>
-        check(riddles.isFile && block?.get("sha256") == sha256(riddles) &&
-            block?.get("dictionary_words_sha256") == manifest["sha256_words_txt"]) {
-            "Загадки отсутствуют или изменены: пересоберите tools/build_owned_hints.py."
-        }
-    }
-}
-
-tasks.register<Exec>("verifyOwnedHints") {
-    description = "Проверяет воспроизводимость минимальных собственных подсказок и всех загадок T4."
-    group = "verification"
-    workingDir(rootProject.projectDir)
-    commandLine("python3", "tools/build_owned_hints.py", "--check",
-        "--data", dictionaryData.asFile.absolutePath, "--profile", activeCampaignProfile)
+    dependsOn(verifyOwnedHints, "verifyRuntimeNotices", "verifyGraphics")
 }
 
 // Local audit input only: absolute cache paths never enter the APK or legal/.
@@ -249,10 +188,6 @@ android {
         versionCode = 7
         versionName = "1.1.1"
         testInstrumentationRunner = "com.example.sostavslova.WordsTestRunner"
-        buildConfigField("String", "CAMPAIGN_SHA256", "\"$campaignSha256\"")
-        buildConfigField("String", "CAMPAIGN_PROFILE", "\"$activeCampaignProfile\"")
-        buildConfigField("String", "WORDS_SHA256", "\"$wordsSha256\"")
-        buildConfigField("String", "RIDDLES_SHA256", "\"$riddlesSha256\"")
     }
 
     signingConfigs {
@@ -346,63 +281,82 @@ kotlin {
     }
 }
 
+val dictionaryAssets = layout.projectDirectory.dir("src/main/assets")
+fun assetFiles(directory: File): Map<String, File> {
+    if (!directory.exists()) return emptyMap()
+    val root = directory.toPath()
+    return Files.walk(root).use { paths ->
+        paths.filter { !Files.isDirectory(it, NOFOLLOW_LINKS) }.toList()
+            .associate { root.relativize(it).toFile().invariantSeparatorsPath to it.toFile() }
+    }
+}
+
 val syncDictionaryAssets = tasks.register<Sync>("syncDictionaryAssets") {
-    description = "Копирует сгенерированные словари, кампанию и утверждённые JSON-загадки в assets."
+    description = "Копирует только проверенные файлы словаря, кампаний, каталога и лицензий."
     group = "build"
     dependsOn(verifyDictionaryLicenses)
+    inputs.file(verifiedHashesFile)
+    // Gradle может считать Sync актуальным после добавления постороннего файла в выходной каталог.
+    outputs.upToDateWhen { false }
+    duplicatesStrategy = DuplicatesStrategy.FAIL
     from(dictionaryData) {
-        include("words.txt", "levels.json", "campaign.json", "word_sources.jsonl.gz")
-        include("owned_riddles.json", "word_familiarity.txt")
+        include { it.path in assetHashes.get() }
     }
     from(rootProject.layout.projectDirectory.dir("legal")) {
-        include("THIRD_PARTY_NOTICES.txt", "Apache-2.0.txt", "CC-BY-SA-4.0.txt", "LIBRARY_NOTICES.txt", "RUNTIME_LIBRARIES.json")
+        include { it.path in assetHashes.get() }
     }
     from(rootProject.layout.projectDirectory) {
         include("LICENSE")
     }
-    into(layout.projectDirectory.dir("src/main/assets"))
-    preserve {
-        exclude("words.txt", "word_familiarity.txt", "levels.json", "campaign.json", "word_sources.jsonl.gz", "owned_riddles.json", "THIRD_PARTY_NOTICES.txt", "LICENSE", "CC-BY-SA-4.0.txt", "Apache-2.0.txt", "LIBRARY_NOTICES.txt", "RUNTIME_LIBRARIES.json")
+    from(verifiedCatalogFile)
+    into(dictionaryAssets)
+    doFirst {
+        // Sync удаляет лишние файлы. Сначала обнаруживаем их в исходном каталоге assets.
+        val unexpected = assetFiles(dictionaryAssets.asFile).keys - assetHashes.get().keys
+        check(unexpected.isEmpty()) { "Лишние assets: $unexpected." }
     }
     doLast {
-        val manifest = JsonSlurper().parse(dictionaryData.file("manifest.json").asFile) as Map<*, *>
-        val riddles = manifest["owned_riddles"] as? Map<*, *>
-        val assets = layout.projectDirectory.dir("src/main/assets").asFile
-        val expectedAssets = setOf("words.txt", "word_familiarity.txt", "levels.json", "campaign.json", "word_sources.jsonl.gz",
-            "THIRD_PARTY_NOTICES.txt", "LICENSE", "CC-BY-SA-4.0.txt", "Apache-2.0.txt",
-            "LIBRARY_NOTICES.txt", "RUNTIME_LIBRARIES.json", "owned_riddles.json")
-        val actualAssets = assets.walkTopDown().filter { it.isFile }
-            .map { it.relativeTo(assets).invariantSeparatorsPath }.toSet()
-        check(actualAssets == expectedAssets) {
-            "Непроверенные либо отсутствующие assets: ${(actualAssets - expectedAssets) + (expectedAssets - actualAssets)}"
+        val expected = assetHashes.get()
+        val actual = assetFiles(dictionaryAssets.asFile)
+        check(actual.keys == expected.keys) {
+            "Лишние assets: ${actual.keys - expected.keys}. Отсутствуют: ${expected.keys - actual.keys}."
         }
-        check(sha256(File(assets, "campaign.json")) == campaignSha256) {
-            "Скопированный campaign.json не совпадает с файлом, использованным при сборке."
-        }
-        check(sha256(File(assets, "words.txt")) == manifest["sha256_words_txt"] &&
-            sha256(File(assets, "owned_riddles.json")) == riddles?.get("sha256")) {
-            "Скопированные словарь или загадки не совпадают с manifest."
-        }
-        check(sha256(File(assets, "word_familiarity.txt")) ==
-            (manifest["word_familiarity"] as? Map<*, *>)?.get("sha256")) {
-            "Скопированная узнаваемость не совпадает с manifest."
+        for ((name, hash) in expected) {
+            val file = actual.getValue(name)
+            check(Files.isRegularFile(file.toPath(), NOFOLLOW_LINKS) && sha256(file) == hash) {
+                "Скопированный asset $name не совпадает с проверенным SHA-256."
+            }
         }
     }
 }
 
 abstract class CopyDictionaryTestAssets : DefaultTask() {
     @get:InputFile abstract val goldenFile: RegularFileProperty
-    @get:InputFile abstract val campaignWitnesses: RegularFileProperty
+    @get:InputFiles abstract val campaignWitnesses: ConfigurableFileCollection
     @get:OutputDirectory abstract val outputDirectory: DirectoryProperty
+    @get:Inject abstract val fileSystemOperations: FileSystemOperations
+
     @TaskAction fun copy() {
-        val directory = outputDirectory.get().asFile.apply { mkdirs() }
-        goldenFile.get().asFile.copyTo(File(directory, "golden_search.json"), overwrite = true)
-        campaignWitnesses.get().asFile.copyTo(File(directory, "bal-05-witnesses.json"), overwrite = true)
+        fileSystemOperations.sync {
+            from(goldenFile, campaignWitnesses)
+            rename("bal-05-witnesses.json", "witness_normal15.json")
+            into(outputDirectory)
+        }
     }
 }
+
 val syncAndroidTestDictionary = tasks.register<CopyDictionaryTestAssets>("syncAndroidTestDictionary") {
+    dependsOn(verifyOwnedHints)
     goldenFile.set(dictionaryData.file("golden_search.json"))
-    campaignWitnesses.set(rootProject.layout.projectDirectory.file("docs/dictionary_campaign_review/bal-05-witnesses.json"))
+    campaignWitnesses.from(verifiedCampaigns.map { campaigns ->
+        campaigns.map { row ->
+            if (row["profile"] == "short15-all-stars-v1") {
+                rootProject.file("docs/dictionary_campaign_review/bal-05-witnesses.json")
+            } else {
+                dictionaryData.file("witness_${row["id"]}.json").asFile
+            }
+        }
+    })
     outputDirectory.set(layout.buildDirectory.dir("generated/dictionary-test-assets"))
 }
 
@@ -462,6 +416,14 @@ abstract class RemoveAndroidxReceiverPermission : DefaultTask() {
 
 androidComponents {
     onVariants { variant ->
+        // Совместимость с текущими потребителями Обычной до перехода на каталог в MC-P04.
+        fun field(value: String) = BuildConfigField("String", "\"$value\"", null)
+        val fields = checkNotNull(variant.buildConfigFields)
+        fields.put("CAMPAIGN_CATALOG_SHA256", assetHashes.map { field(it.getValue("campaign_catalog.json")) })
+        fields.put("WORDS_SHA256", assetHashes.map { field(it.getValue("words.txt")) })
+        fields.put("CAMPAIGN_PROFILE", normalCampaign.map { field(it["profile"] as String) })
+        fields.put("CAMPAIGN_SHA256", normalCampaign.map { field((it["campaign"] as Map<*, *>)["sha256"] as String) })
+        fields.put("RIDDLES_SHA256", normalCampaign.map { field((it["riddles"] as Map<*, *>)["sha256"] as String) })
         variant.androidTest?.sources?.assets?.addGeneratedSourceDirectory(
             syncAndroidTestDictionary, CopyDictionaryTestAssets::outputDirectory,
         )
