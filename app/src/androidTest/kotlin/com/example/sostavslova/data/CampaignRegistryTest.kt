@@ -125,7 +125,7 @@ class CampaignRegistryTest {
         assertTrue("Expected '$message' in $error", error?.message.orEmpty().contains(message))
     }
 
-    private class Fixtures {
+    internal class Fixtures {
         private data class Content(
             val key: String,
             val levelCount: Int,

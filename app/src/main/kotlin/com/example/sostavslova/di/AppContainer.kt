@@ -4,6 +4,7 @@ import android.content.Context
 import com.example.sostavslova.data.jsonstore.PreferenceDataStoreFactory
 import com.example.sostavslova.BuildConfig
 import com.example.sostavslova.data.CampaignRegistry
+import com.example.sostavslova.data.CampaignSelectionCoordinator
 import com.example.sostavslova.data.RiddlesRepository
 import com.example.sostavslova.data.LevelsRepository
 import com.example.sostavslova.data.ProgressRepository
@@ -84,6 +85,9 @@ class AppContainer(
             hadLocalStateAtStartup = hadLocalStateAtStartup,
             legacyPreferences = legacyProgressMigration,
         )
+    }
+    val campaignSelection: CampaignSelectionCoordinator by lazy {
+        CampaignSelectionCoordinator(applicationScope, campaignRegistry, progressRepository)
     }
 
     fun discardLegacyTimeFiles() {

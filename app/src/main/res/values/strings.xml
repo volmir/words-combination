@@ -10,6 +10,10 @@
     <string name="nav_about">Об игре</string>
     <string name="nav_help">Справка</string>
     <string name="retry">Повторить</string>
+    <string name="campaign_selection_load_error">Не удалось загрузить кампанию или её прогресс. Повторите попытку.</string>
+    <string name="campaign_selection_save_error">Не удалось сохранить прогресс или выбор кампании. Повторите попытку.</string>
+    <string name="campaign_selection_unknown_saved">Сохранённая кампания недоступна. Выберите установленную кампанию.</string>
+    <string name="campaign_selection_unavailable">Эта кампания не установлена. Выберите доступную кампанию.</string>
     <string name="levels_title">Карта уровней</string>
     <string name="level_button">%1$d. %2$s</string>
     <string name="level_passed">Уровень пройден</string>
