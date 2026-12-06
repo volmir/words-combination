@@ -124,6 +124,14 @@ python3 tools/install_short15_package.py --package "$stage" --dry-run \
 
 ### Файлы и порядок формирования
 
+При подготовке редакции BAL после сборки черновика запускайте
+`tools/evaluate_campaign.py --candidate-preview`. Для быстрой проверки
+добавьте `--overlap-only`. Профиль `bal-overlap-v1` проверяет пересечения
+до запуска модели сложности. Код выхода 2 и статус `blocked` в
+`overlap_report.json` требуют исправления конфликта или точного решения
+владельца. Команды, формат исключений и режим аудита MC-I02 приведены
+в [BAL-E02](campaign_balance/BAL-E02.md#штатный-запуск).
+
 1. В staging поместите общий комплект `words.txt`,
    `word_familiarity.txt`, `word_sources.jsonl.gz`, `golden_search.json`,
    `levels.json` и три JSON кампаний под утверждёнными именами.

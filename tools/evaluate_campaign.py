@@ -16,6 +16,7 @@ import tempfile
 from types import SimpleNamespace
 
 import campaign_balance_metrics as metrics
+import campaign_overlap as overlap
 import campaign_profiles
 from campaign_rules import MIN_HINT_TARGET_LENGTH, task_coverage
 from game_data_providers import atomic_json
@@ -326,23 +327,46 @@ def ensure_output(args):
     return out
 
 
+def check_overlap(args, campaign, audit, profile, paths, words, familiarity, texts, out):
+    from tools.owned_hints_rights import decode_json
+
+    scores = dict(zip(words, map(int, familiarity.splitlines()), strict=True))
+    rows = [overlap.level_report(level, row, scores, campaign['countMinLength'], texts, args.slot)
+            for level, row in zip(campaign['levels'], audit['levels'], strict=True)]
+    inputs = dict(audit['inputs'], slot=args.slot, runtime_profile=profile['id'],
+                  runtime_profile_sha256=audit['profile_sha256'])
+    decision_path = getattr(args, 'overlap_owner_decision', None)
+    decision_bytes = decision_path.read_bytes() if decision_path is not None else None
+    decision = decode_json(decision_bytes, str(decision_path)) if decision_bytes is not None else None
+    if decision_path is not None and not isinstance(decision, dict):
+        raise ValueError('Expected an overlap owner decision object')
+
+    report = overlap.apply_policy(rows, inputs, baseline=args.installed_data is not None, decision=decision)
+    if decision_bytes is not None:
+        report['owner_decision_sha256'] = hashlib.sha256(decision_bytes).hexdigest()
+    bundle = dict(schema=overlap.JVM_SCHEMA, campaign=campaign, dictionary=words, profile=profile['id'],
+                  witnesses=[dict(level=row['level'], source=row['source'],
+                                  routes=[row['joint']['witness'], row['joint']['min_unfamiliar']['witness']])
+                             for row in rows])
+    with tempfile.TemporaryDirectory(prefix='.bal-overlap-', dir=out.parent) as temp:
+        runtime = launch_jvm(bundle, Path(temp))
+        with runtime.open(encoding='utf-8') as stream:
+            overlap.compare_jvm(report, [json.loads(line) for line in stream])
+    report['checks'] = dict(runtime_task_parity='pass', runtime_hint_parity='pass', joint_witness_replay='pass')
+    if (any(validation.file_hash(path) != inputs[key] for key, path in (
+            ('candidate', paths.campaign), ('words', paths.words), ('familiarity', paths.familiarity),
+            ('riddles', paths.riddles), ('category_words', paths.category_words)) if path is not None)
+            or (decision_path is not None and validation.file_hash(decision_path) != report['owner_decision_sha256'])):
+        raise ValueError('Overlap inputs changed during evaluation')
+    return report
+
+
 def evaluate(args):
     from tools.multi_campaign_package import PAYLOAD, strict_runtime, verify
     from tools.owned_hints_rights import read_json
 
     out = ensure_output(args)
-    config_sha = validation.file_hash(args.config)
-    config = load_config(args.config)
-    plan = config['seed_plan']
-    selected_phases = ('comparison', 'verification') if args.phase == 'all' else (args.phase,)
-    root_sets = {phase: plan[phase] for phase in selected_phases}
-    roots = [root for group in root_sets.values() for root in group]
-    all_roots = plan['comparison'] + plan['verification']
     profile = campaign_profiles.get(f'{args.slot}-all-stars-v1')
-    extra_paths = dict(config=args.config, frequency=args.frequency_list)
-    if args.riddle_ratings is not None:
-        extra_paths['riddle_ratings'] = args.riddle_ratings
-    extra_hashes = {name: validation.file_hash(path) for name, path in extra_paths.items()}
 
     package = args.installed_data
     history = None
@@ -367,12 +391,32 @@ def evaluate(args):
         raise ValueError(f"BAL prerequisite JVM parity/audit failed: {audit['parity_deviations']}")
     if args.expect_campaign_sha256 is not None and args.expect_campaign_sha256 != audit['inputs']['candidate']:
         raise ValueError('Campaign SHA differs from the frozen variant')
-    frequency_sha = validate_frequency(args.frequency_list, expected_frequency)
-    if frequency_sha != extra_hashes['frequency']:
-        raise ValueError('Frequency input changed before validation')
     words = paths.words.read_text(encoding='utf-8').splitlines()
     familiarity = paths.familiarity.read_text(encoding='utf-8')
     texts = read_json(paths.riddles)['riddles']
+    overlap_only = getattr(args, 'overlap_only', False)
+    overlap_report = None
+    if overlap_only or package is None:
+        overlap_report = check_overlap(args, campaign, audit, profile, paths, words, familiarity, texts, out)
+        if overlap_only or overlap_report['diagnostic_status'] == 'blocked':
+            out.mkdir()
+            atomic_json(out / 'overlap_report.json', overlap_report)
+            return overlap_report
+
+    extra_paths = dict(config=args.config, frequency=args.frequency_list)
+    if args.riddle_ratings is not None:
+        extra_paths['riddle_ratings'] = args.riddle_ratings
+    extra_hashes = {name: validation.file_hash(path) for name, path in extra_paths.items()}
+    config_sha = extra_hashes['config']
+    config = load_config(args.config)
+    plan = config['seed_plan']
+    selected_phases = ('comparison', 'verification') if args.phase == 'all' else (args.phase,)
+    root_sets = {phase: plan[phase] for phase in selected_phases}
+    roots = [root for group in root_sets.values() for root in group]
+    all_roots = plan['comparison'] + plan['verification']
+    frequency_sha = validate_frequency(args.frequency_list, expected_frequency)
+    if frequency_sha != extra_hashes['frequency']:
+        raise ValueError('Frequency input changed before validation')
     familiar = {word for word, tier in zip(words, familiarity.splitlines()) if tier in {'2', '3'}}
     probabilities, knowledge = calibrate(words, familiarity, args.frequency_list, config)
     riddles, rubric = riddle_probabilities(texts, args.riddle_ratings, config)
@@ -412,6 +456,9 @@ def evaluate(args):
                   notes=dict(t6='general_search_without_an_independent_association_source',
                              t4='rubric_probability_proxy; unrated uses configured fallback',
                              lexical='buildable dictionary pool; no model for invalid ordinary input'))
+    if overlap_report is not None:
+        report['overlap_profile'] = overlap_report['profile']
+        report['overlap_diagnostic_status'] = overlap_report['diagnostic_status']
     if args.compare_to is not None:
         report['comparison'] = dict(report_sha256=validation.file_hash(args.compare_to / 'report.json'),
                                     name=str(args.compare_to), method='paired_by_slot_source_root_session')
@@ -482,6 +529,8 @@ def evaluate(args):
             for row in levels:
                 stream.write(json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(',', ':')) + '\n')
         atomic_json(work / 'validation_report.json', audit)
+        if overlap_report is not None:
+            atomic_json(work / 'overlap_report.json', overlap_report)
         report['artifacts'] = {path.name: validation.file_hash(path) for path in sorted(work.iterdir())}
         atomic_json(work / 'report.json', report)
         # Recheck the no-overwrite contract before publishing the artifacts.
@@ -499,7 +548,9 @@ def main():
     parser.add_argument('--slot', required=True, choices=SLOTS)
     parser.add_argument('--config', type=Path, default=CONFIG)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--frequency-list', type=Path, required=True)
+    parser.add_argument('--frequency-list', type=Path)
+    parser.add_argument('--overlap-only', action='store_true', help='Check overlaps without running the difficulty model')
+    parser.add_argument('--overlap-owner-decision', type=Path, help='Exact owner decision for staged overlap exceptions')
     parser.add_argument('--owned-hints-contract', type=Path)
     parser.add_argument('--words', type=Path)
     parser.add_argument('--familiarity', type=Path)
@@ -511,6 +562,10 @@ def main():
     parser.add_argument('--compare-to', type=Path)
     args = parser.parse_args()
     explicit = (args.words, args.familiarity, args.riddles, args.category_words)
+    if not args.overlap_only and args.frequency_list is None:
+        parser.error('Difficulty evaluation requires --frequency-list')
+    if args.installed_data is not None and args.overlap_owner_decision is not None:
+        parser.error('Overlap exceptions apply only to candidate previews')
     if args.installed_data is not None and (args.owned_hints_contract is None or any(explicit)):
         parser.error('--installed-data requires its rights contract and uses its own package files')
     if args.candidate_preview is not None and (not all(explicit[:3]) or args.owned_hints_contract is not None):
@@ -521,8 +576,12 @@ def main():
         report = evaluate(args)
     except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as error:
         parser.exit(2, f'BAL: {error}\n')
-    print(json.dumps({key: report[key] for key in ('slot', 'status', 'sessions', 'installable')}, ensure_ascii=False))
-    return 0
+    if report['schema'] == overlap.REPORT_SCHEMA:
+        fields = ('slot', 'profile', 'enforcement', 'diagnostic_status', 'counts', 'installable')
+    else:
+        fields = ('slot', 'status', 'sessions', 'overlap_diagnostic_status', 'installable')
+    print(json.dumps({key: report[key] for key in fields if key in report}, ensure_ascii=False))
+    return 2 if report.get('diagnostic_status') == 'blocked' else 0
 
 
 if __name__ == '__main__':

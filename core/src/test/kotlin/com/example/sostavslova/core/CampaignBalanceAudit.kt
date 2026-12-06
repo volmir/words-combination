@@ -11,6 +11,7 @@ import org.json.JSONObject
 /** Streaming JVM adapter for the versioned BAL player policy. */
 object CampaignBalanceAudit {
     private const val schema = "campaign-balance-jvm-v1"
+    private const val overlapSchema = "campaign-overlap-jvm-v1"
     private val metrics = listOf("stop", "views", "attempts", "first_star_attempt", "stars", "found_2plus",
         "found_3plus", "riddle_probes", "hint_requests", "free_shows", "paid_shows", "paid_units",
         "earned", "reveals", "balance_empty", "refused_hints", "view_limit", "show_limit", "deficits",
@@ -115,9 +116,47 @@ object CampaignBalanceAudit {
         }
     }
 
+    internal fun auditOverlap(input: JSONObject, output: Writer) {
+        require(input.string("schema") == overlapSchema)
+        val profile = requireNotNull(ProductionCampaignProfile.fromId(input.string("profile")))
+        val campaign = CampaignDatasetAudit.decode(input.getJSONObject("campaign"), profile)
+        val index = WordIndex(input.getJSONArray("dictionary").strings())
+        val witnesses = input.getJSONArray("witnesses").objects()
+        require(witnesses.map { it.int("level") } == campaign.levels.map { it.number })
+        for ((level, evidence) in campaign.levels.zip(witnesses)) {
+            require(level.word == evidence.string("source"))
+            val game = GameState.start(level.word, index)
+            val targets = level.tasks.associate { task ->
+                val accepts = TaskRules.wordPredicate(task, campaign.countMinLength)
+                task.id to game.allWords.filter { word ->
+                    TaskRules.acceptsWordLength(word.length) && accepts(word) &&
+                        HintRules.canRestoreTarget(level, HintTarget(word, task.id, task.type), task)
+                }.sorted()
+            }
+            val stars = evidence.getJSONArray("routes").let { routes ->
+                (0 until routes.length()).map { position ->
+                    val route = routes.getJSONArray(position).strings()
+                    require(route.size == route.distinct().size)
+                    val final = route.fold(CurrentCampaignLevel(level, game)) { current, word ->
+                        val submission = TaskRules.submit(current, word, campaign.countMinLength, index)
+                        require(submission.result == AnswerResult.CORRECT) { "Invalid overlap witness: ${level.number}/$word" }
+                        submission.evaluation.state
+                    }
+                    final.completedTaskIds.size
+                }
+            }
+            output.write(JSONObject().put("level", level.number).put("source", level.word)
+                .put("hint_targets", targets).put("witness_stars", stars).toString())
+            output.write("\n")
+        }
+    }
+
     @JvmStatic fun main(args: Array<String>) {
         require(args.size == 2) { "Expected input bundle and output JSONL paths" }
         val input = JSONObject(File(args[0]).readText())
-        File(args[1]).bufferedWriter().use { evaluate(input, it) }
+        File(args[1]).bufferedWriter().use {
+            if (input.string("schema") == overlapSchema) auditOverlap(input, it)
+            else evaluate(input, it)
+        }
     }
 }
