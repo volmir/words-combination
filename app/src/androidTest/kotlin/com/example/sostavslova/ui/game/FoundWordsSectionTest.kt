@@ -196,7 +196,7 @@ class FoundWordsSectionTest {
         val games = campaign.levels.map { it to GameState.start(it.word, index) }
         val (level, initial) = games.maxBy { it.second.total }
         val game = initial.copy(found = initial.allWords)
-        assertEquals("Largest installed level", 571, game.foundCount)
+        assertEquals("Largest level of the installed Ordinary campaign", 588, game.foundCount)
         val snapshot = GameUiState(loading = false, game = game, statistics = game.statistics(),
             countMinLength = campaign.countMinLength,
             totalLevels = campaign.levels.size, campaignLevel = CurrentCampaignLevel(level, game))
@@ -208,7 +208,7 @@ class FoundWordsSectionTest {
         val counted = game.countedFoundCount(campaign.countMinLength)
         compose.onNodeWithTag("game_found_counted").performScrollTo()
             .assertTextEquals("Для заданий на число слов и на первую букву: $counted ${RussianPlural.words(counted)} (от ${campaign.countMinLength} букв)")
-        assertSingleCountedNote(campaign.countMinLength)
+        assertSingleCountedNote(campaign.countMinLength, snapshot.statistics.rows.first().length)
         for (row in snapshot.statistics.rows) {
             val group = compose.onNodeWithTag("level_found_group_${row.length}")
             group.performScrollTo()
@@ -230,14 +230,14 @@ class FoundWordsSectionTest {
         }
     }
 
-    private fun assertSingleCountedNote(countMinLength: Int) {
+    private fun assertSingleCountedNote(countMinLength: Int, firstGroupLength: Int = 3) {
         compose.onAllNodesWithTag("game_found_counted_note").assertCountEquals(1)
         compose.onNodeWithTag("game_found_counted_note").performScrollTo()
             .assertTextEquals("Слова короче $countMinLength букв записываются в найденные, но в заданиях на число слов и на букву не учитываются.")
         compose.onAllNodesWithText("не учитываются", substring = true).assertCountEquals(1)
         val counted = compose.onNodeWithTag("game_found_counted").fetchSemanticsNode()
         val note = compose.onNodeWithTag("game_found_counted_note").fetchSemanticsNode()
-        val firstGroup = compose.onNodeWithTag("level_found_group_3").fetchSemanticsNode()
+        val firstGroup = compose.onNodeWithTag("level_found_group_$firstGroupLength").fetchSemanticsNode()
         assertTrue("Пояснение под счётчиком", note.positionInRoot.y >= counted.positionInRoot.y + counted.size.height)
         assertTrue("Пояснение перед группами", firstGroup.positionInRoot.y >= note.positionInRoot.y + note.size.height)
     }

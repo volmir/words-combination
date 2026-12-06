@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
@@ -122,6 +123,20 @@ class CampaignProfilesTest(unittest.TestCase):
                                     for row in flexible['schedule'])
         self.assertTrue(profiles.validate_profile(flexible))
         self.assertNotEqual(49, flexible['max_stars'])
+
+    def test_explicit_t1_policy_follows_profile_identity_when_level_counts_change(self):
+        short = profiles.get('short10-all-stars-v1')
+        normal = profiles.get('normal15-all-stars-v1')
+        long = profiles.get('long20-all-stars-v1')
+        short['levels'], normal['levels'] = normal['levels'], short['levels']
+        with patch.dict(profiles.EXPLICIT_LEVEL_COUNTS,
+                        {profile['id']: profile['levels'] for profile in (short, normal)}):
+            for profile in (short, normal, long):
+                with self.subTest(profile=profile['id']):
+                    self.assertTrue(profiles.validate_profile(profile))
+                    for invalid in (not profile['require_t1_progression'], 0, 1, None):
+                        with self.assertRaisesRegex(ValueError, 'T1'):
+                            profiles.validate_profile(dict(profile, require_t1_progression=invalid))
 
     def test_profile_file_sha_is_stable_and_recorded(self):
         first = profiles.profiles_file_sha256()

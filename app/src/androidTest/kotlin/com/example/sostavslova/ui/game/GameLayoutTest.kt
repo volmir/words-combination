@@ -375,7 +375,7 @@ class GameLayoutTest {
         val games = campaign.levels.map { it to GameState.start(it.word, index) }
         val (level, initialGame) = games.maxBy { it.second.total }
         val game = initialGame.copy(found = initialGame.allWords)
-        assertEquals("Largest installed level", 571, game.foundCount)
+        assertEquals("Largest level of the installed Ordinary campaign", 588, game.foundCount)
         val evaluated = TaskRules.evaluate(CurrentCampaignLevel(level, game), campaign.countMinLength)
         val snapshot = GameUiState(loading = false, game = game, statistics = game.statistics(),
             countMinLength = campaign.countMinLength, totalLevels = campaign.levels.size,

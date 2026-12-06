@@ -100,8 +100,11 @@ class GameTouchInputTest {
                 assertFalse(ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true)
             }
             val card = compose.onNodeWithTag("game_achievement_card")
-            compose.onNodeWithTag("game_tasks_summary").performScrollTo()
-            card.assertIsDisplayed()
+            fun assertCardInTasks() {
+                compose.onNodeWithTag("level_task_t1").performScrollTo()
+                card.assertIsDisplayed()
+            }
+            assertCardInTasks()
             fun assertCardClearsInput(fieldTag: String) {
                 if (!card.isDisplayed()) return
                 val bounds = card.fetchSemanticsNode().boundsInRoot
@@ -131,8 +134,7 @@ class GameTouchInputTest {
                 compose.runOnIdle { hidden = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) != true }
                 hidden
             }
-            compose.onNodeWithTag("game_tasks_summary").performScrollTo()
-            card.assertIsDisplayed()
+            assertCardInTasks()
             compose.onNodeWithTag("game_hint_task_change").performScrollTo().performClick()
             compose.onNodeWithTag("game_hint_task_dialog").assertIsDisplayed()
             compose.onNodeWithTag("game_hint_task_option_auto").performScrollTo().performClick()

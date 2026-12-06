@@ -55,9 +55,10 @@ def load(path=CONFIG):
 
 
 ALL_STARS_PROFILE = 'short15-all-stars-v1'
+ORDINARY_EXPLICIT_PROFILE = 'normal15-all-stars-v1'
 EXPLICIT_LEVEL_COUNTS = {
     'short10-all-stars-v1': 10,
-    'normal15-all-stars-v1': 15,
+    ORDINARY_EXPLICIT_PROFILE: 15,
     'long20-all-stars-v1': 20,
 }
 
@@ -142,8 +143,10 @@ def validate_profile(profile):
         if profile.get('thresholds') != expected or any(
                 type(value) is not int for value in profile['thresholds'].values()):
             raise ValueError('Новые профили требуют длину исходника 8–13 букв')
-        if profile.get('require_t1_progression') is not (levels != 15):
-            raise ValueError('Короткая и Длинная требуют T1 в каждом уровне и только T1 на первом')
+        require_t1_progression = profile['id'] != ORDINARY_EXPLICIT_PROFILE
+        if profile.get('require_t1_progression') is not require_t1_progression:
+            raise ValueError(f'Профиль {profile["id"]}: правило T1 должно быть '
+                             f'{require_t1_progression}')
         return True
     levels = profile['levels']
     if type(levels) is not int or levels != 15:
