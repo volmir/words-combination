@@ -44,3 +44,12 @@ tasks.register<JavaExec>("auditCampaign") {
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("com.example.sostavslova.core.CampaignDatasetAudit")
 }
+
+tasks.register<JavaExec>("evaluateCampaignBalance") {
+    group = "verification"
+    description = "Диагностика сложности BAL; --args='<input bundle> <output JSONL>'."
+    dependsOn(tasks.named("testClasses"))
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.example.sostavslova.core.CampaignBalanceAudit")
+    maxHeapSize = "512m"
+}

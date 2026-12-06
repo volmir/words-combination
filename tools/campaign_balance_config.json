@@ -1,0 +1,49 @@
+{
+  "schema": "campaign-balance-evaluation-v1",
+  "revision": "BAL-E01.1",
+  "knowledge": {
+    "curve": "bounded_logistic_log1p_frequency",
+    "pool": "familiar_dictionary_headwords_3plus",
+    "floor": 0.05,
+    "ceiling": 0.95,
+    "slope": 0.9,
+    "means": {"lower": 0.35, "middle": 0.45, "upper": 0.55}
+  },
+  "strategies": ["uniform", "targeted"],
+  "hint_modes": ["no_letters", "free_t4", "economy"],
+  "policy": {
+    "views": 96,
+    "inputs": 48,
+    "shows": 32,
+    "focus_every": 2,
+    "riddle_retries": 2,
+    "riddle_scale": 1.0,
+    "mask_boost": 0.35
+  },
+  "riddle_probability": {"unclear": 0.06, "unrated_or_mixed": 0.12, "clear": 0.18},
+  "seed_plan": {
+    "version": "sha256-keyed-splitmix64-v1",
+    "comparison": [2026120601, 2026120602],
+    "verification": [2026120691, 2026120692],
+    "runs_per_root": 500,
+    "bootstrap_repeats": 2000,
+    "bootstrap_seed": 2026120622
+  },
+  "sensitivity": {
+    "flatter": {"slope": 0.45},
+    "steeper": {"slope": 1.35},
+    "less_effort": {"views": 72, "inputs": 36, "shows": 24},
+    "more_effort": {"views": 144, "inputs": 72, "shows": 48},
+    "fewer_riddle_guesses": {"riddle_scale": 0.5},
+    "more_riddle_guesses": {"riddle_scale": 1.5}
+  },
+  "diagnostics": {
+    "classification": "proposed_diagnostic",
+    "neighbor_delta": 0.1,
+    "thresholds": {
+      "short10": {"early": [0.85, 0.98], "middle": [0.80, 0.95], "late": [0.70, 0.90], "final": [0.70, 0.90]},
+      "normal15": {"early": [0.85, 0.98], "middle": [0.75, 0.90], "late": [0.65, 0.85], "final": [0.70, 0.85]},
+      "long20": {"early": [0.80, 0.98], "middle": [0.70, 0.90], "late": [0.60, 0.85], "final": [0.65, 0.85]}
+    }
+  }
+}

@@ -20,6 +20,7 @@
 | `campaign_balance/BAL-A01.md` | аудит установленного базиса 45 уровней, таблица и SHA | — |
 | `campaign_balance/BAL-A02.md` | воспроизводимость и пределы модели сложности, диагностика чувствительности | — |
 | `campaign_balance/BAL-A03.md` | отчёт о фиксации методики и проверках | — |
+| `campaign_balance/BAL-E01.md` | запуск диагностики BAL и сравнение моделей на всех 45 уровнях | — |
 | `campaign_balance/EVALUATION.md` | действует для оценки новых редакций кампаний | — |
 | `campaign_balance/FORMATS.md` | контракт конфигурации и отчётов оценки BAL | — |
 | `multi_campaign/STRICT_PACKAGE.md` | проверенный пакет MC-P05 и подписи входов | — |
