@@ -1,0 +1,42 @@
+[
+  {
+    "level": 1,
+    "required_min": 0.95
+  },
+  {
+    "level": 2,
+    "required_min": 0.944828
+  },
+  {
+    "level": 3,
+    "required_min": 0.939655
+  },
+  {
+    "level": 4,
+    "required_min": 0.934483
+  },
+  {
+    "level": 5,
+    "required_min": 0.92931
+  },
+  {
+    "level": 6,
+    "required_min": 0.924138
+  },
+  {
+    "level": 7,
+    "required_min": 0.918966
+  },
+  {
+    "level": 8,
+    "required_min": 0.913793
+  },
+  {
+    "level": 9,
+    "required_min": 0.908621
+  },
+  {
+    "level": 10,
+    "required_min": 0.903448
+  }
+]

@@ -1,10 +1,12 @@
 """Synthetic fixtures contain no imported dictionary text."""
 import copy
 from pathlib import Path
+import tempfile
 import unittest
 
 from tools.owned_hints import check, compare_imported, targets, validate
 from tools.owned_hints_rights import read_json
+from tools.tests.short15_history import copy_historical_data
 
 
 class OwnedHintsTest(unittest.TestCase):
@@ -98,10 +100,15 @@ class OwnedHintsTest(unittest.TestCase):
         self.assertEqual([], unique['suspicious_matches'])
         self.assertEqual(1, unique['old_rows_checked'])
 
-    def test_active_targets_and_generated_documents(self):
-        campaign = read_json(Path(__file__).resolve().parents[2] / 'data/campaign.json')
-        roles = targets(campaign)
-        report = check()
+    def test_historical_targets_and_generated_documents(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            data = root / 'data'
+            data.mkdir()
+            copy_historical_data(data, ('campaign.json', 'words.txt', 'manifest.json', 'owned_riddles.json'),
+                                 profile='short15-all-stars-v1')
+            roles = targets(read_json(data / 'campaign.json'))
+            report = check(root)
         self.assertEqual(len(roles), report['unique_targets'])
         self.assertEqual(sum(map(len, roles.values())), report['assignments'])
         self.assertEqual(sum(any(r['type'] == 'T4' for r in bindings) for bindings in roles.values()), report['t4'])

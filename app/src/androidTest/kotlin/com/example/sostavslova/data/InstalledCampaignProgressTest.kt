@@ -176,13 +176,13 @@ class InstalledCampaignProgressTest {
             val restored = repository.migrateCampaign(campaign, index)
             assertEquals(pending, restored)
             val statistics = CampaignStatisticsAssembler.assemble(campaign, restored, index)
-            // Полученные награды по маршруту BAL-05 и доступные по калибровке ACH-01 для L1–L15.
-            assertEquals(listOf(1, 2, 1, 1, 2, 3, 2, 3, 2, 2, 2, 2, 4, 3, 4),
+            // Награды по утверждённому witness_normal15.json и калибровке MC-I02 для L1–L15.
+            assertEquals(listOf(1, 1, 1, 1, 2, 2, 3, 2, 3, 3, 4, 3, 4, 3, 4),
                 statistics.levels.map { it.achievements.size })
             assertEquals(listOf(5, 6, 5, 7, 6, 6, 7, 7, 7, 6, 7, 6, 7, 7, 7),
                 statistics.levels.map { it.achievementsAvailable.size })
             assertTrue(statistics.levels.all { it.achievementsAvailable.containsAll(it.achievements) })
-            assertEquals(34, statistics.achievementsEarned)
+            assertEquals(37, statistics.achievementsEarned)
             assertEquals(96, statistics.achievementsTotal)
             assertTrue(repository.consumeCampaignFinaleDialog())
             val completed = snapshot()

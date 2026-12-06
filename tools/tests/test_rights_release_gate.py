@@ -8,6 +8,8 @@ import sys
 import tempfile
 import unittest
 
+from tools.tests.short15_history import copy_historical_data
+
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -25,8 +27,8 @@ class RightsReleaseGateTest(unittest.TestCase):
         for name in ('INT-02-source-contract.json', 'INT-02-owner-decision.json', 'INT-02-human-audit.json'):
             shutil.copyfile(source / name, target / name)
         (self.root / 'data').mkdir()
-        for name in ('campaign.json', 'words.txt', 'manifest.json', 'owned_riddles.json'):
-            shutil.copyfile(ROOT / 'data' / name, self.root / 'data' / name)
+        copy_historical_data(self.root / 'data', ('campaign.json', 'words.txt', 'manifest.json', 'owned_riddles.json'),
+                             profile='short15-all-stars-v1')
 
     def change_json(self, relative, change):
         path = self.root / relative

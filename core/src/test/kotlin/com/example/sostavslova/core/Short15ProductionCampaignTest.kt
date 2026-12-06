@@ -29,8 +29,7 @@ class Short15ProductionCampaignTest {
         assertEquals(17, campaign.levels.flatMap { it.tasks.filterIsInstance<CampaignTask.T4>() }.sumOf { it.targets.size })
         assertEquals(5, campaign.levels.last().requiredStars)
         assertTrue(campaign.levels.all { it.requiredStars == it.maxStars })
-        assertEquals(if (TestData.manifest.has("campaigns")) "normal15-all-stars-v1" else "short15-all-stars-v1",
-            normal.profile)
+        assertEquals("normal15-all-stars-v1", normal.profile)
         assertTrue(ProductionCampaignValidator.validate(campaign, normal.profile).isEmpty())
         assertEquals(listOf("чемпионство", "вегетарианец", "аккумулятор"), campaign.levels.take(3).map { it.word })
     }
@@ -90,12 +89,12 @@ class Short15ProductionCampaignTest {
         val t6 = campaign.levels[13].tasks.filterIsInstance<CampaignTask.T6>().single()
         assertEquals(4, t6.n)
         assertEquals("professions", t6.category)
-        assertEquals("артист артистка банкир бард бариста батрак радист акробат актриса ботаник дантист диктор санитар танкист каратист бортник канонир диакон".split(" ").toSet(), t6.words.toSet())
+        assertEquals("артист банкир бард бариста баритон батрак радист акробат актриса ботаник дантист диктор санитар танкист каратист бортник канонир диакон".split(" ").toSet(), t6.words.toSet())
         assertEquals(18, t6.words.size)
         val animals = campaign.levels[9].tasks.filterIsInstance<CampaignTask.T6>().single()
         assertEquals("animals", animals.category)
         assertEquals(2, animals.n)
-        assertEquals(25, animals.words.size)
+        assertEquals(21, animals.words.size)
         val professionAnswers = TestData.index.findBuildable(campaign.levels[13].word).toSet()
         assertTrue(t6.words.all { it in professionAnswers })
     }
@@ -106,24 +105,24 @@ class Short15ProductionCampaignTest {
      */
     @Test fun achievementCalibrationTotalsMatchInstalledDictionary() {
         val expected = listOf(
-            Triple(99, 3, 0),    // L1 чемпионство
-            Triple(110, 12, 0),  // L2 вегетарианец
-            Triple(123, 3, 0),   // L3 аккумулятор
-            Triple(169, 14, 4),  // L4 благословение
-            Triple(234, 11, 0),  // L5 благоразумие
-            Triple(220, 10, 0),  // L6 безрассудство
-            Triple(264, 25, 2),  // L7 журналистика
-            Triple(292, 41, 5),  // L8 поздравление
-            Triple(315, 29, 2),  // L9 благодарность
-            Triple(377, 32, 1),  // L10 пуэрториканец
-            Triple(468, 68, 4),  // L11 подстрекатель
-            Triple(467, 37, 1),  // L12 проблематика
-            Triple(465, 65, 4),  // L13 складирование
-            Triple(456, 76, 4),  // L14 контрабандист
-            Triple(571, 77, 10), // L15 документалист
+            Triple(101, 4, 0), // L1 чемпионство
+            Triple(110, 12, 0), // L2 вегетарианец
+            Triple(123, 3, 0), // L3 аккумулятор
+            Triple(169, 14, 4), // L4 благословение
+            Triple(235, 11, 0), // L5 благоразумие
+            Triple(221, 10, 0), // L6 безрассудство
+            Triple(265, 25, 2), // L7 журналистика
+            Triple(296, 41, 5), // L8 поздравление
+            Triple(319, 30, 2), // L9 благодарность
+            Triple(380, 34, 1), // L10 пуэрториканец
+            Triple(473, 70, 4), // L11 подстрекатель
+            Triple(471, 37, 1), // L12 проблематика
+            Triple(469, 65, 4), // L13 складирование
+            Triple(459, 76, 4), // L14 контрабандист
+            Triple(578, 77, 10), // L15 документалист
         )
         val actual = campaign.levels.map { level ->
-            val all = GameState.start(level.word, TestData.index).allWords
+            val all = GameState.start(level.word, TestData.index).allWords.filter { it.length >= 3 }
             Triple(all.size, all.count { it.length >= 7 }, all.count { it.length >= 9 })
         }
         assertEquals(expected, actual)

@@ -218,8 +218,10 @@ class MainScenariosUiTest {
         val campaign = hasTestTag("drawer_campaign_normal15") and hasText("Звёзды 0/52")
         compose.waitUntil(10_000) { compose.onAllNodes(campaign).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(campaign).assertIsSelected().assertTextContains("Обычная (15)")
-        compose.onNodeWithTag("drawer_campaign_short10").assertDoesNotExist()
-        compose.onNodeWithTag("drawer_campaign_long20").assertDoesNotExist()
+        compose.onNodeWithTag("drawer_campaign_short10").assertIsNotSelected()
+            .assertTextContains("Короткая (10)").assertTextContains("Звёзды 0/28")
+        compose.onNodeWithTag("drawer_campaign_long20").assertIsNotSelected()
+            .assertTextContains("Длинная (20)").assertTextContains("Звёзды 0/61")
         compose.onNode(hasText("Карта уровней") and hasClickAction()).performClick()
 
         compose.waitUntil(10_000) {
@@ -228,6 +230,22 @@ class MainScenariosUiTest {
         compose.onNodeWithTag("level_card_1").assertIsEnabled()
         compose.onNodeWithTag("level_card_2").assertIsEnabled()
             .assert(hasContentDescription("Уровень недоступен"))
+    }
+    @Test
+    fun opensEachInstalledCampaignFromTheDrawer() {
+        for ((key, title, summary) in listOf(
+            Triple("short10", "Короткая", "Звёзд 0 из 28 · пройдено 0 из 10"),
+            Triple("long20", "Длинная", "Звёзд 0 из 61 · пройдено 0 из 20"),
+            Triple("normal15", "Обычная", "Звёзд 0 из 52 · пройдено 0 из 15"),
+        )) {
+            compose.onNodeWithContentDescription("Открыть меню").performClick()
+            compose.onNodeWithTag("drawer_campaign_$key").performScrollTo().performClick()
+            val progress = hasTestTag("levels_progress") and hasText(summary)
+            compose.waitUntil(10_000) { compose.onAllNodes(progress).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("app_campaign_title").assertTextEquals(title)
+            compose.onNode(progress).assertIsDisplayed()
+            compose.onNodeWithTag("level_card_1").assertIsEnabled()
+        }
     }
 
 }

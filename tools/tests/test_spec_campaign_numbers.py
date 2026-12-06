@@ -1,8 +1,4 @@
-"""The active spec's campaign numbers must match the installed campaign.json.
-
-The spec is a hand-written document; these checks make its numbers a single
-source of truth with the data, so editing any of them fails the tools gate.
-"""
+"""Compare all active campaigns in SPEC with the installed manifest and JSON."""
 import json
 from pathlib import Path
 import re
@@ -10,8 +6,11 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = ROOT / "docs" / "SPEC.md"
-CAMPAIGN = ROOT / "data" / "campaign.json"
+DATA = ROOT / "data"
 
+CAMPAIGN_ROW = re.compile(r"^\|\s*([^|]+?)\s*\|\s*`(\w+)`\s*\|"
+                          r"(?:\s*\d+\s*\|){6}$")
+WORD_COUNT = re.compile(r"\*\*(\d[\d ]*) слов(?:о|а)?\*\*")
 LEVEL_ROW = re.compile(r"^\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*([^|]+?)\s*\|$")
 STAGE_ROW = re.compile(r"^\|\s*(\d+)\s*\|\s*(\d+)[–-](\d+)\s*\|$")
 TOTAL = re.compile(r"Итого:.*?R\b.*?=\s*(\d+).*?M\b.*?=\s*(\d+)")
@@ -22,21 +21,61 @@ MASTER = re.compile(r"собраны все\s*(\d+)\s*из\s*(\d+)\s*звёзд"
 class SpecCampaignNumbersTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.campaign = json.loads(CAMPAIGN.read_text(encoding="utf-8"))
+        cls.manifest = json.loads((DATA / "manifest.json").read_text(encoding="utf-8"))
+        cls.catalog = cls.manifest["campaigns"]
+        cls.campaigns = {
+            entry["id"]: json.loads((DATA / entry["campaign"]["path"]).read_text(encoding="utf-8"))
+            for entry in cls.catalog
+        }
+        cls.campaign = cls.campaigns["normal15"]
         cls.spec = SPEC.read_text(encoding="utf-8")
 
     def rows(self, pattern):
         return [m for line in self.spec.splitlines() if (m := pattern.match(line))]
 
+    def test_all_campaigns_match_manifest_and_spec(self):
+        names = {"short10": "Короткая", "normal15": "Обычная", "long20": "Длинная"}
+        self.assertEqual(list(names), [entry["id"] for entry in self.catalog])
+        rows = self.rows(CAMPAIGN_ROW)
+        self.assertEqual([(name, key) for key, name in names.items()], [row.groups() for row in rows])
+        for row, entry in zip(rows, self.catalog):
+            with self.subTest(campaign=entry["id"]):
+                campaign = self.campaigns[entry["id"]]
+                levels = campaign["levels"]
+                required = sum(level["requiredStars"] for level in levels)
+                maximum = sum(len(level["tasks"]) for level in levels)
+                self.assertEqual((len(levels), maximum), (entry["levels"], entry["max_stars"]))
+                self.assertTrue(all(1 <= len(level["tasks"]) == level["requiredStars"] <= 5
+                                    for level in levels))
+                riddles = sum(len(task["targets"]) for level in levels
+                              for task in level["tasks"] if task["type"] == "T4")
+                self.assertEqual(entry["riddles"]["count"], riddles)
+                numbers = tuple(int(cell) for cell in row[0].split("|")[3:-1])
+                self.assertEqual((len(levels), len(campaign["stages"]), required, maximum,
+                                  riddles, levels[-1]["requiredStars"]), numbers)
+
+    def test_dictionary_count_matches_spec(self):
+        count = self.manifest["words"]
+        self.assertEqual(count, len((DATA / "words.txt").read_bytes().splitlines()))
+        self.assertEqual([count, count], [int(row[1].replace(" ", "")) for row in self.rows_in_text()])
+
+    def rows_in_text(self):
+        return WORD_COUNT.finditer(self.spec)
+
     def test_level_table_matches_campaign(self):
         rows = self.rows(LEVEL_ROW)
         levels = self.campaign["levels"]
         self.assertEqual(len(levels), len(rows), "SPEC level count differs from campaign.json")
-        self.assertEqual(15, len(rows), "SPEC must list exactly the 15 active levels")
+        self.assertEqual(15, len(rows), "SPEC must list exactly the 15 Ordinary levels")
+        stage_by_level = {
+            number: stage["number"]
+            for stage in self.campaign["stages"]
+            for number in range(stage["firstLevel"], stage["lastLevel"] + 1)
+        }
         for row, level in zip(rows, levels):
             number, stage, required, maximum, word = row.groups()
             self.assertEqual((number, stage, word),
-                             (str(level["number"]), str(level["stage"]), level["word"]))
+                             (str(level["number"]), str(stage_by_level[level["number"]]), level["word"]))
             self.assertEqual(str(level["requiredStars"]), required)
             self.assertEqual(str(len(level["tasks"])), maximum, "M must equal the task count")
         self.assertEqual(52, sum(int(r.group(3)) for r in rows), "SPEC R sum differs from campaign.json")
@@ -46,7 +85,7 @@ class SpecCampaignNumbersTest(unittest.TestCase):
         rows = self.rows(STAGE_ROW)
         stages = self.campaign["stages"]
         self.assertEqual(len(stages), len(rows), "SPEC stage count differs from campaign.json")
-        self.assertEqual(6, len(rows), "SPEC must list exactly the 6 active stages")
+        self.assertEqual(6, len(rows), "SPEC must list exactly the 6 Ordinary visual groups")
         for row, stage in zip(rows, stages):
             self.assertEqual(tuple(int(g) for g in row.groups()),
                              (stage["number"], stage["firstLevel"], stage["lastLevel"]))

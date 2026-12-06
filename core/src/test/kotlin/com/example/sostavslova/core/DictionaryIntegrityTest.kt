@@ -14,7 +14,7 @@ class DictionaryIntegrityTest {
 
     @Test
     fun countMatchesManifest() {
-        if (!TestData.manifest.has("campaigns")) assertEquals(19770, words.size)
+        assertEquals(19856, words.size)
         assertEquals(TestData.manifest.getInt("words"), words.size)
     }
 
@@ -23,7 +23,8 @@ class DictionaryIntegrityTest {
         assertEquals(words.sorted(), words)
         assertEquals(words.size, words.toSet().size)
         val installedMinLength = TestData.manifest.getInt("minLen")
-        assertEquals(if (TestData.manifest.has("campaigns")) 2 else 3, installedMinLength)
+        assertEquals(2, installedMinLength)
+        assertEquals(29, words.count { it.length == 2 })
         for (w in words) {
             assertTrue(w.length in installedMinLength..Alphabet.MAX_WORD_LENGTH, w)
             assertTrue(w.all { Alphabet.indexOf(it) >= 0 }, w)

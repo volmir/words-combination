@@ -7,7 +7,6 @@ import unittest
 from tools import build_owned_hints as owned
 from tools.owned_hints import sha
 from tools.tests.short15_history import copy_historical_data
-ROOT=Path(__file__).resolve().parents[2]
 
 class OwnedHintsInstallTest(unittest.TestCase):
     def setUp(self):
@@ -17,8 +16,10 @@ class OwnedHintsInstallTest(unittest.TestCase):
         copy_historical_data(self.historical, ('words.txt', 'campaign.json', 'manifest.json'))
 
     def test_categories_and_both_t6_pools_remain_independent_of_runtime_texts(self):
-        candidate, index, metadata, _ = owned.inputs(ROOT / 'data')
-        campaign = json.loads((ROOT / 'data/campaign.json').read_text())
+        copy_historical_data(self.historical, ('words.txt', 'campaign.json', 'manifest.json'),
+                             profile='short15-all-stars-v1')
+        candidate, index, metadata, _ = owned.inputs(self.historical)
+        campaign = json.loads((self.historical / 'campaign.json').read_text())
         tasks = [task for level in campaign['levels'] for task in level['tasks'] if task['type'] == 'T6']
         self.assertEqual([('animals', 2, 25), ('professions', 4, 18)],
                          [(t['category'], t['n'], len(t['words'])) for t in tasks])

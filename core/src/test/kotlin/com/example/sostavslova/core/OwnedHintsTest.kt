@@ -9,11 +9,11 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import org.json.JSONObject
 
-/** Installed short15 with the exact INT-02 authoring and category sources. */
+/** Обычная кампания с утверждёнными текстами и категориями. */
 class OwnedHintsTest {
     private val campaign = requireNotNull(TestData.campaign)
-    private val authored = JSONObject(File("../docs/dictionary_campaign_review/int-02-sources/owned-hints-candidate.json").readText()).getJSONArray("entries")
-    private val lexical = JSONObject(File("../docs/dictionary_campaign_review/int-02-sources/owned_hint_index.json").readText()).getJSONObject("word_metadata")
+    private val authored = JSONObject(File("../docs/multi_campaign/normal15-entries.json").readText()).getJSONArray("entries")
+    private val lexical = JSONObject(File("../docs/multi_campaign/normal15-index.json").readText()).getJSONObject("word_metadata")
     private fun JSONObject.words(key: String): Set<String> = getJSONArray(key).let { array ->
         (0 until array.length()).map { array.getString(it) }.toSet()
     }

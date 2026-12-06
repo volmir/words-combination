@@ -9,8 +9,11 @@ import kotlin.test.assertTrue
 class InstalledCampaignDatasetTest {
     @Test fun everyInstalledCampaignReachesFinaleWithItsOwnWitnesses() {
         val entries = TestData.installedCampaigns
-        assertTrue(entries.isNotEmpty(), "В манифесте нет установленных кампаний")
-        assertEquals(entries.map { it.id }.toSet().size, entries.size)
+        assertEquals(listOf("short10", "normal15", "long20"), entries.map { it.id })
+        assertEquals(listOf("short10-all-stars-v1", "normal15-all-stars-v1", "long20-all-stars-v1"),
+            entries.map { it.profile })
+        assertEquals(listOf(Triple(10, 28, 4), Triple(15, 52, 17), Triple(20, 61, 14)),
+            entries.map { Triple(it.levels, it.maxStars, it.riddles.getInt("count")) })
         val dictionary = JSONArray(TestData.wordsText.lineSequence().filter { it.isNotEmpty() }.toList())
         for (entry in entries) {
             val campaign = entry.campaign

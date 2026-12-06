@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import csv
 from tools import lexical_json
+from tools.tests.short15_history import copy_historical_data
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import sys
 import tempfile
 import unittest
@@ -206,10 +208,20 @@ class ExportSyntheticTest(unittest.TestCase):
         self.assertNotIn(str(self.root), json.dumps(payload, ensure_ascii=False))
 
 
-@unittest.skipUnless((ROOT / "data/campaign.json").is_file(), "installed short15 data is absent")
-class InstalledShort15Test(unittest.TestCase):
+class HistoricalShort15Test(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.data = self.root / "data"
+        self.data.mkdir()
+        copy_historical_data(self.data, review.INPUT_FILES, profile="short15-all-stars-v1")
+        index = Path("docs/dictionary_campaign_review/int-02-sources/owned_hint_index.json")
+        (self.root / index.parent).mkdir(parents=True)
+        shutil.copyfile(ROOT / index, self.root / index)
+
     def test_installed_campaign_has_15_levels_52_tasks_and_both_t6_pools(self):
-        payload = review.export(ROOT)
+        payload = review.export(self.root)
         self.assertEqual(15, len(payload["overview"]))
         self.assertEqual(52, len(payload["tasks"]))
         self.assertEqual(52, sum(row["M"] for row in payload["overview"]))
@@ -225,12 +237,12 @@ class InstalledShort15Test(unittest.TestCase):
         animals = next(row for row in payload["tasks"] if row["task_id"] == "l10-t6")
         self.assertEqual((2, 25, 25), (animals["n"], animals["target_count"], animals["recounted_count"]))
         self.assertTrue(all(row["R"] == row["M"] for row in payload["overview"]))
-        manifest = json.loads((ROOT / "data/manifest.json").read_text(encoding="utf-8"))
+        manifest = json.loads((self.data / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual(manifest["campaign_source"]["sha256"], payload["snapshot"]["campaign_sha256"])
         self.assertEqual(0, payload["snapshot"]["rights"]["wiktionary_definitions"])
         self.assertEqual(17, payload["snapshot"]["rights"]["own_definitions"])
         from tools.build_owned_hints import verify
-        evidence = verify(ROOT / "data")
+        evidence = verify(self.data)
         self.assertEqual("approved", evidence["publication_status"])
         self.assertTrue(payload["snapshot"]["rights"]["audit_passed"])
         self.assertTrue(payload["snapshot"]["rights"]["rights_review_passed"])

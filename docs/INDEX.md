@@ -16,6 +16,9 @@
 | `INDEX.md` | действует | — |
 | `fdroiddata/FDROID_REVIEW_2026_11_25.md` | действует | — |
 | `PROJECT_STATUS.md` | действует | — |
+| `multi_campaign/INSTALLED.md` | действует (установленный пакет трёх кампаний) | — |
+| `multi_campaign/STRICT_PACKAGE.md` | проверенный пакет MC-P05 и подписи входов | — |
+| `multi_campaign/PACKAGE_RIGHTS.json` | юридический (права и аудит пакета трёх кампаний) | — |
 | `ACHIEVEMENT_ACCEPTANCE.md` | итоговая приёмка предыдущей очереди ACH-09 | — |
 | `MULTI_CAMPAIGN_CONCEPT.md` | утверждённый базис следующего обновления; не текущая спецификация runtime | — |
 | `MULTI_CAMPAIGN_AUDIT.md` | технический аудит и исходная архитектура следующего обновления | — |
@@ -32,10 +35,10 @@
 | `multi_campaign/BALANCE.md` | сравнение нагрузки, свидетель-наборов и диагностических отклонений трёх кампаний | — |
 | `multi_campaign/MC-P03.md` | проверенный каталог и синхронизация assets в Gradle | — |
 | `multi_campaign/MC-S05.md` | статистика, локальный сброс, финал и перенос прогресса | `SPEC.md` |
-| `dictionary_campaign_review/INT-03.md` | установка и проверка текущего пакета | — |
+| `dictionary_campaign_review/INT-03.md` | история (установка прежней кампании) | — |
 | `dictionary_campaign_review/BAL-08.md` | проверка полного маршрута и интерфейса установленной кампании | — |
-| `dictionary_campaign_review/INT-04.md` | воспроизводимость и регрессии текущего пакета | — |
-| `ACHIEVEMENT_CALIBRATION.md` | действует (воспроизводимая калибровка ACH-01; узнаваемость — диагностика) | `SPEC.md` §12 задаёт текущие правила |
+| `dictionary_campaign_review/INT-04.md` | история (воспроизводимость прежней кампании) | — |
+| `ACHIEVEMENT_CALIBRATION.md` | действует (воспроизводимая калибровка MC-E12/MC-I02; узнаваемость — диагностика) | `SPEC.md` §12 задаёт текущие правила |
 | `dictionary_campaign_review/INT-02-source-contract.json` | юридический (68 текстов CC0, решение и аудит) | — |
 | `RELEASE_PROCESS.md` | действует (подготовка, публикация, F-Droid MR) | — |
 | `FDROID_MAIN_INTEGRATION.md` | отчёт переноса проверенного процесса в main | — |
