@@ -1,0 +1,757 @@
+{
+  "approved_payload_sha256": "60fc89f8d67acaf8d61c493a641ce0c0bbce88e0e9604d114099a563ef51c992",
+  "campaigns": {
+    "long20": {
+      "levels": 20,
+      "model_config": {
+        "budgets_note": "Лимиты относятся только к симуляции. Игроку таймер и ограничение попыток не добавляются. max_candidates включает исходный кандидат; каждая перестройка требует полного GEN-04.",
+        "comparison": "inclusive_point_estimate",
+        "knowledge": {
+          "baseline_mean": 0.45,
+          "ceiling": 0.95,
+          "curve": "bounded_logistic_log1p_frequency",
+          "floor": 0.05,
+          "pool": "familiar_dictionary_headwords_3plus",
+          "slope": 0.9
+        },
+        "levels": 20,
+        "max_stars": 61,
+        "player": {
+          "guess_success": {
+            "ANSWER": 1,
+            "DEFINITION": 0.12,
+            "FIRST_LETTER": 0.03,
+            "LENGTH": 0.01,
+            "PATTERN": 0.06,
+            "THEME": 0.04
+          },
+          "hint_requests": 32,
+          "input_attempts": 48,
+          "policy": "uniform_search_then_fixed_target_ladder",
+          "search_words": 96
+        },
+        "profile": {
+          "digest": "422cfb6ab6ed4b1ebc94830e3c314c133bb302a08922103b135cdf264a439c4b",
+          "id": "long20-all-stars-v1",
+          "levels": 20,
+          "max_stars": 61,
+          "thresholds": {
+            "source_max_length": 13,
+            "source_min_length": 8
+          }
+        },
+        "rebalance": {
+          "alternatives_per_level": 24,
+          "max_candidates": 7,
+          "source_slots": 12
+        },
+        "runs": 500,
+        "runtime_player": {
+          "hint_rules": "core:HintRules/HintLadder/HintEconomy",
+          "policy": "uniform search, authored riddle guess, then Kotlin letter ladder",
+          "random": "Kotlin Random; independent knowledge and action streams",
+          "riddle_guesses": "one per unsolved authored T4 after search, using guess_success.DEFINITION; consumes input attempt only",
+          "trial_scope": "independent level trials; found words and hint history persist within each trial"
+        },
+        "schema": "campaign-simulation-v1",
+        "seed": 20261111,
+        "targets": [
+          {
+            "level": 1,
+            "required_min": 0.95
+          },
+          {
+            "level": 2,
+            "required_min": 0.944828
+          },
+          {
+            "level": 3,
+            "required_min": 0.939655
+          },
+          {
+            "level": 4,
+            "required_min": 0.934483
+          },
+          {
+            "level": 5,
+            "required_min": 0.92931
+          },
+          {
+            "level": 6,
+            "required_min": 0.924138
+          },
+          {
+            "level": 7,
+            "required_min": 0.918966
+          },
+          {
+            "level": 8,
+            "required_min": 0.913793
+          },
+          {
+            "level": 9,
+            "required_min": 0.908621
+          },
+          {
+            "level": 10,
+            "required_min": 0.903448
+          },
+          {
+            "level": 11,
+            "required_min": 0.898276
+          },
+          {
+            "level": 12,
+            "required_min": 0.893103
+          },
+          {
+            "level": 13,
+            "required_min": 0.887931
+          },
+          {
+            "level": 14,
+            "required_min": 0.882759
+          },
+          {
+            "level": 15,
+            "required_min": 0.877586
+          },
+          {
+            "level": 16,
+            "required_min": 0.872414
+          },
+          {
+            "level": 17,
+            "required_min": 0.867241
+          },
+          {
+            "level": 18,
+            "required_min": 0.862069
+          },
+          {
+            "level": 19,
+            "required_min": 0.856897
+          },
+          {
+            "level": 20,
+            "required_min": 0.851724
+          }
+        ],
+        "uncertainty": "wilson_95"
+      },
+      "model_knowledge": {
+        "intercept": -6.4735923101757376,
+        "mean": 0.44999999999999973,
+        "pool_sha256": "5af0d787e17b0e30bf53310d63cb060ae45a2704140ab07e3f5795b9df31bf74",
+        "pool_size": 4205
+      },
+      "owner_approved_deviation_levels": [
+        1,
+        3,
+        4,
+        5,
+        9,
+        11,
+        13,
+        15,
+        20
+      ],
+      "profile": "long20-all-stars-v1",
+      "required_stars": 61,
+      "riddles": 14
+    },
+    "normal15": {
+      "levels": 15,
+      "model_config": {
+        "budgets_note": "Лимиты относятся только к симуляции. Игроку таймер и ограничение попыток не добавляются. max_candidates включает исходный кандидат; каждая перестройка требует полного GEN-04.",
+        "comparison": "inclusive_point_estimate",
+        "knowledge": {
+          "baseline_mean": 0.45,
+          "ceiling": 0.95,
+          "curve": "bounded_logistic_log1p_frequency",
+          "floor": 0.05,
+          "pool": "familiar_dictionary_headwords_3plus",
+          "slope": 0.9
+        },
+        "levels": 15,
+        "max_stars": 52,
+        "player": {
+          "guess_success": {
+            "ANSWER": 1,
+            "DEFINITION": 0.12,
+            "FIRST_LETTER": 0.03,
+            "LENGTH": 0.01,
+            "PATTERN": 0.06,
+            "THEME": 0.04
+          },
+          "hint_requests": 32,
+          "input_attempts": 48,
+          "policy": "uniform_search_then_fixed_target_ladder",
+          "search_words": 96
+        },
+        "profile": {
+          "digest": "0e32418ff49b1dea291d63d62698baf2afa92f67fe05d5bbceea45d1af5a3774",
+          "id": "normal15-all-stars-v1",
+          "levels": 15,
+          "max_stars": 52,
+          "thresholds": {
+            "source_max_length": 13,
+            "source_min_length": 8
+          }
+        },
+        "rebalance": {
+          "alternatives_per_level": 24,
+          "max_candidates": 7,
+          "source_slots": 12
+        },
+        "runs": 500,
+        "runtime_player": {
+          "hint_rules": "core:HintRules/HintLadder/HintEconomy",
+          "policy": "uniform search, authored riddle guess, then Kotlin letter ladder",
+          "random": "Kotlin Random; independent knowledge and action streams",
+          "riddle_guesses": "one per unsolved authored T4 after search, using guess_success.DEFINITION; consumes input attempt only",
+          "trial_scope": "independent level trials; found words and hint history persist within each trial"
+        },
+        "schema": "campaign-simulation-v1",
+        "seed": 20261111,
+        "targets": [
+          {
+            "level": 1,
+            "required_min": 0.95
+          },
+          {
+            "level": 2,
+            "required_min": 0.939286
+          },
+          {
+            "level": 3,
+            "required_min": 0.928571
+          },
+          {
+            "level": 4,
+            "required_min": 0.917857
+          },
+          {
+            "level": 5,
+            "required_min": 0.907143
+          },
+          {
+            "level": 6,
+            "required_min": 0.896429
+          },
+          {
+            "level": 7,
+            "required_min": 0.885714
+          },
+          {
+            "level": 8,
+            "required_min": 0.875
+          },
+          {
+            "level": 9,
+            "required_min": 0.864286
+          },
+          {
+            "level": 10,
+            "required_min": 0.853571
+          },
+          {
+            "level": 11,
+            "required_min": 0.842857
+          },
+          {
+            "level": 12,
+            "required_min": 0.832143
+          },
+          {
+            "level": 13,
+            "required_min": 0.821429
+          },
+          {
+            "level": 14,
+            "required_min": 0.810714
+          },
+          {
+            "level": 15,
+            "required_min": 0.8
+          }
+        ],
+        "uncertainty": "wilson_95"
+      },
+      "model_knowledge": {
+        "intercept": -6.4735923101757376,
+        "mean": 0.44999999999999973,
+        "pool_sha256": "5af0d787e17b0e30bf53310d63cb060ae45a2704140ab07e3f5795b9df31bf74",
+        "pool_size": 4205
+      },
+      "owner_approved_deviation_levels": [
+        5,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "profile": "normal15-all-stars-v1",
+      "required_stars": 52,
+      "riddles": 17
+    },
+    "short10": {
+      "levels": 10,
+      "model_config": {
+        "budgets_note": "Лимиты относятся только к симуляции. Игроку таймер и ограничение попыток не добавляются. max_candidates включает исходный кандидат; каждая перестройка требует полного GEN-04.",
+        "comparison": "inclusive_point_estimate",
+        "knowledge": {
+          "baseline_mean": 0.45,
+          "ceiling": 0.95,
+          "curve": "bounded_logistic_log1p_frequency",
+          "floor": 0.05,
+          "pool": "familiar_dictionary_headwords_3plus",
+          "slope": 0.9
+        },
+        "levels": 10,
+        "max_stars": 28,
+        "player": {
+          "guess_success": {
+            "ANSWER": 1,
+            "DEFINITION": 0.12,
+            "FIRST_LETTER": 0.03,
+            "LENGTH": 0.01,
+            "PATTERN": 0.06,
+            "THEME": 0.04
+          },
+          "hint_requests": 32,
+          "input_attempts": 48,
+          "policy": "uniform_search_then_fixed_target_ladder",
+          "search_words": 96
+        },
+        "profile": {
+          "digest": "7deacff94662526a3cb1c0ac6e7f3b5abfdacc644e0824c763932cbfd0b37e6f",
+          "id": "short10-all-stars-v1",
+          "levels": 10,
+          "max_stars": 28,
+          "thresholds": {
+            "source_max_length": 13,
+            "source_min_length": 8
+          }
+        },
+        "rebalance": {
+          "alternatives_per_level": 24,
+          "max_candidates": 7,
+          "source_slots": 12
+        },
+        "runs": 500,
+        "runtime_player": {
+          "hint_rules": "core:HintRules/HintLadder/HintEconomy",
+          "policy": "uniform search, authored riddle guess, then Kotlin letter ladder",
+          "random": "Kotlin Random; independent knowledge and action streams",
+          "riddle_guesses": "one per unsolved authored T4 after search, using guess_success.DEFINITION; consumes input attempt only",
+          "trial_scope": "independent level trials; found words and hint history persist within each trial"
+        },
+        "schema": "campaign-simulation-v1",
+        "seed": 20261111,
+        "targets": [
+          {
+            "level": 1,
+            "required_min": 0.95
+          },
+          {
+            "level": 2,
+            "required_min": 0.944828
+          },
+          {
+            "level": 3,
+            "required_min": 0.939655
+          },
+          {
+            "level": 4,
+            "required_min": 0.934483
+          },
+          {
+            "level": 5,
+            "required_min": 0.92931
+          },
+          {
+            "level": 6,
+            "required_min": 0.924138
+          },
+          {
+            "level": 7,
+            "required_min": 0.918966
+          },
+          {
+            "level": 8,
+            "required_min": 0.913793
+          },
+          {
+            "level": 9,
+            "required_min": 0.908621
+          },
+          {
+            "level": 10,
+            "required_min": 0.903448
+          }
+        ],
+        "uncertainty": "wilson_95"
+      },
+      "model_knowledge": {
+        "intercept": -6.4735923101757376,
+        "mean": 0.44999999999999973,
+        "pool_sha256": "5af0d787e17b0e30bf53310d63cb060ae45a2704140ab07e3f5795b9df31bf74",
+        "pool_size": 4205
+      },
+      "owner_approved_deviation_levels": [
+        1,
+        2,
+        5,
+        10
+      ],
+      "profile": "short10-all-stars-v1",
+      "required_stars": 28,
+      "riddles": 4
+    }
+  },
+  "dictionary_two_letter_words": 29,
+  "dictionary_words": 19856,
+  "environment": {
+    "gradle": "9.3.1",
+    "java_runtime": "21.0.13+9-LTS",
+    "python": "Python 3.10.12",
+    "sdk_env_present": true
+  },
+  "files": {
+    "AGENTS.md": "0e2095edda783eb9b6776769e04d6ef542cbf867e8d3429ca79f70d532d32052",
+    "app/build.gradle.kts": "a00c4e139149e0f33960ffd8de1ae2ece60f37ffbba94323dec1ec09c0b8acfb",
+    "app/src/main/AndroidManifest.xml": "3308b2b7532aaccdd5f2d7a930b34cc7c157e33e9c798890cbac562c33268508",
+    "app/src/main/kotlin/com/example/sostavslova/MainActivity.kt": "64c2609acd03b94a39ea89bb36c98b3d0211346e6279f650a2386725005ef6d8",
+    "app/src/main/kotlin/com/example/sostavslova/WordsApplication.kt": "ecc5c86ac107dba7a9b2db329083f27ff222b70a13ba65f05bc2f624b07db2ff",
+    "app/src/main/kotlin/com/example/sostavslova/data/CampaignCatalog.kt": "480f9970b8718f9df924487fb3aef3ee4f59c82d19f31ee3b69f2398440c49b9",
+    "app/src/main/kotlin/com/example/sostavslova/data/CampaignJson.kt": "63c2bc518e08e6e7af0184500a9988fc4b5fb877747e59562e7d410a7d5ee0e0",
+    "app/src/main/kotlin/com/example/sostavslova/data/CampaignProgressDto.kt": "bd20d029266b045be9364c845c46c3dea8cd9bef2bb12d3f6753e4656f801a70",
+    "app/src/main/kotlin/com/example/sostavslova/data/CampaignProgressSlot.kt": "8018444d252d3036bdef9520ff78b138f384d9633f54e8ee83466a04a614d289",
+    "app/src/main/kotlin/com/example/sostavslova/data/CampaignRegistry.kt": "e1fc63faef8a3ec6e7569a9a40a01ba67e0dc678fe0d5dc767d88b66c9bba964",
+    "app/src/main/kotlin/com/example/sostavslova/data/CampaignSelectionCoordinator.kt": "e5d7eca44483f3fd317fda109a554e5b68117940d9caddda06bd5a211234d206",
+    "app/src/main/kotlin/com/example/sostavslova/data/CategoryNames.kt": "554cdde0f952828c814756173f32ec12735c2835f26f3a0b662ea24f896c0f00",
+    "app/src/main/kotlin/com/example/sostavslova/data/InputMode.kt": "3f6913962dc140797e0d556706613303814e2ee1124e149c8510ccf515697629",
+    "app/src/main/kotlin/com/example/sostavslova/data/InstallEvidence.kt": "8d6a51601d6c19b82ff789a772ea1661e437a50e4a6819af83cc08f0857c7a2d",
+    "app/src/main/kotlin/com/example/sostavslova/data/LegacyCampaignV1.kt": "7fc026da89d7ca844579d2bd7ae7935c1138a8357bae3faa60c45ee85fb237ae",
+    "app/src/main/kotlin/com/example/sostavslova/data/LegacyTimeStoreCleanup.kt": "d732f9cdcd1f4e4ac833872e51ba4295361f284eac73a6dfba2b487c8e769d91",
+    "app/src/main/kotlin/com/example/sostavslova/data/LevelRouteRules.kt": "1b63b94956e0adddfc860e73d8fd91f15f3387a056c01cab1b4d3957778d4bf6",
+    "app/src/main/kotlin/com/example/sostavslova/data/LevelsRepository.kt": "d3d4d7b5eda4d45571995d61a21f88b5ee4964bb420d7d1fc4c9a55cd9c324ce",
+    "app/src/main/kotlin/com/example/sostavslova/data/ProgressRepository.kt": "3c116a155d4aaed2f740f7329952a84734815f5e89cbc9688a5865987a6d9eda",
+    "app/src/main/kotlin/com/example/sostavslova/data/RiddlesRepository.kt": "d1aa17b753178478f1b4c7a8a5874ff94eabe7eb831c6492a8d4e7adb804b9f8",
+    "app/src/main/kotlin/com/example/sostavslova/data/StageNames.kt": "db2cf6d303621ce1af7e871d09228c1d008f449fdf3979c3b4c91c08ce38f9a0",
+    "app/src/main/kotlin/com/example/sostavslova/data/WordRepository.kt": "84ef334ce58ef84465fc9b371ef6a87b0450aabc5360d83741e5396346874693",
+    "app/src/main/kotlin/com/example/sostavslova/data/jsonstore/LegacyPreferencesMigration.kt": "4c6a4c9eb21d18896c0e98aa81172897cdbd813c800808433ec3ff8f6bf743b6",
+    "app/src/main/kotlin/com/example/sostavslova/data/jsonstore/Preferences.kt": "0f5688d9253c7ac59f5b3050b5ed056e4d7fef865c6b321ceefba7f23af64a20",
+    "app/src/main/kotlin/com/example/sostavslova/di/AppContainer.kt": "779bc883bc424d5b755f0e19c28bf09d2261a1c8753067326f35f44642fb4885",
+    "app/src/main/kotlin/com/example/sostavslova/di/LocalAppContainer.kt": "ef9ba56026a786303c7cf52dac001ae136345429f825efbc28ad4e8aa5b621c7",
+    "app/src/main/kotlin/com/example/sostavslova/nav/Destination.kt": "e3c858c54203c327a61f185d45811588bb85db545dcbc81944df2f1647b5804c",
+    "app/src/main/kotlin/com/example/sostavslova/nav/WordsNavHost.kt": "73780a1256b53bccda288b4c390137347eb5bc98002a7960757844e4c253af68",
+    "app/src/main/kotlin/com/example/sostavslova/ui/CampaignScreenContext.kt": "b7f68a3d864f5697bae79ce3339cc7ceda23d2bdda1647047de8bc773b7f6162",
+    "app/src/main/kotlin/com/example/sostavslova/ui/ExitViewModel.kt": "ab58d67df723c3f1f45f50a4da9263163ae8a0455eb0061765527511f3eca9e4",
+    "app/src/main/kotlin/com/example/sostavslova/ui/WordsApp.kt": "b8364f1217519f5bcfbb6518af9014b6c320959cb2ffc71c4cd684a179a8327a",
+    "app/src/main/kotlin/com/example/sostavslova/ui/components/Achievements.kt": "d018fb5533bf98bd515cf187d2daa23c35804f860be30c0b64f9995921bb9af6",
+    "app/src/main/kotlin/com/example/sostavslova/ui/components/AlertBanner.kt": "b44d590e2ed7eda8158db595d88f2668d2bbb947f0ce10e61b2dbc0f097fdd97",
+    "app/src/main/kotlin/com/example/sostavslova/ui/components/CampaignLabels.kt": "c5f55e2d6d588b93cee91a085352e041a0f6737cc6898696cd4e3959ce7f6e49",
+    "app/src/main/kotlin/com/example/sostavslova/ui/components/FoundWords.kt": "50995fefadc710f1363e608eb4545182bb0ff699e020d99d3d2f4d05601e0356",
+    "app/src/main/kotlin/com/example/sostavslova/ui/components/LetterSlots.kt": "fc1eb2856291ab59b31c54ec1b9d0ecd41d7e4c1e33b734faebe59de1aa5f27b",
+    "app/src/main/kotlin/com/example/sostavslova/ui/components/LetterTiles.kt": "a76c9d1414c9852fd07fb6ceb4d6e63ae71d19fa6075f3152b4a60c84c56b34c",
+    "app/src/main/kotlin/com/example/sostavslova/ui/components/StarsRow.kt": "07aabce041e65ba718ce6a7b50154fb42afa9a157185e0fe6efa65b8214088fc",
+    "app/src/main/kotlin/com/example/sostavslova/ui/components/StatsTable.kt": "2167fb8f908e4b01ec75e44f5f852cb3bbf12f614007a2bf14e226ec716ac011",
+    "app/src/main/kotlin/com/example/sostavslova/ui/components/Well.kt": "e91f2f9bc776a173f75cd32465ba34aad02b7c613d25b5666ce5cc8c16d3c603",
+    "app/src/main/kotlin/com/example/sostavslova/ui/components/WordInputRow.kt": "a17088d8710b517ddcbb248fe8938fd01b74d3b26f32c52b176c6e4cd53ee0ac",
+    "app/src/main/kotlin/com/example/sostavslova/ui/components/WordsDialogs.kt": "8999d8ea79c9444915fffd20286db92d04864cf3a383b3032fee6ba430387e37",
+    "app/src/main/kotlin/com/example/sostavslova/ui/components/WordsDrawer.kt": "d02d36709baa167be0aaa17914e75937a50066de0dbe76b0bc3f8d6eaac0a567",
+    "app/src/main/kotlin/com/example/sostavslova/ui/components/WordsTopBar.kt": "2685f9e803f397eb807519f097206e535c023f7b27f3ab1747d11a3c20642ee6",
+    "app/src/main/kotlin/com/example/sostavslova/ui/game/AchievementNoticeOverlay.kt": "5a7e92a6853425afff441320f7b76b0a305b5617aa1b6de4c9338d12fd6bab17",
+    "app/src/main/kotlin/com/example/sostavslova/ui/game/CampaignTasks.kt": "6934dcff5ee657db72492522c747a87f90d876129ce9a5528790ca9dfcb0a931",
+    "app/src/main/kotlin/com/example/sostavslova/ui/game/GameInput.kt": "417792a122e51e73474407e87b2fe6f8a4ed5d6161eb151a618701dbf959dda4",
+    "app/src/main/kotlin/com/example/sostavslova/ui/game/GameScreen.kt": "ff43ca59ea5f0ab6cfa02e6f82949444f3128d6215653f172b05f630d1c39974",
+    "app/src/main/kotlin/com/example/sostavslova/ui/game/GameViewModel.kt": "d8bc7414beb7af5ea5490effe239fc9e15ae5ce067897b2150b5fa9eb1010ff4",
+    "app/src/main/kotlin/com/example/sostavslova/ui/game/RewardAnimation.kt": "5a7e74a339828a45751093f38d28fababba4a09b48c4da917ff65efd910848e9",
+    "app/src/main/kotlin/com/example/sostavslova/ui/game/VictoryFireworks.kt": "419de7f2d57e81079df7ba988236b4d9611e082d6339b9755af0f6bdccf7f3e7",
+    "app/src/main/kotlin/com/example/sostavslova/ui/levels/LevelsScreen.kt": "b8f427f7e8ff4b50cb04b6439c707d8d1295033e603772fb4e6e43ff24c41415",
+    "app/src/main/kotlin/com/example/sostavslova/ui/levels/LevelsViewModel.kt": "ca508b7abf7bbe0e594d155a5648055ff63c91a7d131b063ed99a735fe4e85d7",
+    "app/src/main/kotlin/com/example/sostavslova/ui/screens/Screens.kt": "6b8944e6307fbe81fae95b6c13b9b6327a42a9cde828f11dbce69657173126cb",
+    "app/src/main/kotlin/com/example/sostavslova/ui/stats/StatsScreen.kt": "e7112b6eb0f6f6390afb8085c5f0a10ac78f24a6cdc19958433241461ad97da4",
+    "app/src/main/kotlin/com/example/sostavslova/ui/stats/StatsViewModel.kt": "b4dfe653cc557b63b4585e8ebab468004a716f262da680754df09eaf7e63422a",
+    "app/src/main/kotlin/com/example/sostavslova/ui/theme/Theme.kt": "c0f5329322efa2c2eb0f939f4207b9c77555bf7a973090dd4ac266a110732389",
+    "app/src/main/kotlin/com/example/sostavslova/ui/theme/WordsColors.kt": "9d2462bc7edc6a708a0100d14a13198dd736f3cde9293f8f02c3fda8636fb6b9",
+    "app/src/main/res/drawable/ic_arrow_back.xml": "70088371bd8aa39db1dad8e0f0b96da65d4705545a5531afba3594efdfa8fa86",
+    "app/src/main/res/drawable/ic_close.xml": "90f3e2c5d563434f323cda718288ca04af4c34ab95693bececb3d23e35a51f96",
+    "app/src/main/res/drawable/ic_crown.xml": "1d8ba2149425537b5c5a7de0b40e33cfaf20b2b9209fbddee1fa6e368e1d39eb",
+    "app/src/main/res/drawable/ic_help.xml": "c8c435eeeb9f1f5eee5c4d9d33d8dd0a729da3856fd7dc390d04f7c85a5b5bf2",
+    "app/src/main/res/drawable/ic_launcher_background.xml": "990dc77d5c0aaab452bf40a35d6846fcbdacb82f239ef19bc7a4f73f31ca919c",
+    "app/src/main/res/drawable/ic_launcher_foreground.xml": "f8f5f88447930d8072f5000b76e35f8761128e7337e99bb3493cb40e0fc35372",
+    "app/src/main/res/drawable/ic_launcher_monogram_art.png": "7e6a50eea320bb4ba73593ef20289092c7f1fea4a88b3630f991466eede7160e",
+    "app/src/main/res/drawable/ic_lock.xml": "824b92ace1ce1428fcd797d88d335fd2b2c337f468fc0e6ba524efd51d401f26",
+    "app/src/main/res/drawable/ic_menu.xml": "020f03900ae32fdffc8433c3552297c98e384f113770835e4fb835b2f1847497",
+    "app/src/main/res/drawable/ic_star_filled.xml": "6bed431ee09369be2b5682428371819192a02eceaeef63e0bf8478428a521f72",
+    "app/src/main/res/drawable/ic_star_outline.xml": "89048b6ec365b867fa3660c63500138a0ad64498cf64f621859123b1dc618da8",
+    "app/src/main/res/drawable/ic_statistics.xml": "6dddfc06ce526b38cd86eef472041688623ebac62fab9d05d548e332eb614e3b",
+    "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml": "1c832bf194d8eecd439a92bcced0df144c9f566b934b3d7865e983d8ee8dbdeb",
+    "app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml": "1c832bf194d8eecd439a92bcced0df144c9f566b934b3d7865e983d8ee8dbdeb",
+    "app/src/main/res/mipmap-hdpi/ic_launcher.png": "f7d1006553a1010a4ddbb63455f33f708c6399f0ccffe7e843b7be06e845ff90",
+    "app/src/main/res/mipmap-hdpi/ic_launcher_round.png": "5fe1ecf1b95a22b51c394f2ab66794ede0802785ad26f51cd0b3e5a93297ff0b",
+    "app/src/main/res/mipmap-mdpi/ic_launcher.png": "dcc39ed8010c03d02e70f021317b357025dc9e0f89cd1adb9cb8deb93a0d8630",
+    "app/src/main/res/mipmap-mdpi/ic_launcher_round.png": "7b73416c1c381c45e15b93782606aa475cf7ddf1c96df293e7aa66b72829a886",
+    "app/src/main/res/mipmap-xhdpi/ic_launcher.png": "91f2d0ff04c7eb6a03c434e6f32324f67e94e3615cafc74ac0f872393cd4d610",
+    "app/src/main/res/mipmap-xhdpi/ic_launcher_round.png": "5e25e1189506d72a176b2f15663b427f46b68747929b4964714c163b3eae068c",
+    "app/src/main/res/mipmap-xxhdpi/ic_launcher.png": "390eb0b1719ee5ca97cbe22bb803b5399d1dfd35ee04e41c69a40bc84050e0c2",
+    "app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png": "1ee3ca6da61e11604aa8f6d9d781c70f731115cbf3b385e38962bbb07936228b",
+    "app/src/main/res/mipmap-xxxhdpi/ic_launcher.png": "cf6e88861f98e41737853b7ba9cab52a625bfd6b8dc2d138172548279a7a2f43",
+    "app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png": "73e5ffc79316bec24b269c1f3b0977933caf118545f3ca71d04586c858e2aa72",
+    "app/src/main/res/values-night/themes.xml": "7a1d83871d4ce54f330264be0f3db24e8b4596990fff63edfa0e4379935f062f",
+    "app/src/main/res/values/strings.xml": "9c234d47ec9b597612b76db0e2a1028a4361311772064e54c74905b0d852bc02",
+    "app/src/main/res/values/themes.xml": "1844e79945870ca31de64a0c72c0f979051714a763a8d1d3b3ca99ad4365d9d0",
+    "app/src/main/res/xml/backup_rules.xml": "e49ec8a5e5ebc4080a7c4fab8d3456b67874b352bfcbfea6ef61f4fb48bbe032",
+    "app/src/main/res/xml/data_extraction_rules.xml": "0316b4ed90ef0928bac328f6645e9915bf78d4eabadf592b9691bef9c7e1ed04",
+    "build.gradle.kts": "80a79da1cd101e2f9e5ccb74c4a38a96e85ecbac2e159ee6831fef5036d57810",
+    "core/build.gradle.kts": "e3fa7a9bacc47b0a23f029abc8992979d29f5cc6fa384fa105363af3b6cc3847",
+    "core/src/main/kotlin/com/example/sostavslova/core/AchievementRules.kt": "98c9dc5c791f57a3566db2efaf23c58f5f04aecb12383b5836528dcab4707260",
+    "core/src/main/kotlin/com/example/sostavslova/core/Alphabet.kt": "e2335fb5a28f078f42933f31770a4dc6bc7d4ee65d0f73d27ee4df8fd3a86e81",
+    "core/src/main/kotlin/com/example/sostavslova/core/Campaign.kt": "23d48a719516991ab29a468d9a828f76d6f771398787beeff9f5ce3ae244ffa6",
+    "core/src/main/kotlin/com/example/sostavslova/core/CampaignIdentity.kt": "916f09464f83ade69b1ec0a2f27526a90a8e57a42e452eed7553f8525002c305",
+    "core/src/main/kotlin/com/example/sostavslova/core/CampaignProgressReconciler.kt": "3671bfa6ba545b5cf6705337a469f4bb4d96bce937256a3783ceac41a46f30f0",
+    "core/src/main/kotlin/com/example/sostavslova/core/CampaignRules.kt": "6b658c417980e5bbf99f3f575a5fb0929ecb25265a1d2fab712cf75c83744eb6",
+    "core/src/main/kotlin/com/example/sostavslova/core/CampaignStatisticsAssembler.kt": "c08d67906d4ab4ae53f120ce97c87c272905a642aac4bba6efcd6548f3026648",
+    "core/src/main/kotlin/com/example/sostavslova/core/CampaignValidator.kt": "e84d4f4811fa39ed44a706d563a8c053747c8cf2199f954ed10f299d15b8c36b",
+    "core/src/main/kotlin/com/example/sostavslova/core/DefinitionHint.kt": "caf0664c0cd719cd7bd6748b1fb5d8ac990a7d1801cdc8e6882460e20c16aac6",
+    "core/src/main/kotlin/com/example/sostavslova/core/GameState.kt": "4aee9229e79b67aedd4aed669ad5068c895bdb069f063db1aaf1f3a11a2bcc7e",
+    "core/src/main/kotlin/com/example/sostavslova/core/HintEconomy.kt": "99c6dbc304fc0d813f212f000313898dc9b1a491367001fc7d1dd214be3bf3ec",
+    "core/src/main/kotlin/com/example/sostavslova/core/HintLadder.kt": "805218edb35056af983cb516b85104ef827eb24b750df5309c0cd013a73fdec4",
+    "core/src/main/kotlin/com/example/sostavslova/core/HintPanelModel.kt": "c36deee73b346f915afce17823e49f345a982d803064aa84869bff352a39c571",
+    "core/src/main/kotlin/com/example/sostavslova/core/HintRules.kt": "9439d0526ff8a5c2c3b0ca4379c106a9fca05ba34d2fa9e5350599b6ccac1e7c",
+    "core/src/main/kotlin/com/example/sostavslova/core/HintText.kt": "773461e11d31d9a89b7805f905e11dc3b367fe6b61f88c6028d8f5feee2165a1",
+    "core/src/main/kotlin/com/example/sostavslova/core/KnownWords.kt": "2db8e787bfe83fffd9ad469d9c4f4716a7a6e9f1e9ff16197f29448f813e3ed6",
+    "core/src/main/kotlin/com/example/sostavslova/core/LetterLayout.kt": "458f7cde6bd4d5143a0250a0af722953d4dda957f68522e469955dae12a6995d",
+    "core/src/main/kotlin/com/example/sostavslova/core/LetterOrder.kt": "a63d1ebad3c7abc265a683940eecd2f5d39614442cb92edab7af4935e9aa5edf",
+    "core/src/main/kotlin/com/example/sostavslova/core/LevelCompleteSummary.kt": "c8e16a051a42a25c133802d41d373db253a19c2ed77e2e40949caf1599395502",
+    "core/src/main/kotlin/com/example/sostavslova/core/Levels.kt": "8fe4f54d7705bea7654a05fcc7a6881e8aa0e7c1788768bb58f7acd26ee0c728",
+    "core/src/main/kotlin/com/example/sostavslova/core/RewardAnimation.kt": "626825d53bd675ce994f0aaa31db4f39ebbdce42213218e8d6436630444111a6",
+    "core/src/main/kotlin/com/example/sostavslova/core/RussianPlural.kt": "ae8023e7f02f73017fad86e1d48a61778fcb469306c2f0d4d0b33fc69d52294d",
+    "core/src/main/kotlin/com/example/sostavslova/core/TaskRules.kt": "1cc6c30d8474c6d31a2533e2898308843c8a7c17005cc7c79bbe50e89068c187",
+    "core/src/main/kotlin/com/example/sostavslova/core/TileUsage.kt": "0d738a75f4f9b30124e629a5915391445a460cf802421a1620df6c5ffca20aba",
+    "core/src/main/kotlin/com/example/sostavslova/core/WelcomeRules.kt": "de004fd335a5258241782f5191d2a6e6b456cc221b62a15715e1ff910054e8d5",
+    "core/src/main/kotlin/com/example/sostavslova/core/WordFamiliarity.kt": "d91a35eb998f875d358f0b9d10c8df863fbf42b830dfb2c0a41d4cc5d0c4076d",
+    "core/src/main/kotlin/com/example/sostavslova/core/WordIndex.kt": "148e2228a9ff658244a77663e8084515dd6bc1dfa06f147ee5ce0ad0dc61898a",
+    "core/src/test/kotlin/com/example/sostavslova/core/CampaignDatasetAudit.kt": "d98a7748cab4589ef37a9d7b704312b8877dda161af71193c31613e5c4f3f8bb",
+    "core/src/test/kotlin/com/example/sostavslova/core/RuntimeCampaignSimulation.kt": "6b68c0e9183e416b932d8304fa1bf8da4f53964a4e9f38f3b6d564cf3b5efd72",
+    "data/SHA256SUMS": "4baf653c3c4b9395f540781b58263e61040ea98b7ab6695b4c7ecc2088023814",
+    "data/campaign.json": "a177158d0d7891cd7d0d05e54428b50961d6a66bd18b8ff0f942ae1b1dd6a57e",
+    "data/campaign_long20.json": "57ffdac13f38c4734964cc14a9bceb2f6e72a9ee380abf275d7cfb13b85da00a",
+    "data/campaign_short10.json": "ad0809273576bfcfb8b7d3ea1a14f7e4315a8f40f84926104155faa7c1ee5c2b",
+    "data/categories_long20.json": "037cdce56d419361e7cb69ef002806c7b5cf57344224088286b6183331291079",
+    "data/categories_normal15.json": "1222b67bd904278bf55c4d5bfaabbe5d7cfd7e6c8acd23b081ae017e01a261ae",
+    "data/categories_short10.json": "18798b89da66a11cea75d9b5ee5534948b0bba0a0b6d008fd43d13e0d89c09cc",
+    "data/golden_search.json": "22587be5b140b8c361c04d9dbe486ff7198583a24de0cf0d976f1d6d4684a2f2",
+    "data/levels.json": "e4ded7a9bdfc5855c69bd167abb03c25d5291652a1504956d3a0e99e4742e73a",
+    "data/manifest.json": "b8fd02f0bad525f83a9cad620eed7843c488ab686503d9d5a5cd5733f7b37882",
+    "data/owned_riddles.json": "5fa7b190eb212ab0f8c9ee30f4ff139904a8ce1bc92b41d8620e6c41b9421929",
+    "data/owned_riddles_long20.json": "46ee3c7cd93ce85159736a3406fe32b085daa59835a8e5ec06eb5b76cacb02ea",
+    "data/owned_riddles_short10.json": "102693f57f7cb84c2d13711f500a2af29fafcdb162fd434621fcba26f1c056d2",
+    "data/payload_manifest.json": "60fc89f8d67acaf8d61c493a641ce0c0bbce88e0e9604d114099a563ef51c992",
+    "data/profile_long20.json": "b585356d0d92b415c68aa454245f8908a75cc385ece5e9068707bf94f9ce7595",
+    "data/profile_normal15.json": "4df20084b6603fcbc2359d43cd7af38f735f7d10c59669401d6d8fee6472ade5",
+    "data/profile_short10.json": "c88380ed55b6eec2366ffa15812c64b64d750ce7c0bd932b5affd949a4d222b3",
+    "data/quality_long20.json": "75c0838adca6a58862add4441914fc9d519cc8ecf410941b94609c941c310636",
+    "data/quality_normal15.json": "e2b54777b8e2d604cfb9f05eb517c25a11d0f6b22666b95725781a4a462367d7",
+    "data/quality_short10.json": "7e00875aba3f0888675abedad9f52ac1b2b3828e0dd987781e6d393d8d78fc00",
+    "data/rights_long20.json": "6be336755aa14b207a2fd8ee7cbde33552a94ddcc14733e455e66cd51df5554b",
+    "data/rights_normal15.json": "049f182dad73b34edc0af9ac1484cfbaeb90e33d04ae14b9b54c4450fdd86051",
+    "data/rights_short10.json": "4a2d727d6108e33684d910686dfcdcf5b735d3d89bd431d6a777c8d456cf2ebf",
+    "data/targets_long20.json": "9d138ef4d290d59d3b1fc7dfcd851b8d729ed45c3d3ef3fa5a8d6e32210a6a93",
+    "data/targets_normal15.json": "c884688c7e84466c025a1bb30933568271f322769e14756a0ff3e6d8520f151f",
+    "data/targets_short10.json": "329933e476b3c25073c223d103bddc3e3a7951f894b68bf479884b926ad7e199",
+    "data/validation_long20.json": "6c4800df66bd87618b7bd55811684369c6a5b1353531a6bd021b394199ccd1fa",
+    "data/validation_normal15.json": "8126bfc20af6c614b5a7d2462cb0c768147c2b13c62115117904d3a77aa66264",
+    "data/validation_short10.json": "f22f4d6530698744178cc53ee59c65bc5c02200d9ba2959a5346decfea062c54",
+    "data/witness_long20.json": "c17b883f9f05afa48b9ed305cc03e8aac32dee5eed3ce0c4ac2930c40c2b17cd",
+    "data/witness_normal15.json": "b6600dea1cfc862df563baec04c59423571a26533018b32a33f7b23e947e519b",
+    "data/witness_short10.json": "8e37c0fbaab98eaa2ffd7092156db95a75e7244762a607353ca117d5475d8bc8",
+    "data/word_familiarity.txt": "e29adb131c6d8bde0696badc2fd1e55b8bfd0e1ea3a89479c1fcc5b6af85b501",
+    "data/word_sources.jsonl.gz": "2006383bddf57fcaa55ea52559d7fdf56561712956d661ae10ad0f80540c12a5",
+    "data/words.txt": "af09f66a2022cd4731779bbde57de26d766e3c9f5d932c8dd30284c6f06fd5f7",
+    "docs/MULTI_CAMPAIGN_CONCEPT.md": "00977f1b8dbe57b96c2aa5a0843cf59e008a7bf2f996c17b20eb13a622fd2344",
+    "docs/OWN_HINTS_TOOLCHAIN.md": "992b809405b9b1898c6ece74e178449080a6ceb5469205040f2e73ffdd14ec7a",
+    "docs/PROJECT_STATUS.md": "eae77502cfdec766c706cc342f9b4fe82fa9a2b26a308f65b9427ccd6369593b",
+    "docs/SPEC.md": "71b1e7c41d5598b54c4dbee4df1feed536d5fe95d8d6788763f4a0cf06158406",
+    "docs/multi_campaign/FINAL_ACCEPTANCE.md": "2c6399ac9f6b3106a331ffee52b7bd5e3be87982fc9e85a5bdcccee2cebb2633",
+    "docs/multi_campaign/LEX_DECISION_V3.json": "41b85c70cecc3948c5f2a948bfd6bb75bb60ed685b3d9c19deeee62d76f6c95e",
+    "docs/multi_campaign/MC-I05.md": "bcbab1616e91d912ea18a138360ec25c1bfba7e72d363db4c616635566b6080e",
+    "docs/multi_campaign/MECHANICS_DECISION.json": "c7db434ab86cfcb5db8e4e443d958ddb3546ab2c212727184a7a3232f817dc2a",
+    "docs/multi_campaign/PACKAGE_DECISION.json": "e7aa16bd82f05ffec6c7347e7ac3e7c9f68111f5862a9eee49189851ec90858d",
+    "docs/multi_campaign/PACKAGE_RIGHTS.json": "caf04486ba7f96a1a3ba6c3375fadd07447892b03d6cc2621b7a56d0d9523d14",
+    "docs/multi_campaign/SOURCES_DECISION.json": "9eaff9cdf859a75be01c1c40b5d8284db7d9c1c5fa9d6da64fbf5a846de1edb2",
+    "docs/multi_campaign/long20-entries.json": "a37d9c596efca7da031e2092cf596d1b1d5f4ee5b04b92e8795b1069fc2adc15",
+    "docs/multi_campaign/long20-index.json": "e83a6a772d032bade290a2b12c006c28523712b3102e254c9ca87e57749ba8fc",
+    "docs/multi_campaign/normal15-entries.json": "97d1cf25496561cc26d6d2c9900ab4a45e7ce48fb6f2376b1c561f3d3b6c73ed",
+    "docs/multi_campaign/normal15-index.json": "456b81416bfba7fd603a7df5f10d251c2c341bb4f2a01382e6bf3b141ed5adfc",
+    "docs/multi_campaign/rights-v3/audit-long20.json": "0ec1ee1f4ece6c5e97aacd79fbe0178becc279e72be81076eae1fadf92180a55",
+    "docs/multi_campaign/rights-v3/audit-normal15.json": "c7726adf2037631bbe7b220df976e50ea1885563477dec3f56c8c0d4ad76179d",
+    "docs/multi_campaign/rights-v3/audit-short10.json": "0cf6b7454e1eb5cb6a30cd0967a74e5c8137798fbe0f6d2622c010e6a0533366",
+    "docs/multi_campaign/rights-v3/owner-long20.json": "9785bd42c6ec71d9d80757e6f1c603724f6ea63e0db383c1ff42323717644614",
+    "docs/multi_campaign/rights-v3/owner-normal15.json": "b0b79e0770f48d4bb18c3d8ef30c05d91705a208f4cdcf856f0cbc69376a6a3c",
+    "docs/multi_campaign/rights-v3/owner-short10.json": "9c559e32569661de5c77008311b07e10b0dceb8303bc7b1720469113914e22c3",
+    "docs/multi_campaign/rights-v3/payload_manifest.json": "60fc89f8d67acaf8d61c493a641ce0c0bbce88e0e9604d114099a563ef51c992",
+    "docs/multi_campaign/rights-v3/quality-decision-input.json": "781017b2268cd0776475a098d85204ebc2ad729d4e8b5bd4a44a2259177a1cf6",
+    "docs/multi_campaign/short10-entries.json": "2ffd78a0adca9dd1604affa4d83734dda4ccf68412575ddf741afaac98b2b410",
+    "docs/multi_campaign/short10-index.json": "d40d7af0c9a3928d1a98c56addd399a42ffedc6c3fcac80e01a47313f3a02e38",
+    "gradle.properties": "5833a14d0fa2b8d1f233fd6a650d90bdbb39e991357d6fa7e94b17043ccd1704",
+    "gradle/libs.versions.toml": "d2dcccf01c545852185f99d6f84e812366bbdfd93217b1da88ee8317fc65624e",
+    "gradle/wrapper/gradle-wrapper.jar": "497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7",
+    "gradle/wrapper/gradle-wrapper.properties": "879408f732e9dea247ef6b5343d25c25a6ebfa6b802dc0b9f74f6db4aee4421b",
+    "gradlew": "a5a5c199ba02189ae8c46a334223371a20599d9c298ef65e7540ede4a3f72d59",
+    "gradlew.bat": "d539676c48b596afda64c963ec8f7ee56c7b3fe7e3b81d1dbe2d1a1e3dd9e9f8",
+    "legal/Apache-2.0.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "legal/CC-BY-SA-4.0.txt": "28a9529c7d0bb4dc51f4bf5c116a3d16ef247a052f7591466768ddf563fd1cf5",
+    "legal/LIBRARY_NOTICES.txt": "d64e179c27a52f07a723fb39de6f50751e5de73059c71d00ecc5ba45ce26392b",
+    "legal/Protobuf-BSD-3-Clause.txt": "6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d",
+    "legal/RUNTIME_LIBRARIES.json": "838aa07313de23ff0a17e4d627fbbe820684f5d64aad8b18e3dfe248394b5d16",
+    "legal/THIRD_PARTY_NOTICES.txt": "7ab567e6aeb03acd670a1207b115d92ed49bea25db33a95284bc4786730d8637",
+    "orchestrator/TASKS.md": "e868895bde63361451b46ccfb1297c95db1c51bad709510c81a01741b315c20a",
+    "settings.gradle.kts": "435e078addeb91432565ab868fc6625b3ceef4a78260287d5e33f079ea3b6cd6",
+    "tools/achievement_calibration.py": "8c1592fd25e51aad6237bcbaf21af5fac0d0d718ef6da52ead762b3e05728d4e",
+    "tools/apply_data_03.py": "51f4de7a6ea6bda2891f21ea4d02e24c449105f5ed09d9efdcf945f1ba4fdb1b",
+    "tools/apply_dict_03b.py": "aca3d84b8a27e002ce7f354c6171cf88e413646a885151040583769741549f27",
+    "tools/apply_lex11_01.py": "e111b701308c3301c408a7f68db59beedb962a8f1fa4b117c6ba6355a8497bd0",
+    "tools/apply_lex13_01.py": "9bbe041a20ba784f05b35d852e89c5ec24599d6fbb87dda3517b0e671a47f6f9",
+    "tools/apply_short15_balance.py": "218eadb2d68005839a93d44ec64067ca0e72ac712baf6ad655c80f3096d82bb0",
+    "tools/assess_word_suitability.py": "66d51ccf2260e04000a60b92578774836f6843e7f738b0a62597c2d78578af8b",
+    "tools/audit_game_vocabulary.py": "c98f017e88f944aaa2d33950f79a6603461fc2d1b91a561fe9c74e394e429744",
+    "tools/audit_public_package.py": "4bb21c913ba1ee8d4a774703263f9ac36e3a57d5b89a3298476fe1bbaf536574",
+    "tools/audit_selection_baseline.py": "7a63daceecdb17299fae931f80fbcd65b2c6e308a81f79e8f15fdc8f045df27d",
+    "tools/audit_suitability_portability.py": "be7dba997f439d4f0b600709f9c48a6a80a89a243b50ca673d03575e6c5ff7b5",
+    "tools/build_campaign.py": "ea122da2ba5c402151a5e26d5735814b9c591fe96ff9ceeec66bbac64ebc869a",
+    "tools/build_dictionary.py": "fc420b39f83fade9efe38943aea02a98b06a5fa7c1aec0e87b4f5769a9d57b90",
+    "tools/build_game_data.py": "65e3f1de39464998f1f3f87453d1b330847f3dbae750ab63f338cbc9cebb9bc6",
+    "tools/build_known_words.py": "ccd10c304bca9ab342ef6172b2bd45ba906e78216d741b9f468e5b26cd4abd5d",
+    "tools/build_library_notices.py": "918b4984d7c152b7c222526198fcb9cd85c4c6e69b7a9650f31f0237e2b52aa5",
+    "tools/build_local_definitions.py": "2adb3e40d5aacb442c65b9cdbb3dab1463fe808b4f4f9e307294866f6f5221fd",
+    "tools/build_owned_hints.py": "d21b75d0af4aad2196490dbebbb9442da111cefd1f0b775ac41072a529c471a4",
+    "tools/build_word_familiarity.py": "7a74892a546201a4b12e3e41184a9bffa18f85e8ed8a9d99a021b2ae1075fbc8",
+    "tools/campaign_build_assets.py": "07e4ecd0e5b4ae481fdc3aac3f8725be39add4b75713c85cc13035339c85cce0",
+    "tools/campaign_config.json": "15c533a0d8e5a089f55c0c147b894920a27fd3e8f2d7532d8bd1e66b2c154623",
+    "tools/campaign_explicit_vectors.json": "2753aa94f6d66bcc70f10254e644c98df06dd5b799ebda50e717601581a2405e",
+    "tools/campaign_profiles.json": "d9cda1106a0549168b42976169cfe0be5cf736e109c9f9001468a50a5726eedf",
+    "tools/campaign_profiles.py": "a776c02be0db03f062a569461c04da8c8ae330dc19feee8aa984001a724f3738",
+    "tools/campaign_review_export.py": "a731e9a3a2a88722e88d0d40676bdd1fab6f9544a98b94d30fd5ea5f5b85eef8",
+    "tools/campaign_review_import.py": "7ab041b11dd2d071cca1e11c86d5675ee08ca90c696461177131d643693248be",
+    "tools/campaign_rules.py": "b359bf0882d0e2775df59fb5112deb5293123d1777a94e684a0c945d59868bf9",
+    "tools/campaign_simulation_config.json": "c2fb202747bd01f252efc7c96e89eb77832503bcc19bc2f3cb025ffae6177739",
+    "tools/campaign_validation_vectors.json": "ac977119a0e882ad79fbb164c284cbf725a953dac0e577003da4494651cec506",
+    "tools/categories.json": "3645c58714ec8e90dd72bdd39f67e8994e4b69691d36a13e37992f8bc0bdf044",
+    "tools/check_docs.py": "0a75243b188f4f33830cfb44b5e6a6709f945b8582241fca0aa90837cd0fb1f6",
+    "tools/check_fdroid_submission_candidate.py": "51e3a685ef08d0c87c5b6d8977b19bc4e8e8bd18cb3b1374513a9a8db53e40cf",
+    "tools/check_privacy_publication.py": "016b6ad14a085459b9da783740c7a1dd6e70bb4ae2594d3b0f5103add78b7d11",
+    "tools/check_text_storage.py": "08939b14ae7ae5917da86ad7fa3c0dd444a02d2750ca4e73446f65d8d38efa02",
+    "tools/classify_word_categories.py": "720617e9ffc2469501d5a2352d61b958521c9b99114751c050874bcbebe49e7e",
+    "tools/clean_dictionary.py": "3308d5851672f034fb5f99ac695cefab2d1e8e1b40b9eb4cef1d6e1a4d3daf7a",
+    "tools/codex_data_prepare.sh": "d919e32f3d25a53253b490a10f76e03c120606dae7bc38cb55bd33eab63f94ed",
+    "tools/definition_import_config.json": "d8668eb1127fd14246057fe565c021942d464db170517c31fd2ce427afcd6efb",
+    "tools/diagnose_missing_words.py": "4586a3ce73daa143b00832503cc16c78ad263a67e4ef05f52325ec4ddbe2bc34",
+    "tools/dictionary_editorial_lex05.json": "ef9206240c41d0cf89aef2db9c1e88f1737e56ae2ad419075835e5087a703796",
+    "tools/game_data_providers.py": "84dcc989bed5592afd888532c5a840a256a8fa39d42c65b2b65bf12b8d5c83c6",
+    "tools/game_data_quality.py": "9f7dcb5daad3b3cf2f3867960803ff22d77eef639605c2a5e9bf7c4239a22188",
+    "tools/hint_text.py": "ba74d0a6fcd49f6f48a9134b81fccea687a98ef2126cafce6a79594759106cad",
+    "tools/hint_vectors.json": "45c86667b7b255be8bb190563012c2e9b372e0eb369304d0bf8417c4e408252e",
+    "tools/import_v1_suitability.py": "250097e9b67df9f55387a5a9aaf1c682289d96dd64e65204375e290dde751316",
+    "tools/inspect_tags.py": "8810cb872e3bc0eb20f2ed817540b94fb99d58527ed6a736e553a3af389533dc",
+    "tools/install_short15_package.py": "1ba105c6a6e0380db73beb02551f48e0c6b5ae32894bd02d47dd4bdb39595358",
+    "tools/known_words_vectors.json": "30aeaed610c2159c37294707ac1ef61fdac22b0210598c587c4e2a889cc7d31a",
+    "tools/level_profile_config.json": "ed46900a7c6f447fc63279e6cd1c29c278619f92125db851a5d4600f856febea",
+    "tools/level_selection_config.json": "730e5b4824c7313a159f0956a78e264ba84ca912f08e6d8ed83fdaacb3ebb685",
+    "tools/lexical_json.py": "56296dd1cadfe7b45b08903a1a273dd231d96ed3d0836b0a88e56d2bdc6e130b",
+    "tools/multi_campaign_owned_hints.py": "f7141d119817408e67b1886d81e3de99e3a569fe54732508b3b81a6240993064",
+    "tools/multi_campaign_package.py": "c618d105eb1bf4ccd89f4379390497bf78f993d7100f008ffa0f3d150f4a6c9b",
+    "tools/multicampaign_dictionary.py": "73ac1e4671d4212f2ff1b9645018198ae6187d9acfffa6f26dfb3bbcfa5a26aa",
+    "tools/overrides/add.txt": "0e15a277eb873fe146429380d3f214358a27b12b5dfc54b8ab38590cacd30a73",
+    "tools/overrides/remove.txt": "7f5e08ac5775da221357a8bb0d489fd2a97dba4a9392397f020dd69a2cdc1403",
+    "tools/overrides/remove_definitions.txt": "3500fbfcf16b4888945e89e47c788ea0c953a07491f6522f6a4be33faf1a6391",
+    "tools/owned_hint_index.json": "cc81d46456985374f05f874ff5dd680f97d7e1aa5c3ee5e555b067e6d1938058",
+    "tools/owned_hints.py": "11267e86960f3ffcc1293305ebe0f82228dae7483f0747c539e0d6c7043f9eef",
+    "tools/owned_hints_rights.py": "189fe894ef8864f6b5a10043f48935c52040d21bbc0fbf9f76224cdd05c6dc12",
+    "tools/owned_riddles_contract.json": "6cf71eddbc61d9ea6ad5636209766756f523ad102959657f29880a39a5549c99",
+    "tools/pick_level_words.py": "e485b2053e4039b2d777449c19756179fd34afeebe77b3a9fc17325fdf970812",
+    "tools/plan_semantic_requests.py": "fd4cc8f269156616e256826a5d428d969c4059e122ca0e712ab9f8509a966ab2",
+    "tools/prepare_frequency.py": "09b23b7b8ffefecfbfa0bdb3b4c1ffdd423155c919ed9e29c938111cd01c33a3",
+    "tools/prepare_v2.py": "0bf3ba61914e2ef26fb8c47f60c8e8ebd577ba0d907775915b86972c4d387c42",
+    "tools/prepare_verified_release.py": "e3872efa52c0f6982a0694a704a04b44c3863b221c0ba1afde412c9fbb4344dc",
+    "tools/privacy_publication_policy.json": "bce511b143031459d32be83b2206eabd369128635668f619e7713defe1e97390",
+    "tools/prompts/definition_retry_v1.txt": "c88845e688a48860ec491412f0754d1f3631c222e686e6788bf2320237cc07fe",
+    "tools/prompts/definition_v1.txt": "f424782e2a3629acbbb49d79e2a5915211d9addedbab4bce45e54d39b399179d",
+    "tools/prompts/guess_v1.txt": "40df57612283157a57d7bfb8988d56072c2af0d9076f9e9cf3d2e5eae7fa69d9",
+    "tools/publish_verified_release.py": "963be8ed41ac1ea5173bf389c3b303e4d03d022a4f8f808a1f60d8061dcdab67",
+    "tools/rebalance_campaign.py": "a67ddb0c6a57a88c7de82284c63de174f05ab989c761a3ea9233edfb404c4db5",
+    "tools/request_plan_config.json": "a2f4c2ad6cad3afa2c1fa72ce30aa17660a4cfb33ac4c0122909ad9b850bf922",
+    "tools/sanitize_manifest_privacy.py": "45b173d81e0cddd3146836e3c25a262744131c7daddd6f6705c92ce9cb863eab",
+    "tools/select_level_words.py": "d8a050df783a74ee1c0218b82d34076c614b0e073dc0d19c510c573911b0bcd8",
+    "tools/selection_config.json": "d9c2b57ce151d1e985568ebe308b4f506017e7eddc1678558aaec123cda7f50a",
+    "tools/selective_config.json": "1d26bd3588ff3af89a72ea997840e386eb1bbe0a627a416fa3dded8d3316dc2d",
+    "tools/short15_candidate.json": "5f483f17d5c879eb4afa2e60f7b62eff6adea8bfbbd9cb3010e9e1e8548a1200",
+    "tools/simulate_campaign.py": "3c5b3a843eec5ecdb00913c1439484a25a4ee89148bafa8c1ffb8f681e5f50bf",
+    "tools/termination_guard.py": "8604156fb4aee0f7944597246fdd73e2cdcb60ea8239814399778d79f8d732f5",
+    "tools/validate_campaign.py": "6bd93de174f1fd715eefd7734344590b4df8473ca0c82622882d829dff5f5704",
+    "tools/verify_graphics.py": "df83db71502479a21ce6bf95054167f8479f4839e68a2ad637139e29b6e65d5e",
+    "tools/verify_reproducible_release.py": "4dae295979cca975a81a2a18285875768468e847f2103b5f858ed187119b5f10",
+    "tools/vocabulary_audit_config.json": "5347f19a21c8a244bcabd10a3f65e0216d0ce3beb03520dc4281f2104d8930d1",
+    "tools/word_categories.py": "ca1f83f5cf72bd3928bd82868d203d6846fe74d5a8625362451ac11e0c049314"
+  },
+  "git_head": "9be1fdba3344568f447534692ea8574c6952cab0",
+  "git_tree": "e88d6acf8cdb991d1c8beac97f5bdf58dd682ff3",
+  "local_artifacts": {
+    ".local/campaign-balance/bal-a01/audit.py": "be633869f9d25332f4572cda27ccc894907cdc422d4b6e2e60a2d668606a239a",
+    ".local/campaign-balance/bal-a01/minimum-replay-long20.json": "91519706412b44b13a3df71946889073e3e72a761aba4a0147f7c5c28cccf5e1",
+    ".local/campaign-balance/bal-a01/minimum-replay-normal15.json": "df23db7a221f4c6a5300772ca0b826e09c8759d261d8422efdb1615878cf5fbd",
+    ".local/campaign-balance/bal-a01/minimum-replay-short10.json": "c2dddf5241b7e610a54e346c1121ead4149470795c2b2c7a685e0d3256218a05",
+    ".local/campaign-balance/bal-a01/simulation-long20/simulation_report.json": "75c0838adca6a58862add4441914fc9d519cc8ecf410941b94609c941c310636",
+    ".local/campaign-balance/bal-a01/simulation-normal15/simulation_report.json": "e2b54777b8e2d604cfb9f05eb517c25a11d0f6b22666b95725781a4a462367d7",
+    ".local/campaign-balance/bal-a01/simulation-short10/simulation_report.json": "7e00875aba3f0888675abedad9f52ac1b2b3828e0dd987781e6d393d8d78fc00",
+    ".local/campaign-balance/bal-a01/validation-long20/validation_report.json": "842957c654fea1e52d3784daa8156b0b4071bec8007ede1e6077594f748bd72f",
+    ".local/campaign-balance/bal-a01/validation-normal15/validation_report.json": "897876ff2969a0ea306f3def422f5e4914746340abc194cd5cc2887a1ee99b0f",
+    ".local/campaign-balance/bal-a01/validation-short10/validation_report.json": "82d08145a43b0b3bd03229211526d788eb72f8be89907e5fc5c16014d8a780ca"
+  },
+  "local_sources": {
+    ".local/dictionary/before-cleanup/61de91d06a01996372ee1e5dca5f3b8be279436aba05a16154843835b0cfe4ce/words.txt": "c419c65f916799955584130390527b60642ec6f26c6228bdd7058a95986d6415",
+    ".local/dictionary/raw-wiktextract-data-2026-11-01.jsonl.gz": "98bebfb8013064d23bc6f0981b64cd097f64e098c9e434ebb97684c9606cc2da",
+    ".local/frequency/frequencywords-2018-ru/ru_full.txt": "32dfd94138aea2667ec455dcc8512029e39bd4b8ea70b09410d569b69d511a30"
+  },
+  "mc_i05_commit": "82444b898e1cde5e796718f4b793a4b88699e9e3",
+  "old_model_processors": {
+    "AchievementRules.kt": "98c9dc5c791f57a3566db2efaf23c58f5f04aecb12383b5836528dcab4707260",
+    "Campaign.kt": "23d48a719516991ab29a468d9a828f76d6f771398787beeff9f5ce3ae244ffa6",
+    "CampaignDatasetAudit.kt": "d98a7748cab4589ef37a9d7b704312b8877dda161af71193c31613e5c4f3f8bb",
+    "CampaignRules.kt": "6b658c417980e5bbf99f3f575a5fb0929ecb25265a1d2fab712cf75c83744eb6",
+    "CampaignValidator.kt": "e84d4f4811fa39ed44a706d563a8c053747c8cf2199f954ed10f299d15b8c36b",
+    "GameState.kt": "4aee9229e79b67aedd4aed669ad5068c895bdb069f063db1aaf1f3a11a2bcc7e",
+    "HintEconomy.kt": "99c6dbc304fc0d813f212f000313898dc9b1a491367001fc7d1dd214be3bf3ec",
+    "HintLadder.kt": "805218edb35056af983cb516b85104ef827eb24b750df5309c0cd013a73fdec4",
+    "HintRules.kt": "9439d0526ff8a5c2c3b0ca4379c106a9fca05ba34d2fa9e5350599b6ccac1e7c",
+    "RuntimeCampaignSimulation.kt": "6b68c0e9183e416b932d8304fa1bf8da4f53964a4e9f38f3b6d564cf3b5efd72",
+    "TaskRules.kt": "1cc6c30d8474c6d31a2533e2898308843c8a7c17005cc7c79bbe50e89068c187",
+    "WordFamiliarity.kt": "d91a35eb998f875d358f0b9d10c8df863fbf42b830dfb2c0a41d4cc5d0c4076d",
+    "WordIndex.kt": "148e2228a9ff658244a77663e8084515dd6bc1dfa06f147ee5ce0ad0dc61898a",
+    "build_owned_hints.py": "d21b75d0af4aad2196490dbebbb9442da111cefd1f0b775ac41072a529c471a4",
+    "campaign_rules.py": "b359bf0882d0e2775df59fb5112deb5293123d1777a94e684a0c945d59868bf9",
+    "rebalance_campaign.py": "a67ddb0c6a57a88c7de82284c63de174f05ab989c761a3ea9233edfb404c4db5",
+    "simulate_campaign.py": "3c5b3a843eec5ecdb00913c1439484a25a4ee89148bafa8c1ffb8f681e5f50bf",
+    "validate_campaign.py": "6bd93de174f1fd715eefd7734344590b4df8473ca0c82622882d829dff5f5704"
+  },
+  "runtime_asset_sha256": {
+    "app/src/main/assets/campaign.json": "a177158d0d7891cd7d0d05e54428b50961d6a66bd18b8ff0f942ae1b1dd6a57e",
+    "app/src/main/assets/campaign_catalog.json": "f53eb59c768addb9947fa3d346186ba1409f40c10914f2eb5ba38dc7f4d9e813",
+    "app/src/main/assets/campaign_long20.json": "57ffdac13f38c4734964cc14a9bceb2f6e72a9ee380abf275d7cfb13b85da00a",
+    "app/src/main/assets/campaign_short10.json": "ad0809273576bfcfb8b7d3ea1a14f7e4315a8f40f84926104155faa7c1ee5c2b",
+    "app/src/main/assets/levels.json": "e4ded7a9bdfc5855c69bd167abb03c25d5291652a1504956d3a0e99e4742e73a",
+    "app/src/main/assets/owned_riddles.json": "5fa7b190eb212ab0f8c9ee30f4ff139904a8ce1bc92b41d8620e6c41b9421929",
+    "app/src/main/assets/owned_riddles_long20.json": "46ee3c7cd93ce85159736a3406fe32b085daa59835a8e5ec06eb5b76cacb02ea",
+    "app/src/main/assets/owned_riddles_short10.json": "102693f57f7cb84c2d13711f500a2af29fafcdb162fd434621fcba26f1c056d2",
+    "app/src/main/assets/word_familiarity.txt": "e29adb131c6d8bde0696badc2fd1e55b8bfd0e1ea3a89479c1fcc5b6af85b501",
+    "app/src/main/assets/word_sources.jsonl.gz": "2006383bddf57fcaa55ea52559d7fdf56561712956d661ae10ad0f80540c12a5",
+    "app/src/main/assets/words.txt": "af09f66a2022cd4731779bbde57de26d766e3c9f5d932c8dd30284c6f06fd5f7"
+  },
+  "schema": "bal-a01-baseline-v1"
+}

@@ -17,6 +17,7 @@
 | `fdroiddata/FDROID_REVIEW_2026_11_25.md` | действует | — |
 | `PROJECT_STATUS.md` | действует | — |
 | `multi_campaign/INSTALLED.md` | действует (установленный пакет трёх кампаний) | — |
+| `campaign_balance/BAL-A01.md` | аудит установленного базиса 45 уровней, таблица и SHA | — |
 | `multi_campaign/STRICT_PACKAGE.md` | проверенный пакет MC-P05 и подписи входов | — |
 | `multi_campaign/PACKAGE_RIGHTS.json` | юридический (права и аудит пакета трёх кампаний) | — |
 | `ACHIEVEMENT_ACCEPTANCE.md` | итоговая приёмка предыдущей очереди ACH-09 | — |
