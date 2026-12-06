@@ -1,7 +1,6 @@
 package com.example.sostavslova.ui.components
 
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +21,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.sostavslova.R
 import com.example.sostavslova.ui.theme.LocalWordsPalette
@@ -37,7 +38,7 @@ fun WordsTopBar(
         Row(
             modifier = Modifier.fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.statusBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                .heightIn(min = 64.dp).padding(horizontal = 4.dp, vertical = 8.dp),
+                .heightIn(min = 64.dp).padding(horizontal = 4.dp, vertical = 8.dp).testTag("top_bar"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack ?: onOpenMenu, enabled = enabled,
@@ -50,16 +51,22 @@ fun WordsTopBar(
                     Icon(painterResource(R.drawable.ic_menu), stringResource(R.string.open_menu))
                 }
             }
-            Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                if (onBack == null || campaignTitle == null) {
-                    Text(stringResource(R.string.top_bar_title), Modifier.testTag("app_title"),
-                        style = MaterialTheme.typography.titleMedium)
-                }
-                if (campaignTitle != null) {
-                    Text(stringResource(campaignTitle), Modifier.testTag("app_campaign_title"),
-                        style = if (onBack == null) MaterialTheme.typography.bodyMedium
-                        else MaterialTheme.typography.titleMedium)
-                }
+            Text(
+                stringResource(R.string.top_bar_title),
+                Modifier.padding(end = 8.dp).testTag("app_title"),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (campaignTitle != null) {
+                Text(
+                    stringResource(campaignTitle),
+                    Modifier.weight(1f).padding(end = 12.dp).testTag("app_campaign_title"),
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.End,
+                )
             }
         }
     }
