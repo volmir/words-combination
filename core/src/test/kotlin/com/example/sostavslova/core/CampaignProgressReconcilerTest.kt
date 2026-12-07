@@ -21,6 +21,49 @@ class CampaignProgressReconcilerTest {
     private fun levelProgress(found: List<String>, tasks: Set<String>, hints: HintState = HintState()) =
         CampaignLevelProgress(found, tasks, hints)
 
+    @Test fun changingOnlyT3HintAnchorKeepsItsStarAndPreviouslyPurchasedTarget() {
+        val source = "рекуперация"
+        val task = CampaignTask.T3("l1-t3", 4, "перец")
+        val level = CampaignLevel(1, source, null, 2, listOf(CampaignTask.T1("l1-t1", 3), task))
+        val old = Campaign(emptyList(), listOf(level))
+        val revised = old.copy(levels = listOf(level.copy(tasks =
+            listOf(level.tasks.first(), task.copy(hintTarget = "перо")))))
+        val open = HintRules.selectTask(CurrentCampaignLevel(level, GameState.start(source, index)), task.id)
+        val purchase = HintRules.next(open, mapOf("перец" to HintWordData(familiar = true))).state.hints
+        assertEquals(HintTarget("перец", task.id, TaskType.T3), purchase.ladder.target)
+        val saved = CampaignProgress(
+            levels = mapOf(source to levelProgress(listOf("река"), setOf(task.id), purchase)),
+            campaignId = CampaignIdentity.of(old),
+            hintedWords = setOf("перец"),
+        )
+
+        val result = CampaignProgressReconciler.reconcile(saved, revised, index, previousCampaign = old)
+        assertEquals(saved.campaignId, result.state.campaignId)
+        assertEquals(setOf(task.id), result.state.levels.getValue(source).completedTaskIds)
+        assertEquals(purchase, result.state.levels.getValue(source).hints)
+        assertEquals(saved.hintedWords, result.state.hintedWords)
+        assertTrue(result.state.levels.getValue(source).hasPaidHints)
+        assertTrue(result.changes.none { it.kind == ReconciliationChangeKind.TASK_SEMANTICS_CHANGED })
+    }
+
+    @Test fun retiredFinalTaskCanMakeCurrentStarsCompleteWithoutReconcilingFinalEvent() {
+        val source = "рекуперация"
+        val t1 = CampaignTask.T1("l1-t1", 1)
+        val t2 = CampaignTask.T2("l1-t2", 'к', 1)
+        val level = CampaignLevel(1, source, null, 2, listOf(t1, t2))
+        val old = Campaign(emptyList(), listOf(level))
+        val revised = old.copy(levels = listOf(level.copy(requiredStars = 1, tasks = listOf(t1))))
+        val saved = CampaignProgress(
+            levels = mapOf(source to levelProgress(listOf("река"), setOf(t1.id))),
+            campaignId = CampaignIdentity.of(old),
+        )
+        val result = CampaignProgressReconciler.reconcile(saved, revised, index)
+        assertFalse(CampaignRules.summary(old, saved).isMaster)
+        assertTrue(CampaignRules.summary(revised, result.state).isMaster)
+        assertFalse(result.state.finaleReached)
+        assertFalse(CampaignRules.consumeFinaleDialog(result.state).showDialog)
+    }
+
     @Test fun t8ReconciliationRechecksPurchasedTargetAndStarWhenTaskChanges() {
         val source = "рекуперация"
         val task = CampaignTask.T8("l1-t8", 2)

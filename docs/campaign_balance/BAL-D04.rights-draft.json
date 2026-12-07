@@ -1,0 +1,1468 @@
+{
+  "campaigns": {
+    "long20": {
+      "campaign_sha256": "1c5f0c21cd2a14c039e98063db8262bd838a81a4c637f90f00ccf7cc6bd296c9",
+      "edited_t4_keys": [],
+      "historical_authoring_source": {
+        "path": "long20-entries.json",
+        "sha256": "a37d9c596efca7da031e2092cf596d1b1d5f4ee5b04b92e8795b1069fc2adc15"
+      },
+      "historical_lexical_index": {
+        "path": "long20-index.json",
+        "sha256": "e83a6a772d032bade290a2b12c006c28523712b3102e254c9ca87e57749ba8fc"
+      },
+      "new_t3_without_historical_authoring_rows": [
+        "товарищ"
+      ],
+      "new_t4_keys": [],
+      "profile": "long20-all-stars-v1",
+      "removed_t4_keys": [
+        "насос"
+      ],
+      "runtime_riddles": {
+        "path": "owned_riddles_long20.json",
+        "sha256": "dd87ece5854b588294e23738b39f871ed4e7fe09bba103e91c259aa00243e340"
+      },
+      "t4_keys": [
+        "альбом",
+        "диван",
+        "заяц",
+        "костер",
+        "лифт",
+        "пианино",
+        "пила",
+        "пчела",
+        "самолет",
+        "стена",
+        "такси",
+        "театр",
+        "теннис"
+      ],
+      "target_role_changes": {
+        "долма": {
+          "after": [
+            {
+              "level": 11,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l11-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 11,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l11-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "енот": {
+          "after": [
+            {
+              "level": 5,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l05-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 5,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l05-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "корт": {
+          "after": [
+            {
+              "level": 9,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l09-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 9,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l09-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "лань": {
+          "after": [
+            {
+              "level": 5,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l05-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 5,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l05-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "лапоть": {
+          "after": [
+            {
+              "level": 15,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l15-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 15,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l15-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "лимон": {
+          "after": [
+            {
+              "level": 11,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l11-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 11,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l11-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "лира": {
+          "after": [
+            {
+              "level": 20,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l20-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 20,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l20-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "лось": {
+          "after": [
+            {
+              "level": 5,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l05-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 5,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l05-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "маис": {
+          "after": [
+            {
+              "level": 11,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l11-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 11,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l11-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "масло": {
+          "after": [
+            {
+              "level": 11,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l11-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 11,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l11-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "насос": {
+          "after": [],
+          "before": [
+            {
+              "level": 20,
+              "selection_source": "campaign.targets",
+              "task_id": "long20-l20-t4",
+              "type": "T4"
+            }
+          ]
+        },
+        "олень": {
+          "after": [
+            {
+              "level": 5,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l05-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 5,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l05-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "омлет": {
+          "after": [
+            {
+              "level": 11,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l11-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 11,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l11-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "опера": {
+          "after": [
+            {
+              "level": 20,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l20-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 20,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l20-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "орел": {
+          "after": [
+            {
+              "level": 5,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l05-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 5,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l05-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "орлан": {
+          "after": [
+            {
+              "level": 5,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l05-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 5,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l05-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "осел": {
+          "after": [
+            {
+              "level": 5,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l05-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 5,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l05-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "осетр": {
+          "after": [
+            {
+              "level": 5,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l05-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 5,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l05-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "пальто": {
+          "after": [
+            {
+              "level": 15,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l15-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 15,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l15-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "парео": {
+          "after": [
+            {
+              "level": 15,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l15-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 15,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l15-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "пила": {
+          "after": [
+            {
+              "level": 20,
+              "selection_source": "campaign.targets",
+              "task_id": "long20-l20-bal-d03-t4",
+              "type": "T4"
+            }
+          ],
+          "before": [
+            {
+              "level": 20,
+              "selection_source": "campaign.targets",
+              "task_id": "long20-l20-t4",
+              "type": "T4"
+            }
+          ]
+        },
+        "пита": {
+          "after": [
+            {
+              "level": 11,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l11-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 11,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l11-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "платье": {
+          "after": [
+            {
+              "level": 15,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l15-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 15,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l15-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "покер": {
+          "after": [
+            {
+              "level": 9,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l09-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 9,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l09-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "полента": {
+          "after": [
+            {
+              "level": 11,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l11-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 11,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l11-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "сало": {
+          "after": [
+            {
+              "level": 11,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l11-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 11,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l11-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "сари": {
+          "after": [
+            {
+              "level": 15,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l15-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 15,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l15-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "свитер": {
+          "after": [
+            {
+              "level": 15,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l15-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 15,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l15-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "серна": {
+          "after": [
+            {
+              "level": 5,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l05-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 5,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l05-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "слон": {
+          "after": [
+            {
+              "level": 5,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l05-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 5,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l05-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "сода": {
+          "after": [
+            {
+              "level": 11,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l11-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 11,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l11-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "соло": {
+          "after": [
+            {
+              "level": 20,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l20-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 20,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l20-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "сопрано": {
+          "after": [
+            {
+              "level": 20,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l20-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 20,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l20-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "соте": {
+          "after": [
+            {
+              "level": 11,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l11-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 11,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l11-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "спорт": {
+          "after": [
+            {
+              "level": 9,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l09-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 9,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l09-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "спринт": {
+          "after": [
+            {
+              "level": 9,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l09-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 9,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l09-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "тмин": {
+          "after": [
+            {
+              "level": 11,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l11-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 11,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l11-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "товарищ": {
+          "after": [
+            {
+              "level": 12,
+              "selection_source": "campaign.hintTarget",
+              "task_id": "long20-l12-bal-d03-t3",
+              "type": "T3"
+            }
+          ],
+          "before": []
+        },
+        "трек": {
+          "after": [
+            {
+              "level": 9,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l09-bal-d03-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 9,
+              "selection_source": "campaign.words",
+              "task_id": "long20-l09-t6",
+              "type": "T6"
+            }
+          ]
+        }
+      }
+    },
+    "normal15": {
+      "campaign_sha256": "d23abe0b098beadfff24d0795144c02474c5be5a0fd31da1740d8cc2d02970fb",
+      "edited_t4_keys": [],
+      "historical_authoring_source": {
+        "path": "normal15-entries.json",
+        "sha256": "97d1cf25496561cc26d6d2c9900ab4a45e7ce48fb6f2376b1c561f3d3b6c73ed"
+      },
+      "historical_lexical_index": {
+        "path": "normal15-index.json",
+        "sha256": "456b81416bfba7fd603a7df5f10d251c2c341bb4f2a01382e6bf3b141ed5adfc"
+      },
+      "new_t3_without_historical_authoring_rows": [
+        "гордость",
+        "правило"
+      ],
+      "new_t4_keys": [],
+      "profile": "normal15-all-stars-v1",
+      "removed_t4_keys": [
+        "артист"
+      ],
+      "runtime_riddles": {
+        "path": "owned_riddles.json",
+        "sha256": "d9ebb5f024e8cf2222c2a72c540b695c558bc0cf13f62a2fc1884b13967946c6"
+      },
+      "t4_keys": [
+        "автобус",
+        "банк",
+        "билет",
+        "бумага",
+        "весна",
+        "дерево",
+        "десерт",
+        "ковер",
+        "лимонад",
+        "монета",
+        "отель",
+        "поезд",
+        "работа",
+        "ракета",
+        "стадион",
+        "утро"
+      ],
+      "target_role_changes": {
+        "акробат": {
+          "after": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-bal-d02-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-t6-bal03",
+              "type": "T6"
+            }
+          ]
+        },
+        "актриса": {
+          "after": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-bal-d02-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-t6-bal03",
+              "type": "T6"
+            }
+          ]
+        },
+        "артист": {
+          "after": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-bal-d02-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 14,
+              "selection_source": "campaign.targets",
+              "task_id": "l14-t4",
+              "type": "T4"
+            },
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-t6-bal03",
+              "type": "T6"
+            }
+          ]
+        },
+        "астролог": {
+          "after": [],
+          "before": [
+            {
+              "level": 9,
+              "selection_source": "campaign.hintTarget",
+              "task_id": "l09-t3",
+              "type": "T3"
+            }
+          ]
+        },
+        "банк": {
+          "after": [
+            {
+              "level": 14,
+              "selection_source": "campaign.targets",
+              "task_id": "l14-bal-d02-t4",
+              "type": "T4"
+            }
+          ],
+          "before": [
+            {
+              "level": 14,
+              "selection_source": "campaign.targets",
+              "task_id": "l14-t4",
+              "type": "T4"
+            }
+          ]
+        },
+        "банкир": {
+          "after": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-bal-d02-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-t6-bal03",
+              "type": "T6"
+            }
+          ]
+        },
+        "бард": {
+          "after": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-bal-d02-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-t6-bal03",
+              "type": "T6"
+            }
+          ]
+        },
+        "бариста": {
+          "after": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-bal-d02-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-t6-bal03",
+              "type": "T6"
+            }
+          ]
+        },
+        "баритон": {
+          "after": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-bal-d02-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-t6-bal03",
+              "type": "T6"
+            }
+          ]
+        },
+        "батрак": {
+          "after": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-bal-d02-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-t6-bal03",
+              "type": "T6"
+            }
+          ]
+        },
+        "бортник": {
+          "after": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-bal-d02-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-t6-bal03",
+              "type": "T6"
+            }
+          ]
+        },
+        "ботаник": {
+          "after": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-bal-d02-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-t6-bal03",
+              "type": "T6"
+            }
+          ]
+        },
+        "верзила": {
+          "after": [],
+          "before": [
+            {
+              "level": 8,
+              "selection_source": "campaign.hintTarget",
+              "task_id": "l08-t3",
+              "type": "T3"
+            }
+          ]
+        },
+        "гордость": {
+          "after": [
+            {
+              "level": 9,
+              "selection_source": "campaign.hintTarget",
+              "task_id": "l09-t3",
+              "type": "T3"
+            }
+          ],
+          "before": []
+        },
+        "дантист": {
+          "after": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-bal-d02-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-t6-bal03",
+              "type": "T6"
+            }
+          ]
+        },
+        "диакон": {
+          "after": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-bal-d02-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-t6-bal03",
+              "type": "T6"
+            }
+          ]
+        },
+        "диктор": {
+          "after": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-bal-d02-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-t6-bal03",
+              "type": "T6"
+            }
+          ]
+        },
+        "канонир": {
+          "after": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-bal-d02-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-t6-bal03",
+              "type": "T6"
+            }
+          ]
+        },
+        "каратист": {
+          "after": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-bal-d02-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-t6-bal03",
+              "type": "T6"
+            }
+          ]
+        },
+        "правило": {
+          "after": [
+            {
+              "level": 8,
+              "selection_source": "campaign.hintTarget",
+              "task_id": "l08-bal-d02-t3",
+              "type": "T3"
+            }
+          ],
+          "before": []
+        },
+        "радист": {
+          "after": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-bal-d02-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-t6-bal03",
+              "type": "T6"
+            }
+          ]
+        },
+        "санитар": {
+          "after": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-bal-d02-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-t6-bal03",
+              "type": "T6"
+            }
+          ]
+        },
+        "стадион": {
+          "after": [
+            {
+              "level": 14,
+              "selection_source": "campaign.targets",
+              "task_id": "l14-bal-d02-t4",
+              "type": "T4"
+            }
+          ],
+          "before": [
+            {
+              "level": 14,
+              "selection_source": "campaign.targets",
+              "task_id": "l14-t4",
+              "type": "T4"
+            }
+          ]
+        },
+        "танкист": {
+          "after": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-bal-d02-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 14,
+              "selection_source": "campaign.words",
+              "task_id": "l14-t6-bal03",
+              "type": "T6"
+            }
+          ]
+        }
+      }
+    },
+    "short10": {
+      "campaign_sha256": "1b9efd2aa1a380732540c375bce84ec6637315924b7d2cc9cc0a21b89f98ce6b",
+      "edited_t4_keys": [],
+      "historical_authoring_source": {
+        "path": "short10-entries.json",
+        "sha256": "2ffd78a0adca9dd1604affa4d83734dda4ccf68412575ddf741afaac98b2b410"
+      },
+      "historical_lexical_index": {
+        "path": "short10-index.json",
+        "sha256": "d40d7af0c9a3928d1a98c56addd399a42ffedc6c3fcac80e01a47313f3a02e38"
+      },
+      "new_t3_without_historical_authoring_rows": [],
+      "new_t4_keys": [],
+      "profile": "short10-all-stars-v1",
+      "removed_t4_keys": [],
+      "runtime_riddles": {
+        "path": "owned_riddles_short10.json",
+        "sha256": "102693f57f7cb84c2d13711f500a2af29fafcdb162fd434621fcba26f1c056d2"
+      },
+      "t4_keys": [
+        "корабль",
+        "стакан",
+        "тень",
+        "форт"
+      ],
+      "target_role_changes": {
+        "белка": {
+          "after": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-bal-d01-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "бобер": {
+          "after": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-bal-d01-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "бобр": {
+          "after": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-bal-d01-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "кета": {
+          "after": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-bal-d01-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "кобель": {
+          "after": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-bal-d01-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "кобра": {
+          "after": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-bal-d01-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "колибри": {
+          "after": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-bal-d01-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "краб": {
+          "after": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-bal-d01-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "криль": {
+          "after": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-bal-d01-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "кроль": {
+          "after": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-bal-d01-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "крот": {
+          "after": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-bal-d01-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "орел": {
+          "after": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-bal-d01-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-t6",
+              "type": "T6"
+            }
+          ]
+        },
+        "телка": {
+          "after": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-bal-d01-t6",
+              "type": "T6"
+            }
+          ],
+          "before": [
+            {
+              "level": 10,
+              "selection_source": "campaign.words",
+              "task_id": "short10-l10-t6",
+              "type": "T6"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "categories_sha256": "3645c58714ec8e90dd72bdd39f67e8994e4b69691d36a13e37992f8bc0bdf044",
+  "dictionary": {
+    "golden_search.json": "22587be5b140b8c361c04d9dbe486ff7198583a24de0cf0d976f1d6d4684a2f2",
+    "levels.json": "e4ded7a9bdfc5855c69bd167abb03c25d5291652a1504956d3a0e99e4742e73a",
+    "word_familiarity.txt": "e29adb131c6d8bde0696badc2fd1e55b8bfd0e1ea3a89479c1fcc5b6af85b501",
+    "word_sources.jsonl.gz": "2006383bddf57fcaa55ea52559d7fdf56561712956d661ae10ad0f80540c12a5",
+    "words.txt": "af09f66a2022cd4731779bbde57de26d766e3c9f5d932c8dd30284c6f06fd5f7"
+  },
+  "installable": false,
+  "profiles_sha256": "d9cda1106a0549168b42976169cfe0be5cf736e109c9f9001468a50a5726eedf",
+  "proposed_t4_license": "CC0-1.0",
+  "provenance_contract": {
+    "path": "PACKAGE_RIGHTS.json",
+    "sha256": "caf04486ba7f96a1a3ba6c3375fadd07447892b03d6cc2621b7a56d0d9523d14"
+  },
+  "schema": "bal-d04-rights-draft-v1",
+  "source_dump_sha256": "98bebfb8013064d23bc6f0981b64cd097f64e098c9e434ebb97684c9606cc2da",
+  "status": "pending-owner-approval-and-human-audit"
+}

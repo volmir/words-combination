@@ -6,6 +6,8 @@ import com.example.sostavslova.core.Campaign
 import com.example.sostavslova.core.CampaignIdentity
 import com.example.sostavslova.core.CampaignLevel
 import com.example.sostavslova.core.CampaignProgress
+import com.example.sostavslova.core.CampaignRules
+import com.example.sostavslova.core.CampaignStatisticsAssembler
 import com.example.sostavslova.core.CampaignTask
 import com.example.sostavslova.core.InstallEvidence
 import com.example.sostavslova.core.LevelAchievement
@@ -236,6 +238,104 @@ class CampaignProgressSlotsTest {
             repository.awaitSaved()
             assertTrue(legacyKeys.all { store.data.first()[it] == null })
             assertEquals(CampaignProgress(), repository.snapshot(NORMAL))
+        }
+    }
+
+    @Test fun revisedTasksRecountCompletedAndPartialSnapshotsWithoutMixingSlots() = runTest {
+        val source = "картотека"
+        val dictionary = WordIndex(words + "река")
+        val old = campaign.copy(levels = listOf(
+            campaign.levels.first().copy(requiredStars = 3, initialHintBudget = 6, tasks = listOf(
+                CampaignTask.T1("count", 1),
+                CampaignTask.T2("l1-t2", 'т', 1),
+                CampaignTask.T4("riddle", listOf("карта", "кот")),
+            )),
+            campaign.levels.last(),
+        ))
+        val revised = old.copy(levels = listOf(
+            old.levels.first().copy(tasks = listOf(
+                CampaignTask.T1("count", 1),
+                CampaignTask.T7("l1-bal-t7", 'е', 1),
+                CampaignTask.T4("l1-bal-t4", listOf("карта")),
+            )),
+            old.levels.last(),
+        ))
+        assertEquals(CampaignIdentity.of(old), CampaignIdentity.of(revised))
+        val file = progressFile("revised-tasks")
+        val expected = withStore(file) { store ->
+            val repository = ProgressRepository(store)
+            slots.forEach { repository.migrateCampaign(old, dictionary, it) }
+            listOf("торт", "карта", "кот").forEach {
+                assertEquals(AnswerResult.CORRECT, repository.submitCampaignAnswer(old, 1, it, dictionary, slot = NORMAL).result)
+            }
+            assertEquals(AnswerResult.CORRECT,
+                repository.submitCampaignAnswer(old, 2, "торт", dictionary, slot = NORMAL).result)
+            assertTrue(repository.consumeCampaignFinaleDialog(NORMAL))
+            val complete = repository.snapshot(NORMAL)
+            assertTrue(CampaignRules.summary(old, complete).isMaster)
+
+            repository.selectCampaignHintTask(old, 1, "l1-t2", dictionary, SHORT)
+            requireNotNull(repository.requestCampaignHint(old, 1, 0, dictionary, slot = SHORT))
+            repository.submitCampaignAnswer(old, 1, "кот", dictionary, slot = SHORT)
+            val partial = repository.snapshot(SHORT)
+            val shortHints = partial.levels.getValue(source).hints
+            assertTrue(shortHints.paidUnits > 0)
+            assertEquals("l1-t2", shortHints.ladder.target?.taskId)
+
+            repository.submitCampaignAnswer(old, 1, "крот", dictionary, slot = LONG)
+            val longBefore = repository.snapshot(LONG)
+            val longRaw = store.data.first()[LONG.progressKey]
+            assertNotNull(longRaw)
+            store.edit { it[LONG.archiveKey] = requireNotNull(longRaw) }
+            repository.setActiveCampaignSlot(LONG)
+
+            val migrated = repository.migrateCampaign(revised, dictionary, NORMAL)
+            val completeLevel = migrated.levels.getValue(source)
+            assertEquals(setOf("count", "l1-bal-t4"), completeLevel.completedTaskIds)
+            assertEquals(setOf("карта"), completeLevel.solvedRiddleTargets)
+            assertEquals(complete.levels.getValue(source).found, completeLevel.found)
+            assertTrue(completeLevel.achievements.containsAll(complete.levels.getValue(source).achievements))
+            assertEquals(2, migrated.highestUnlockedLevel)
+            assertTrue(migrated.finaleReached)
+            assertTrue(migrated.finaleShown)
+            assertFalse(repository.consumeCampaignFinaleDialog(NORMAL))
+            val stats = CampaignStatisticsAssembler.assemble(revised, migrated, dictionary)
+            assertEquals(3, stats.stars)
+            assertEquals(4, stats.maxStars)
+            assertEquals(1, stats.passedLevels)
+            assertEquals(4, stats.foundWords)
+            assertFalse(CampaignRules.summary(revised, migrated).isMaster)
+            // Срез со снятым ID сейчас перезаписывается без архивной копии.
+            assertNull(store.data.first()[NORMAL.archiveKey])
+            assertEquals(partial, repository.snapshot(SHORT))
+
+            val shortAfter = repository.migrateCampaign(revised, dictionary, SHORT)
+            val shortLevel = shortAfter.levels.getValue(source)
+            assertEquals(listOf("кот"), shortLevel.found)
+            assertTrue(shortLevel.completedTaskIds.isEmpty())
+            assertTrue(shortLevel.solvedRiddleTargets.isEmpty())
+            assertEquals(shortHints.paidUnits, shortLevel.hints.paidUnits)
+            assertEquals(shortHints.shownSteps, shortLevel.hints.shownSteps)
+            assertEquals(partial.hintedWords, shortAfter.hintedWords)
+            assertTrue(shortLevel.hintsUsed)
+            assertEquals(true, shortLevel.paidHintsUsed)
+            assertNull(shortLevel.hints.preferredTaskId)
+            assertNull(shortLevel.hints.ladder.target)
+            assertFalse(shortAfter.finaleReached)
+            assertEquals(1, shortAfter.highestUnlockedLevel)
+            assertEquals(longBefore, repository.snapshot(LONG))
+            assertEquals(longRaw, store.data.first()[LONG.archiveKey])
+            assertEquals(migrated, repository.migrateCampaign(revised, dictionary, NORMAL))
+            assertEquals(shortAfter, repository.migrateCampaign(revised, dictionary, SHORT))
+            assertEquals(LONG.campaignKey, repository.observeActiveCampaignKey().first())
+            store.data.first()
+        }
+        withStore(file) { reopened ->
+            val observed = reopened.data.first()
+            for (slot in slots) {
+                assertEquals(expected[slot.progressKey], observed[slot.progressKey])
+                assertEquals(expected[slot.archiveKey], observed[slot.archiveKey])
+            }
         }
     }
 

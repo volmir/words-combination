@@ -28,6 +28,12 @@
 | `campaign_balance/BAL-D02.normal15.json` | редакционный исходник кандидата Обычной для staging | — |
 | `campaign_balance/BAL-D03.md` | кандидат Длинной, сравнение MC-I02 и независимая проверка | — |
 | `campaign_balance/BAL-D03.long20.json` | редакционный исходник кандидата Длинной для staging | — |
+| `campaign_balance/BAL-D04.md` | сравнение 45 уровней, проверка совместимости и блокировка установки | — |
+| `campaign_balance/BAL-D04.levels.tsv` | сводная машинная таблица сравнения уровней | — |
+| `campaign_balance/BAL-D04.preview.json` | SHA точного preview и опись файлов | — |
+| `campaign_balance/BAL-D04.semantic-diff.json` | точный diff уровней, целей и формулировок | — |
+| `campaign_balance/BAL-D04.rights-draft.json` | проект контракта прав на точный preview | — |
+| `campaign_balance/BAL-D04-MIGRATION.md` | утверждённая политика миграции прогресса | — |
 | `campaign_balance/EVALUATION.md` | действует для оценки новых редакций кампаний | — |
 | `campaign_balance/FORMATS.md` | контракт конфигурации и отчётов оценки BAL | — |
 | `multi_campaign/STRICT_PACKAGE.md` | проверенный пакет MC-P05 и подписи входов | — |
