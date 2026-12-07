@@ -22,6 +22,8 @@
 | `campaign_balance/BAL-A03.md` | отчёт о фиксации методики и проверках | — |
 | `campaign_balance/BAL-E01.md` | запуск диагностики BAL и сравнение моделей на всех 45 уровнях | — |
 | `campaign_balance/BAL-E02.md` | проверка пересечений в профиле BAL, точные исключения и сверка всех 45 уровней | — |
+| `campaign_balance/BAL-D01.md` | кандидат Короткой, сравнение MC-I02 и независимая проверка | — |
+| `campaign_balance/BAL-D01.short10.json` | редакционный исходник кандидата Короткой для staging | — |
 | `campaign_balance/EVALUATION.md` | действует для оценки новых редакций кампаний | — |
 | `campaign_balance/FORMATS.md` | контракт конфигурации и отчётов оценки BAL | — |
 | `multi_campaign/STRICT_PACKAGE.md` | проверенный пакет MC-P05 и подписи входов | — |
