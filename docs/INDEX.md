@@ -36,6 +36,7 @@
 | `campaign_balance/BAL-D04-MIGRATION.md` | утверждённая политика миграции прогресса | — |
 | `campaign_balance/BAL-MIG-01.md` | реализация и проверки миграции прогресса для preview BAL-D04 | — |
 | `campaign_balance/BAL-P01.md` | запрос решения владельца по точному preview, отклонениям, правам и ручному аудиту | — |
+| `campaign_balance/BAL-P02-DECISION.md` | решение владельца по трём строгим отчётам и входы установки BAL | — |
 | `campaign_balance/EVALUATION.md` | действует для оценки новых редакций кампаний | — |
 | `campaign_balance/FORMATS.md` | контракт конфигурации и отчётов оценки BAL | — |
 | `multi_campaign/STRICT_PACKAGE.md` | проверенный пакет MC-P05 и подписи входов | — |
