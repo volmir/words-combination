@@ -136,6 +136,11 @@
     <string name="hint_t9_target_covered">Все открытые буквы сохранены. Продолжение этой подсказки недоступно.</string>
     <string name="hint_ladder_complete">Слово показано целиком. Введите его, чтобы получить новую подсказку.</string>
     <string name="levels_campaign_progress">Звёзд %1$d из %2$d · пройдено %3$d из %4$d</string>
+    <string name="campaign_history_stars">В прежней редакции · звёзд %1$d из %2$d</string>
+    <string name="campaign_history_stars_count">В прежней редакции · звёзд %1$d</string>
+    <string name="campaign_history_levels">В прежней редакции пройдено %1$d из %2$d уровней</string>
+    <string name="campaign_history_level_passed">%1$s · уровень пройден</string>
+    <string name="campaign_history_master">«Мастер» в прежней редакции</string>
     <string name="levels_continue">Продолжить</string>
     <string name="levels_stage">%1$s · уровни %2$d–%3$d</string>
     <string name="stage_warmup">Разминка</string>

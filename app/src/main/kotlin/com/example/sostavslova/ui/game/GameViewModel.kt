@@ -31,9 +31,11 @@ import com.example.sostavslova.data.InputMode
 import com.example.sostavslova.core.AnswerResult
 import com.example.sostavslova.core.Submission
 import com.example.sostavslova.core.GameState
+import com.example.sostavslova.core.HistoricalLevelResult
 import com.example.sostavslova.core.Statistics
 import com.example.sostavslova.data.RiddlesRepository
 import com.example.sostavslova.data.LevelsRepository
+import com.example.sostavslova.data.CampaignVictory
 import com.example.sostavslova.data.ProgressRepository
 import com.example.sostavslova.data.WordRepository
 import com.example.sostavslova.ui.CampaignScreenContext
@@ -129,6 +131,8 @@ data class GameUiState(
     val finaleSummary: CampaignSummary? = null,
     val finaleClosing: Boolean = false,
     val finaleAchievements: Int = 0,
+    val migrationFinale: Boolean = false,
+    val history: HistoricalLevelResult? = null,
     val levelComplete: LevelComplete? = null,
     val taskProgress: List<TaskProgress> = emptyList(),
     val riddles: Map<String, List<RiddleUiState>> = emptyMap(),
@@ -292,7 +296,7 @@ class GameViewModel internal constructor(
         // публикуется отдельно: он мог уже уступить место более свежей транзакции.
         observation = viewModelScope.launch {
             try {
-                progress.observeCampaignProgress(slot).collect { savedCampaign ->
+                progress.observeCampaignSnapshot(loadedCampaign, slot).collect { (savedCampaign, revision) ->
                     val snapshot = savedCampaign.levels[game.word] ?: CampaignLevelProgress()
                     val restored = withContext(computationDispatcher) {
                         current.copy(game = game.restoreFound(snapshot.found.map(Alphabet::normalize)),
@@ -301,6 +305,8 @@ class GameViewModel internal constructor(
                     }
                     publishSession(restored.game, restored,
                         earnedAchievements = snapshot.achievements,
+                        history = revision?.history?.levels?.get(game.word),
+                        migrationFinale = CampaignVictory.migration(loadedCampaign, savedCampaign, revision),
                         nextLevelNumber = (current.level.number + 1).takeIf {
                             LevelRouteRules.isUnlocked(it, loadedCampaign, savedCampaign)
                         })
@@ -315,6 +321,8 @@ class GameViewModel internal constructor(
 
     private suspend fun publishSession(game: GameState, current: CurrentCampaignLevel,
         earnedAchievements: Set<LevelAchievement>,
+        history: HistoricalLevelResult?,
+        migrationFinale: CampaignVictory?,
         nextLevelNumber: Int? = null) {
         val (shownHints, panel) = withContext(computationDispatcher) {
             val shown = current.takeIf { HintRules.currentStep(it) != null }?.hints?.ladder?.shown.orEmpty()
@@ -331,6 +339,10 @@ class GameViewModel internal constructor(
         }
         currentCoroutineContext().ensureActive()
         mutableState.update { it.copy(loading = false, loadError = false, game = game,
+            history = history,
+            finaleSummary = migrationFinale?.summary ?: it.finaleSummary.takeUnless { _ -> it.migrationFinale },
+            finaleAchievements = migrationFinale?.earnedAchievements ?: it.finaleAchievements,
+            migrationFinale = migrationFinale != null,
             tileOrder = if (it.game?.word == game.word) it.tileOrder else LetterOrder.natural(game.word),
             nextLevelNumber = nextLevelNumber,
             stageTitleKey = campaign?.stages?.find { it.number == current.level.stage }?.titleKey,

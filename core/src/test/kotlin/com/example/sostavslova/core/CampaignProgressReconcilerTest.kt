@@ -21,6 +21,91 @@ class CampaignProgressReconcilerTest {
     private fun levelProgress(found: List<String>, tasks: Set<String>, hints: HintState = HintState()) =
         CampaignLevelProgress(found, tasks, hints)
 
+    @Test fun revisionKeepsPriorVictoryWithoutCreditingAChangedTask() {
+        val source = "рекуперация"
+        val oldTask = CampaignTask.T2("initial", 'р', 1)
+        val level = CampaignLevel(1, source, null, 1, listOf(oldTask))
+        val old = Campaign(emptyList(), listOf(level), contentSha256 = "old")
+        val revised = old.copy(levels = listOf(level.copy(tasks = listOf(oldTask.copy(letter = 'к')))),
+            contentSha256 = "new")
+        val saved = CampaignProgress(levels = mapOf(source to levelProgress(listOf("река"), setOf(oldTask.id))),
+            finaleReached = true, finaleShown = true)
+        val result = CampaignRevisionMigration(listOf(old)).reconcile(saved, revised, index)
+        val next = result.reconciliation.state
+
+        assertEquals("new", result.revision.sha256)
+        assertEquals(setOf(oldTask.id), result.revision.history?.levels?.get(source)?.taskIds)
+        assertTrue(result.revision.history?.isMaster == true)
+        assertFalse(CampaignRules.summary(revised, next).isMaster)
+        assertTrue(next.finaleShown)
+        assertNull(result.revision.finaleSummary(revised, next))
+    }
+
+    @Test fun revisionSchedulesANewFinaleOnceWhenPriorAnswersCoverTheNewRules() {
+        val source = "рекуперация"
+        val t1 = CampaignTask.T1("count", 1)
+        val level = CampaignLevel(1, source, null, 2, listOf(t1, CampaignTask.T2("initial", 'к', 1)))
+        val old = Campaign(emptyList(), listOf(level), contentSha256 = "old")
+        val revised = old.copy(levels = listOf(level.copy(requiredStars = 1, tasks = listOf(t1))),
+            contentSha256 = "new")
+        val saved = CampaignProgress(levels = mapOf(source to levelProgress(listOf("река"), setOf(t1.id))))
+        val migration = CampaignRevisionMigration(listOf(old))
+        val result = migration.reconcile(saved, revised, index)
+        val next = result.reconciliation.state
+        assertEquals(1, result.revision.finaleSummary(revised, next)?.stars)
+        assertTrue(next.finaleReached)
+        assertFalse(result.revision.history?.isMaster == true)
+        val shown = CampaignRules.consumeFinaleDialog(next)
+        assertTrue(shown.showDialog)
+        assertNull(result.revision.finaleSummary(revised, shown.state))
+    }
+
+    @Test fun revisionDoesNotGuessPriorThresholdOrStarSemanticsForAnAmbiguousSnapshot() {
+        val source = "рекуперация"
+        val t1 = CampaignTask.T1("count", 1)
+        val t2 = CampaignTask.T2("initial", 'р', 1)
+        val level = CampaignLevel(1, source, null, 1, listOf(t1, t2))
+        val public = Campaign(emptyList(), listOf(level), countMinLength = 4, contentSha256 = "public")
+        val installed = public.copy(levels = listOf(level.copy(requiredStars = 2)), countMinLength = 3,
+            contentSha256 = "installed")
+        val revised = installed.copy(contentSha256 = "new")
+        val saved = CampaignProgress(levels = mapOf(source to levelProgress(emptyList(), setOf(t1.id))))
+        val migration = CampaignRevisionMigration(listOf(public, installed))
+
+        val result = migration.reconcile(saved, revised, index)
+        val history = requireNotNull(result.revision.history)
+        assertNull(history.sourceSha256)
+        assertEquals(1, history.stars)
+        assertEquals(0, history.passedLevels)
+        assertEquals(0, CampaignRules.summary(revised, result.reconciliation.state).stars)
+
+        val known = migration.reconcile(saved.copy(campaignId = public.contentSha256), revised, index)
+        assertEquals(1, known.revision.history?.passedLevels)
+        assertEquals(0, CampaignRules.summary(revised, known.reconciliation.state).stars)
+    }
+
+    @Test fun revisionKeepsFreeAndPaidRiddleStepsWithTheNewBudget() {
+        val source = "рекуперация"
+        val task = CampaignTask.T4("riddle", listOf("перец"))
+        val level = CampaignLevel(1, source, null, 1, listOf(task), initialHintBudget = 6)
+        val old = Campaign(emptyList(), listOf(level), contentSha256 = "old")
+        val revised = old.copy(levels = listOf(level.copy(initialHintBudget = 1)), contentSha256 = "new")
+        val playing = HintRules.selectTask(CurrentCampaignLevel(level, GameState.start(source, index)), task.id)
+        val free = HintRules.next(playing, emptyMap()).state
+        val bought = HintRules.next(free, emptyMap()).state
+        assertEquals(0, free.hints.paidUnits)
+        assertEquals(1, bought.hints.paidUnits)
+        val saved = CampaignProgress(levels = mapOf(source to levelProgress(emptyList(), emptySet(), bought.hints)),
+            hintedWords = setOf("перец"))
+
+        val next = CampaignRevisionMigration(listOf(old)).reconcile(saved, revised, index).reconciliation.state
+        val progress = next.levels.getValue(source)
+        assertEquals(bought.hints, progress.hints)
+        assertTrue(progress.hasPaidHints)
+        assertEquals(setOf("перец"), next.hintedWords)
+        assertEquals(0, HintRules.budget(requireNotNull(CampaignRules.openLevel(revised, next, 1, index))).remaining)
+    }
+
     @Test fun changingOnlyT3HintAnchorKeepsItsStarAndPreviouslyPurchasedTarget() {
         val source = "рекуперация"
         val task = CampaignTask.T3("l1-t3", 4, "перец")

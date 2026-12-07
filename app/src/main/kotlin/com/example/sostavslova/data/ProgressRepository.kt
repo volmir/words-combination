@@ -14,6 +14,8 @@ import com.example.sostavslova.core.CampaignIdentity
 import com.example.sostavslova.core.CampaignLevelProgress
 import com.example.sostavslova.core.CampaignProgress
 import com.example.sostavslova.core.CampaignProgressReconciler
+import com.example.sostavslova.core.CampaignRevision
+import com.example.sostavslova.core.CampaignRevisionMigration
 import com.example.sostavslova.core.CampaignRules
 import com.example.sostavslova.core.CampaignSummary
 import com.example.sostavslova.core.CampaignTask
@@ -79,7 +81,19 @@ data class CampaignAnswerUpdate(
     val victory: CampaignVictory? = null,
 )
 
-data class CampaignVictory(val summary: CampaignSummary, val earnedAchievements: Int)
+data class CampaignVictory(val summary: CampaignSummary, val earnedAchievements: Int) {
+    companion object {
+        fun migration(campaign: Campaign, saved: CampaignProgress, revision: CampaignRevision?): CampaignVictory? =
+            revision?.finaleSummary(campaign, saved)?.let { of(campaign, saved, it) }
+
+        internal fun of(campaign: Campaign, saved: CampaignProgress, summary: CampaignSummary) =
+            CampaignVictory(summary, campaign.levels.sumOf { level ->
+                AchievementRules.active(saved.levels[level.word]?.achievements.orEmpty()).size
+            })
+    }
+}
+
+internal data class CampaignProgressSnapshot(val progress: CampaignProgress, val revision: CampaignRevision?)
 
 class ProgressRepository(
     private val dataStore: DataStore<Preferences>,
@@ -90,6 +104,7 @@ class ProgressRepository(
     private val legacyPreferences: LegacyPreferencesMigration? = null,
     /** Событие только после долговечной записи, до завершения trackOperation/awaitSaved. */
     private val onCampaignCommitted: (CampaignProgressSlot, CampaignProgress) -> Unit = { _, _ -> },
+    private val campaignRevisionMigration: suspend (CampaignProgressSlot, Campaign) -> CampaignRevisionMigration? = { _, _ -> null },
 ) {
     private class PendingWrite(
         val slot: CampaignProgressSlot?,
@@ -230,6 +245,16 @@ class ProgressRepository(
             .map { readCampaign(it, slot) }
             .distinctUntilChanged().flowOn(computationDispatcher)
 
+    internal fun observeCampaignSnapshot(campaign: Campaign, slot: CampaignProgressSlot): Flow<CampaignProgressSnapshot> =
+        (if (slot == CampaignProgressSlot.NORMAL) normalPreferences() else dataStore.data)
+            .map { preferences ->
+                val revision = readCampaignRevision(preferences, slot)?.takeIf { it.sha256 == campaign.contentSha256 }
+                CampaignProgressSnapshot(readCampaign(preferences, slot), revision)
+            }.distinctUntilChanged().flowOn(computationDispatcher)
+
+    private fun readCampaignRevision(preferences: Preferences, slot: CampaignProgressSlot): CampaignRevision? =
+        preferences[slot.revisionKey]?.let { json.decodeFromString<CampaignRevisionDto>(it).toCore() }
+
     private fun normalPreferences(): Flow<Preferences> = dataStore.data.map { preferences ->
         if (legacyPreferences != null && LegacyPreferencesMigration.isPending(preferences)) {
             committedWrite(retryOnFailure = false) { dataStore.edit { restoreLegacyPreferences(it) } }
@@ -239,7 +264,8 @@ class ProgressRepository(
     private suspend fun restoreLegacyPreferences(preferences: MutablePreferences) {
         legacyPreferences?.restoreNormal(preferences) { name ->
             name != activeCampaignKey.name && name != navigationIdKey.name && CampaignProgressSlot.entries.none { slot ->
-                slot != CampaignProgressSlot.NORMAL && (name == slot.progressKey.name || slot.ownsArchive(name))
+                name == slot.revisionKey.name ||
+                    slot != CampaignProgressSlot.NORMAL && (name == slot.progressKey.name || slot.ownsArchive(name))
             }
         }
     }
@@ -266,6 +292,8 @@ class ProgressRepository(
         require(sources == campaign.levels.map { it.word } && sources.distinct().size == sources.size) {
             "Campaign source words must be canonical and unambiguous"
         }
+        val migration = campaignRevisionMigration(slot, campaign)
+        val revisionSha = campaign.contentSha256.takeIf { migration != null }
         currentCoroutineContext().ensureActive()
         return committedWrite(slot, retryOnFailure = false) {
             val committed = dataStore.edit { preferences ->
@@ -276,9 +304,15 @@ class ProgressRepository(
                 if (raw != null) {
                     // Проверка также запрещает перезаписывать будущую версию или битый v2.
                     val existingCore = decodeCampaign(raw, slot)
-                    val reconciliation = CampaignProgressReconciler.reconcile(existingCore, campaign, index)
+                    val migratedRevision = migration?.takeUnless { readCampaignRevision(preferences, slot)?.sha256 == revisionSha }
+                        ?.reconcile(existingCore, campaign, index)
+                    val reconciliation = migratedRevision?.reconciliation
+                        ?: CampaignProgressReconciler.reconcile(existingCore, campaign, index)
+                    if (migratedRevision != null) {
+                        preferences[slot.revisionKey] = json.encodeToString(CampaignRevisionDto.fromCore(migratedRevision.revision))
+                    }
                     if (reconciliation.isCompatible) {
-                        val lostData = reconciliation.resetLevels.isNotEmpty() ||
+                        val lostData = migratedRevision != null || reconciliation.resetLevels.isNotEmpty() ||
                             reconciliation.changes.any {
                                 it.kind == ReconciliationChangeKind.FOUND_WORDS_FILTERED ||
                                     it.kind == ReconciliationChangeKind.TASK_SEMANTICS_CHANGED
@@ -308,6 +342,9 @@ class ProgressRepository(
                         preferences[campaignProgressKey] = json.encodeToString(CampaignProgressDto.fromCore(reset))
                     }
                     return@edit
+                }
+                if (revisionSha != null) {
+                    preferences[slot.revisionKey] = json.encodeToString(CampaignRevisionDto(sha256 = revisionSha))
                 }
                 if (slot != CampaignProgressSlot.NORMAL) {
                     val empty = CampaignProgress(campaignId = identity)
@@ -426,9 +463,7 @@ class ProgressRepository(
         ) {
             val summary = CampaignRules.summary(campaign, finalState)
             check(summary.isMaster)
-            CampaignVictory(summary, campaign.levels.sumOf { level ->
-                AchievementRules.active(finalState.levels[level.word]?.achievements.orEmpty()).size
-            })
+            CampaignVictory.of(campaign, finalState, summary)
         } else null
         finalState to CampaignAnswerUpdate(submitted,
             openedNextLevel = next.highestUnlockedLevel > saved.highestUnlockedLevel,
@@ -664,6 +699,7 @@ class ProgressRepository(
     }
 
     private fun clearSlot(preferences: MutablePreferences, slot: CampaignProgressSlot) {
+        preferences.remove(slot.revisionKey)
         if (slot == CampaignProgressSlot.NORMAL) {
             preferences.remove(currentGameKey)
             preferences.remove(levelProgressKey)

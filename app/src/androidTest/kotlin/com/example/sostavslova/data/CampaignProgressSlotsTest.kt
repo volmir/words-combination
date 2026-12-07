@@ -1,11 +1,13 @@
 package com.example.sostavslova.data
 
 import androidx.datastore.core.DataStore
+import androidx.test.platform.app.InstrumentationRegistry
 import com.example.sostavslova.core.AnswerResult
 import com.example.sostavslova.core.Campaign
 import com.example.sostavslova.core.CampaignIdentity
 import com.example.sostavslova.core.CampaignLevel
 import com.example.sostavslova.core.CampaignProgress
+import com.example.sostavslova.core.CampaignRevisionMigration
 import com.example.sostavslova.core.CampaignRules
 import com.example.sostavslova.core.CampaignStatisticsAssembler
 import com.example.sostavslova.core.CampaignTask
@@ -340,6 +342,95 @@ class CampaignProgressSlotsTest {
     }
 
     private suspend fun ProgressRepository.snapshot(slot: CampaignProgressSlot) = observeCampaignProgress(slot).first()
+
+    @Test fun revisionCommitKeepsArchiveOnRetryAndRestoresHistoryAfterReopen() = runTest {
+        val source = "картотека"
+        val old = campaign.copy(contentSha256 = "old")
+        val revised = old.copy(contentSha256 = "new", levels = listOf(
+            old.levels.first().copy(requiredStars = 1, tasks = old.levels.first().tasks.take(1)), old.levels.last(),
+        ))
+        val file = progressFile("revision-archive")
+        lateinit var oldRaw: String
+        val migration = CampaignRevisionMigration(listOf(old))
+        val selectMigration: suspend (CampaignProgressSlot, Campaign) -> CampaignRevisionMigration? = { slot, target ->
+            migration.takeIf { slot == NORMAL && target.contentSha256 == revised.contentSha256 }
+        }
+        withStore(file) { store ->
+            val failing = FailingStore(store)
+            val repository = ProgressRepository(failing, campaignRevisionMigration = selectMigration)
+            slots.forEach { repository.migrateCampaign(old, index, it) }
+            listOf("карта", "кот").forEach { repository.submitCampaignAnswer(old, 1, it, index, slot = NORMAL) }
+            repository.submitCampaignAnswer(old, 2, "торт", index, slot = NORMAL)
+            repository.visitCampaignLevel(old, 2, NORMAL)
+            repository.markCampaignExplanationSeen(TaskType.T4, NORMAL)
+            repository.setActiveCampaignSlot(LONG)
+            val original = store.data.first()
+            oldRaw = requireNotNull(original[NORMAL.progressKey])
+            val priorArchive = stringPreferencesKey("${NORMAL.archiveKey.name}.2")
+            store.edit { it[NORMAL.archiveKey] = "previous archive" }
+
+            failing.failNext = true
+            assertTrue(runCatching { repository.migrateCampaign(revised, index, NORMAL) }.exceptionOrNull() is IOException)
+            assertEquals(oldRaw, store.data.first()[NORMAL.progressKey])
+            assertNull(store.data.first()[NORMAL.revisionKey])
+            assertNull(store.data.first()[priorArchive])
+
+            val migrated = repository.migrateCampaign(revised, index, NORMAL)
+            assertEquals(2, migrated.lastVisitedLevel)
+            assertTrue(TaskType.T4 in migrated.seenExplanations)
+            assertEquals(setOf("count"), migrated.levels.getValue(source).completedTaskIds)
+            assertTrue(migrated.finaleReached)
+            assertFalse(migrated.finaleShown)
+            val now = store.data.first()
+            assertEquals(oldRaw, now[priorArchive])
+            assertEquals("previous archive", now[NORMAL.archiveKey])
+            assertEquals(original[SHORT.progressKey], now[SHORT.progressKey])
+            assertEquals(original[LONG.progressKey], now[LONG.progressKey])
+            assertEquals(LONG.campaignKey, repository.observeActiveCampaignKey().first())
+            assertEquals(migrated, repository.migrateCampaign(revised, index, NORMAL))
+            assertEquals(now, store.data.first())
+        }
+        withStore(file) { store ->
+            val repository = ProgressRepository(store, campaignRevisionMigration = selectMigration)
+            val (state, revision) = repository.observeCampaignSnapshot(revised, NORMAL).first()
+            assertEquals(3, revision?.finaleSummary(revised, state)?.stars)
+            assertTrue(revision?.history?.isMaster == true)
+            assertTrue(repository.consumeCampaignFinaleDialog(NORMAL))
+            assertFalse(repository.consumeCampaignFinaleDialog(NORMAL))
+            val shown = repository.observeCampaignSnapshot(revised, NORMAL).first()
+            assertNull(shown.revision?.finaleSummary(revised, shown.progress))
+
+            // Проверяем откат на отдельном файле из точных байтов архивного снимка.
+            val archived = store.data.first()[stringPreferencesKey("${NORMAL.archiveKey.name}.2")]
+            withStore(progressFile("revision-rollback")) { rollback ->
+                rollback.edit { it[NORMAL.progressKey] = requireNotNull(archived) }
+                assertEquals(oldRaw, rollback.data.first()[NORMAL.progressKey])
+                val oldRepository = ProgressRepository(rollback)
+                assertTrue(CampaignRules.summary(old, oldRepository.migrateCampaign(old, index, NORMAL)).isMaster)
+            }
+            repository.resetCampaignProgress(NORMAL)
+            assertNull(repository.observeCampaignSnapshot(revised, NORMAL).first().revision)
+            assertNull(store.data.first()[NORMAL.archiveKey])
+        }
+    }
+
+    @Test fun knownTargetsLoadVerifiedHistoricalCampaignsOnlyInTheirSlots() = runTest {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val assets = CampaignRevisionAssets { id -> context.resources.openRawResource(id).use { it.readBytes() } }
+        val targets = mapOf(
+            NORMAL to ("campaign.json" to "d23abe0b098beadfff24d0795144c02474c5be5a0fd31da1740d8cc2d02970fb"),
+            SHORT to ("campaign_short10.json" to "1b9efd2aa1a380732540c375bce84ec6637315924b7d2cc9cc0a21b89f98ce6b"),
+            LONG to ("campaign_long20.json" to "1c5f0c21cd2a14c039e98063db8262bd838a81a4c637f90f00ccf7cc6bd296c9"),
+        )
+        for ((slot, pair) in targets) {
+            val (asset, sha) = pair
+            val baseline = CampaignJson.decode(context.assets.open(asset).bufferedReader().use { it.readText() })
+            val target = baseline.copy(contentSha256 = sha)
+            assertNotNull(assets.migrationFor(slot, target))
+            assertNull(assets.migrationFor(slot, baseline))
+            assertNull(assets.migrationFor(slots.first { it != slot }, target))
+        }
+    }
 
     private fun progressFile(parent: String): File =
         File(temporary.newFolder(parent, "datastore"), "progress.json")

@@ -67,6 +67,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.sostavslova.R
+import com.example.sostavslova.ui.components.CampaignFinaleStatistics
+import com.example.sostavslova.ui.components.LevelHistoryText
 import com.example.sostavslova.data.StageNames
 import com.example.sostavslova.data.RiddlesRepository
 import com.example.sostavslova.ui.CampaignScreenContext
@@ -218,6 +220,7 @@ fun GameScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(pluralStringResource(R.plurals.level_stars_progress, maxStars, stars, maxStars),
                             Modifier.testTag("game_stars_progress"), style = MaterialTheme.typography.bodyMedium)
+                        LevelHistoryText(state.history, Modifier.testTag("game_history"))
                         if (stars < required) {
                             val thresholdText = when (CampaignRules.thresholdKind(current.level, state.totalLevels)) {
                                 LevelThresholdKind.ALL_FOR_NEXT -> stringResource(R.string.game_level_threshold_all)
@@ -357,10 +360,7 @@ fun GameScreen(
                 if (!state.finaleClosing) VictoryFireworks(onStartVictoryFireworks)
             }) {
             Column(Modifier.testTag("level_finale_dialog"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.game_finale_stars, summary.stars, summary.maxStars), style = MaterialTheme.typography.bodyLarge)
-                Text(stringResource(R.string.game_finale_words, summary.foundWords, RussianPlural.words(summary.foundWords)), style = MaterialTheme.typography.bodyLarge)
-                Text(stringResource(R.string.game_finale_hints, summary.shownHintSteps), style = MaterialTheme.typography.bodyLarge)
-                Text(stringResource(R.string.game_finale_achievements, state.finaleAchievements), style = MaterialTheme.typography.bodyLarge)
+                CampaignFinaleStatistics(summary, state.finaleAchievements)
                 TextButton({ onCloseFinale(false) }, enabled = !state.finaleClosing) {
                     Text(stringResource(R.string.game_finale_continue))
                 }

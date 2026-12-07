@@ -3,6 +3,9 @@ package com.example.sostavslova.data
 import com.example.sostavslova.core.Alphabet
 import com.example.sostavslova.core.CampaignLevelProgress
 import com.example.sostavslova.core.CampaignProgress
+import com.example.sostavslova.core.CampaignHistory
+import com.example.sostavslova.core.CampaignRevision
+import com.example.sostavslova.core.HistoricalLevelResult
 import com.example.sostavslova.core.HintLadder
 import com.example.sostavslova.core.HintStage
 import com.example.sostavslova.core.HintState
@@ -55,6 +58,49 @@ internal data class CampaignProgressDto(
             hintedWords = state.hintedWords,
         )
     }
+}
+
+@Serializable
+internal data class CampaignRevisionDto(
+    val sha256: String = "",
+    val history: HistoryDto? = null,
+    val finalePendingAtMigration: Boolean = false,
+) {
+    fun toCore() = CampaignRevision(sha256, history?.toCore(), finalePendingAtMigration)
+
+    companion object {
+        fun fromCore(revision: CampaignRevision) = CampaignRevisionDto(
+            revision.sha256, revision.history?.let(HistoryDto::fromCore), revision.finalePendingAtMigration,
+        )
+    }
+}
+
+@Serializable
+internal data class HistoryDto(
+    val sourceSha256: String? = null,
+    val levels: Map<String, HistoricalLevelDto> = emptyMap(),
+    val isMaster: Boolean = false,
+    val finaleReached: Boolean = false,
+) {
+    fun toCore() = CampaignHistory(sourceSha256, levels.mapValues { it.value.toCore() }, isMaster, finaleReached)
+
+    companion object {
+        fun fromCore(history: CampaignHistory) = HistoryDto(
+            history.sourceSha256,
+            history.levels.mapValues { (_, level) -> HistoricalLevelDto(level.taskIds, level.maxStars, level.passed) },
+            history.isMaster,
+            history.finaleReached,
+        )
+    }
+}
+
+@Serializable
+internal data class HistoricalLevelDto(
+    val taskIds: Set<String> = emptySet(),
+    val maxStars: Int? = null,
+    val passed: Boolean = false,
+) {
+    fun toCore() = HistoricalLevelResult(taskIds, maxStars, passed)
 }
 
 @Serializable

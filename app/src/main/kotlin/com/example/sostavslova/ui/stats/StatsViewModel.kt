@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.sostavslova.core.Campaign
 import com.example.sostavslova.core.CampaignIdentity
+import com.example.sostavslova.core.CampaignHistory
 import com.example.sostavslova.core.CampaignProgress
 import com.example.sostavslova.core.CampaignStatistics
 import com.example.sostavslova.core.CampaignStatisticsAssembler
@@ -37,10 +38,11 @@ internal fun statsUiState(
     campaign: Campaign,
     basis: CampaignStatisticsBasis,
     progress: CampaignProgress,
+    history: CampaignHistory? = null,
 ): StatsUiState {
     val matchingProgress = progress.takeIf { it.campaignId == CampaignIdentity.of(campaign) } ?: CampaignProgress()
     return StatsUiState(loading = false, statistics = CampaignStatisticsAssembler.assemble(
-        campaign, matchingProgress, basis,
+        campaign, matchingProgress, basis, history,
     ))
 }
 
@@ -68,8 +70,8 @@ class StatsViewModel internal constructor(
                 val basis = withContext(computationDispatcher) {
                     CampaignStatisticsAssembler.prepare(campaign, context.words.requireIndex())
                 }
-                progress.observeCampaignProgress(context.slot)
-                    .map { saved -> statsUiState(campaign, basis, saved) }
+                progress.observeCampaignSnapshot(campaign, context.slot)
+                    .map { (saved, revision) -> statsUiState(campaign, basis, saved, revision?.history) }
                     .flowOn(computationDispatcher).collect { next ->
                         mutableState.update { current ->
                             next.copy(

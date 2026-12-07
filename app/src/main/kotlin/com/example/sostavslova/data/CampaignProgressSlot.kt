@@ -9,6 +9,7 @@ enum class CampaignProgressSlot(val campaignKey: String, suffix: String) {
     LONG("long20", ".long20");
 
     internal val progressKey = stringPreferencesKey("campaignProgressV2$suffix")
+    internal val revisionKey = stringPreferencesKey("campaignProgressV2Revision$suffix")
     internal val archiveKey = stringPreferencesKey("campaignProgressV2Archive$suffix")
     private val archiveNames = Regex("${Regex.escape(archiveKey.name)}(?:\\.[0-9]+)?")
 

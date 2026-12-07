@@ -297,7 +297,7 @@ object CampaignProgressReconciler {
     }
 
     /** Перестановка слов и служебная цель T3 не меняют условие зачёта. */
-    private fun sameSemantics(previous: CampaignTask, current: CampaignTask): Boolean {
+    internal fun sameSemantics(previous: CampaignTask, current: CampaignTask): Boolean {
         if (previous.type != current.type) return false
         return when {
             previous is CampaignTask.T3 && current is CampaignTask.T3 ->

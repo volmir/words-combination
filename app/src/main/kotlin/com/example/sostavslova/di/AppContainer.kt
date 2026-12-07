@@ -4,6 +4,7 @@ import android.content.Context
 import com.example.sostavslova.data.jsonstore.PreferenceDataStoreFactory
 import com.example.sostavslova.BuildConfig
 import com.example.sostavslova.data.CampaignRegistry
+import com.example.sostavslova.data.CampaignRevisionAssets
 import com.example.sostavslova.data.CampaignSelectionCoordinator
 import com.example.sostavslova.data.RiddlesRepository
 import com.example.sostavslova.data.LevelsRepository
@@ -84,6 +85,9 @@ class AppContainer(
             installEvidence = appContext::readInstallEvidence,
             hadLocalStateAtStartup = hadLocalStateAtStartup,
             legacyPreferences = legacyProgressMigration,
+            campaignRevisionMigration = CampaignRevisionAssets { id ->
+                appContext.resources.openRawResource(id).use { it.readBytes() }
+            }::migrationFor,
         )
     }
     val campaignSelection: CampaignSelectionCoordinator by lazy {

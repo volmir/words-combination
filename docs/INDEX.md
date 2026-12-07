@@ -34,6 +34,7 @@
 | `campaign_balance/BAL-D04.semantic-diff.json` | точный diff уровней, целей и формулировок | — |
 | `campaign_balance/BAL-D04.rights-draft.json` | проект контракта прав на точный preview | — |
 | `campaign_balance/BAL-D04-MIGRATION.md` | утверждённая политика миграции прогресса | — |
+| `campaign_balance/BAL-MIG-01.md` | реализация и проверки миграции прогресса для preview BAL-D04 | — |
 | `campaign_balance/EVALUATION.md` | действует для оценки новых редакций кампаний | — |
 | `campaign_balance/FORMATS.md` | контракт конфигурации и отчётов оценки BAL | — |
 | `multi_campaign/STRICT_PACKAGE.md` | проверенный пакет MC-P05 и подписи входов | — |

@@ -51,6 +51,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.sostavslova.R
+import com.example.sostavslova.ui.components.CampaignHistoryText
+import com.example.sostavslova.ui.components.LevelHistoryText
 import com.example.sostavslova.core.LevelStatsRow
 import com.example.sostavslova.core.Statistics
 import com.example.sostavslova.data.StageNames
@@ -125,6 +127,7 @@ fun StatsScreen(
                         Text(stringResource(R.string.stats_summary, statistics.stars, statistics.maxStars,
                             statistics.passedLevels, statistics.totalLevels),
                             Modifier.testTag("stats_summary"), style = MaterialTheme.typography.bodyLarge)
+                        statistics.history?.let { CampaignHistoryText(it, Modifier.testTag("stats_history")) }
                         Text(stringResource(R.string.stats_found_words, groupedNumber(statistics.foundWords)),
                             Modifier.testTag("stats_found_words"), style = MaterialTheme.typography.bodyLarge)
                         Text(stringResource(R.string.stats_found_words_note),
@@ -293,6 +296,7 @@ private fun StatsLevelRow(row: LevelStatsRow) {
                 }
             }
         }
+        LevelHistoryText(row.history, Modifier.testTag("stats_history_${row.number}"))
         Column(Modifier.fillMaxWidth().testTag("stats_achievements_${row.number}")) {
             Text(stringResource(R.string.stats_achievements_label), style = MaterialTheme.typography.bodyMedium)
             AchievementStrip(row.achievements, row.achievementsAvailable, Modifier.fillMaxWidth(),

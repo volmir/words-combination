@@ -14,6 +14,7 @@ data class LevelStatsRow(
     val achievements: Set<LevelAchievement> = emptySet(),
     val achievementsAvailable: Set<LevelAchievement> = emptySet(),
     val admissibleWordCount: Int? = null,
+    val history: HistoricalLevelResult? = null,
 ) {
     val passed: Boolean get() = stars >= requiredStars
 
@@ -39,6 +40,7 @@ data class CampaignStatistics(
     val levels: List<LevelStatsRow>,
     val achievementsEarned: Int = 0,
     val achievementsTotal: Int = 0,
+    val history: CampaignHistory? = null,
 )
 
 /** Слова уровня, найденные один раз при открытии экрана: поиск по словарю не повторяется. */
@@ -80,6 +82,7 @@ object CampaignStatisticsAssembler {
         campaign: Campaign,
         progress: CampaignProgress,
         basis: CampaignStatisticsBasis,
+        history: CampaignHistory? = null,
     ): CampaignStatistics {
         validate(campaign)
         val numbers = campaign.levels.map { it.number }
@@ -107,6 +110,7 @@ object CampaignStatisticsAssembler {
                     saved.achievements,
                 ),
                 admissibleWordCount = words.achievementAvailability.admissibleWordCount,
+                history = history?.levels?.get(level.word),
             )
         }
         val summary = CampaignRules.summary(campaign, progress)
@@ -125,6 +129,7 @@ object CampaignStatisticsAssembler {
             levels = rows,
             achievementsEarned = rows.sumOf { it.achievements.size },
             achievementsTotal = rows.sumOf { it.achievementsAvailable.size },
+            history = history,
         )
     }
 

@@ -6,13 +6,16 @@ import androidx.lifecycle.viewModelScope
 import com.example.sostavslova.R
 import com.example.sostavslova.core.AchievementRules
 import com.example.sostavslova.core.Campaign
+import com.example.sostavslova.core.CampaignHistory
 import com.example.sostavslova.core.CampaignRules
 import com.example.sostavslova.core.CampaignSummary
 import com.example.sostavslova.core.GameState
+import com.example.sostavslova.core.HistoricalLevelResult
 import com.example.sostavslova.core.LevelAchievement
 import com.example.sostavslova.core.Stage
 import com.example.sostavslova.core.WelcomeState
 import com.example.sostavslova.data.LevelRouteRules
+import com.example.sostavslova.data.CampaignVictory
 import com.example.sostavslova.data.LevelsRepository
 import com.example.sostavslova.data.ProgressRepository
 import com.example.sostavslova.data.WordRepository
@@ -33,6 +36,7 @@ data class LevelUiState(
     val achievements: Set<LevelAchievement> = emptySet(),
     val achievementsAvailable: Set<LevelAchievement> = emptySet(),
     val admissibleWordCount: Int? = null,
+    val history: HistoricalLevelResult? = null,
 )
 
 data class LevelsUiState(
@@ -49,8 +53,11 @@ data class LevelsUiState(
     /** Приветствие показывается один раз и только после появления настоящих карточек. */
     val showWelcome: Boolean = false,
     val welcomePresented: Boolean = false,
+    val history: CampaignHistory? = null,
+    val migrationFinale: CampaignVictory? = null,
+    val finaleSaveFailed: Boolean = false,
 ) {
-    val canSelect: Boolean get() = !loading && !loadError && openLevel == null
+    val canSelect: Boolean get() = !loading && !loadError && openLevel == null && migrationFinale == null
 }
 
 class LevelsViewModel internal constructor(
@@ -65,6 +72,7 @@ class LevelsViewModel internal constructor(
     private var loadJob: Job? = null
     private var observation: Job? = null
     private var welcomeResolved = false
+    private var finaleSaveJob: Job? = null
 
     init { load() }
 
@@ -98,7 +106,7 @@ class LevelsViewModel internal constructor(
     ) {
         observation = viewModelScope.launch {
             try {
-                progress.observeCampaignProgress(context.slot).collect { saved ->
+                progress.observeCampaignSnapshot(campaign, context.slot).collect { (saved, revision) ->
                     val recommended = CampaignRules.continueLevel(campaign, saved).number
                     val items = campaign.levels.map { level ->
                         val earned = AchievementRules.active(saved.levels[level.word]?.achievements.orEmpty())
@@ -110,15 +118,32 @@ class LevelsViewModel internal constructor(
                             achievements = earned,
                             achievementsAvailable = AchievementRules.visible(
                                 availability.achievements, earned),
-                            admissibleWordCount = availability.admissibleWordCount)
+                            admissibleWordCount = availability.admissibleWordCount,
+                            history = revision?.history?.levels?.get(level.word))
                     }
                     mutableState.update { it.copy(loading = false, levels = items, stages = campaign.stages,
                         summary = CampaignRules.summary(campaign, saved), recommendedLevel = recommended,
                         finaleReached = saved.finaleReached,
+                        history = revision?.history,
+                        migrationFinale = CampaignVictory.migration(campaign, saved, revision),
                         showWelcome = it.showWelcome || (it.loading && showWelcome)) }
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { mutableState.update { it.copy(loading = false, loadError = true) } }
+        }
+    }
+
+    fun closeMigrationFinale() {
+        if (uiState.value.migrationFinale == null || finaleSaveJob?.isActive == true) return
+        finaleSaveJob = context.start(viewModelScope) {
+            mutableState.update { it.copy(finaleSaveFailed = false) }
+            try {
+                progress.consumeCampaignFinaleDialog(context.slot)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                mutableState.update { it.copy(finaleSaveFailed = true) }
+            }
         }
     }
 

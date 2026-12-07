@@ -65,6 +65,9 @@ import com.example.sostavslova.ui.components.AlertBanner
 import com.example.sostavslova.ui.components.AlertType
 import com.example.sostavslova.ui.components.AchievementDetails
 import com.example.sostavslova.ui.components.AchievementIcon
+import com.example.sostavslova.ui.components.CampaignFinaleStatistics
+import com.example.sostavslova.ui.components.CampaignHistoryText
+import com.example.sostavslova.ui.components.LevelHistoryText
 import com.example.sostavslova.ui.components.achievementName
 import com.example.sostavslova.ui.components.StarsRow
 import com.example.sostavslova.ui.components.Well
@@ -107,8 +110,9 @@ internal fun LevelsRoute(context: CampaignScreenContext, enabled: Boolean, notic
         }
     }
     LevelsScreen(state.copy(message = if (notice != 0) notice else state.message,
-        showWelcome = enabled && state.showWelcome), model::onSelectLevel, model::load,
-        model::dismissLockedRequirement, model::onWelcomeShown, model::dismissWelcome)
+        showWelcome = enabled && state.showWelcome, migrationFinale = state.migrationFinale.takeIf { enabled }),
+        model::onSelectLevel, model::load, model::dismissLockedRequirement, model::onWelcomeShown,
+        model::dismissWelcome, context.titleResource, model::closeMigrationFinale)
 }
 
 @Composable
@@ -119,6 +123,8 @@ fun LevelsScreen(
     onDismissLocked: () -> Unit = {},
     onWelcomeShown: () -> Unit = {},
     onWelcomeDismiss: () -> Unit = {},
+    campaignTitle: Int = R.string.campaign_normal15,
+    onCloseMigrationFinale: () -> Unit = {},
 ) {
     val scroll = rememberLazyGridState()
     var positioned by rememberSaveable { mutableStateOf(false) }
@@ -154,7 +160,7 @@ fun LevelsScreen(
             text = { Text(requirementText) },
             confirmButton = { TextButton(onDismissLocked) { Text(stringResource(R.string.close_dialog)) } })
     }
-    val mapReady = !state.loading && !state.loadError && state.levels.isNotEmpty()
+    val mapReady = !state.loading && !state.loadError && state.levels.isNotEmpty() && state.migrationFinale == null
     // DONE фиксируется сразу после композиции диалога, а не после нажатия «Понятно».
     LaunchedEffect(state.showWelcome, mapReady) {
         if (state.showWelcome && mapReady) onWelcomeShown()
@@ -175,6 +181,14 @@ fun LevelsScreen(
             },
         )
     }
+    state.migrationFinale?.let { finale ->
+        WordsDialog(stringResource(R.string.game_finale_title, stringResource(campaignTitle)), onCloseMigrationFinale,
+            Modifier.testTag("levels_migration_finale")) {
+            CampaignFinaleStatistics(finale.summary, finale.earnedAchievements)
+            if (state.finaleSaveFailed) AlertBanner(AlertType.Danger, stringResource(R.string.game_save_error))
+            TextButton(onCloseMigrationFinale) { Text(stringResource(R.string.close_dialog)) }
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxSize().testTag("levels_screen"), contentAlignment = Alignment.TopCenter) {
         // До загрузки данных показываем нейтральный фон без ложных карточек и измерения пустой сетки:
         // она сбросила бы восстановленную позицию прокрутки. Приветствие тоже ждёт настоящей карты.
@@ -190,6 +204,7 @@ fun LevelsScreen(
                         Text(stringResource(R.string.levels_campaign_progress, summary.stars, summary.maxStars,
                             summary.passedLevels, summary.totalLevels), Modifier.testTag("levels_progress"),
                             style = MaterialTheme.typography.bodyMedium)
+                        state.history?.let { CampaignHistoryText(it, Modifier.testTag("levels_history")) }
                         OutlinedButton(onClick = {
                             state.levels.firstOrNull { it.index == state.recommendedLevel }?.let { onSelectLevel(it.word) }
                         }, enabled = state.canSelect, modifier = Modifier.testTag("levels_continue").heightIn(min = 48.dp)) {
@@ -303,6 +318,7 @@ private fun LevelButton(item: LevelUiState, enabled: Boolean, onClick: () -> Uni
             } else {
                 starsRow()
             }
+            LevelHistoryText(item.history, Modifier.testTag("levels_history_${item.index}"))
         }
     }
     if (showAchievements && achievements != null) {
