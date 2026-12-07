@@ -26,6 +26,8 @@
 | `campaign_balance/BAL-D01.short10.json` | редакционный исходник кандидата Короткой для staging | — |
 | `campaign_balance/BAL-D02.md` | кандидат Обычной, сравнение MC-I02 и независимая проверка | — |
 | `campaign_balance/BAL-D02.normal15.json` | редакционный исходник кандидата Обычной для staging | — |
+| `campaign_balance/BAL-D03.md` | кандидат Длинной, сравнение MC-I02 и независимая проверка | — |
+| `campaign_balance/BAL-D03.long20.json` | редакционный исходник кандидата Длинной для staging | — |
 | `campaign_balance/EVALUATION.md` | действует для оценки новых редакций кампаний | — |
 | `campaign_balance/FORMATS.md` | контракт конфигурации и отчётов оценки BAL | — |
 | `multi_campaign/STRICT_PACKAGE.md` | проверенный пакет MC-P05 и подписи входов | — |
