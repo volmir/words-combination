@@ -16,12 +16,12 @@
 
 - `data/words.txt` — `af09f66a2022cd4731779bbde57de26d766e3c9f5d932c8dd30284c6f06fd5f7`
 - `data/word_familiarity.txt` — `e29adb131c6d8bde0696badc2fd1e55b8bfd0e1ea3a89479c1fcc5b6af85b501`
-- `data/manifest.json` — `b8fd02f0bad525f83a9cad620eed7843c488ab686503d9d5a5cd5733f7b37882`
+- `data/manifest.json` — `6069d176465629081eefc25c5a49f95139e071172eb039e40317fdcb35728e79`
 - `tools/campaign_profiles.json` — `d9cda1106a0549168b42976169cfe0be5cf736e109c9f9001468a50a5726eedf`
 
 ## short10
 
-`data/campaign_short10.json` — `ad0809273576bfcfb8b7d3ea1a14f7e4315a8f40f84926104155faa7c1ee5c2b`
+`data/campaign_short10.json` — `1b9efd2aa1a380732540c375bce84ec6637315924b7d2cc9cc0a21b89f98ce6b`
 
 Уровней **10**, звёзд R/M **28/28**, доступных наград **52**.
 
@@ -42,9 +42,9 @@
 
 ## normal15
 
-`data/campaign.json` — `a177158d0d7891cd7d0d05e54428b50961d6a66bd18b8ff0f942ae1b1dd6a57e`
+`data/campaign.json` — `d23abe0b098beadfff24d0795144c02474c5be5a0fd31da1740d8cc2d02970fb`
 
-Уровней **15**, звёзд R/M **52/52**, доступных наград **96**.
+Уровней **15**, звёзд R/M **49/49**, доступных наград **96**.
 
 | L | Слово | R/M | 2+ | 3+ | 4+ | Знакомых 2+/3+ | 7+ (знакомых) | 9+ (знакомых) | 1/8 | 1/5 | 1/3 | Первая цель | Доступно |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|
@@ -57,18 +57,18 @@
 | 7 | журналистика | 3/3 | 272 | 265 | 217 | 104/99 | 25 (10) | 2 (2) | 34 (34.3%) | 53 (53.5%) | 89 (89.9%) | EXPERT (34) | 7 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD, LONG_WORD_MASTER, GIANT |
 | 8 | поздравление | 3/3 | 302 | 296 | 244 | 141/136 | 41 (8) | 5 (1) | 37 (27.2%) | 60 (44.1%) | 99 (72.8%) | EXPERT (37) | 7 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD, LONG_WORD_MASTER, GIANT |
 | 9 | благодарность | 4/4 | 324 | 319 | 261 | 138/134 | 30 (10) | 2 (1) | 40 (29.9%) | 64 (47.8%) | 107 (79.9%) | EXPERT (40) | 7 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD, LONG_WORD_MASTER, GIANT |
-| 10 | пуэрториканец | 4/4 | 383 | 380 | 326 | 142/140 | 34 (9) | 1 (0) | 48 (34.3%) | 76 (54.3%) | 127 (90.7%) | EXPERT (48) | 6 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD, LONG_WORD_MASTER |
-| 11 | подстрекатель | 5/5 | 479 | 473 | 417 | 194/189 | 70 (16) | 4 (1) | 60 (31.7%) | 95 (50.3%) | 158 (83.6%) | EXPERT (60) | 7 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD, LONG_WORD_MASTER, GIANT |
+| 10 | пуэрториканец | 3/3 | 383 | 380 | 326 | 142/140 | 34 (9) | 1 (0) | 48 (34.3%) | 76 (54.3%) | 127 (90.7%) | EXPERT (48) | 6 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD, LONG_WORD_MASTER |
+| 11 | подстрекатель | 4/4 | 479 | 473 | 417 | 194/189 | 70 (16) | 4 (1) | 60 (31.7%) | 95 (50.3%) | 158 (83.6%) | EXPERT (60) | 7 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD, LONG_WORD_MASTER, GIANT |
 | 12 | проблематика | 5/5 | 477 | 471 | 396 | 187/182 | 37 (8) | 1 (0) | 59 (32.4%) | 95 (52.2%) | 157 (86.3%) | EXPERT (59) | 6 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD, LONG_WORD_MASTER |
 | 13 | складирование | 5/5 | 476 | 469 | 399 | 172/166 | 65 (15) | 4 (0) | 59 (35.5%) | 94 (56.6%) | 157 (94.6%) | EXPERT (59) | 7 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD, LONG_WORD_MASTER, GIANT |
-| 14 | контрабандист | 5/5 | 464 | 459 | 390 | 158/154 | 76 (17) | 4 (0) | 58 (37.7%) | 92 (59.7%) | 153 (99.4%) | EXPERT (58) | 7 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD, LONG_WORD_MASTER, GIANT |
+| 14 | контрабандист | 4/4 | 464 | 459 | 390 | 158/154 | 76 (17) | 4 (0) | 58 (37.7%) | 92 (59.7%) | 153 (99.4%) | EXPERT (58) | 7 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD, LONG_WORD_MASTER, GIANT |
 | 15 | документалист | 5/5 | 588 | 578 | 495 | 211/202 | 77 (18) | 10 (1) | 73 (36.1%) | 116 (57.4%) | 193 (95.5%) | EXPERT (73) | 7 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD, LONG_WORD_MASTER, GIANT |
 
 Доступные длинные цели с нехваткой знакомых кандидатов — L3 LONG_WORD (0/1), L4 LONG_WORD (0/1), L4 LONG_WORD_MASTER (0/3), L4 GIANT (0/1), L5 LONG_WORD (0/1), L5 LONG_WORD_MASTER (0/3), L13 GIANT (0/1), L14 GIANT (0/1).
 
 ## long20
 
-`data/campaign_long20.json` — `57ffdac13f38c4734964cc14a9bceb2f6e72a9ee380abf275d7cfb13b85da00a`
+`data/campaign_long20.json` — `1c5f0c21cd2a14c039e98063db8262bd838a81a4c637f90f00ccf7cc6bd296c9`
 
 Уровней **20**, звёзд R/M **61/61**, доступных наград **114**.
 
@@ -85,15 +85,15 @@
 | 9 | инспектор | 4/4 | 178 | 176 | 140 | 74/72 | 7 (2) | 0 (0) | 22 (30.6%) | 36 (50.0%) | 59 (81.9%) | EXPERT (22) | 6 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD, LONG_WORD_MASTER |
 | 10 | университет | 2/2 | 66 | 62 | 48 | 24/21 | 4 (3) | 0 (0) | 8 (38.1%) | 13 (61.9%) | 21 (100.0%) | EXPERT (8) | 5 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD |
 | 11 | аплодисменты | 4/4 | 342 | 334 | 266 | 145/137 | 28 (6) | 1 (0) | 42 (30.7%) | 67 (48.9%) | 112 (81.8%) | EXPERT (42) | 6 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD, LONG_WORD_MASTER |
-| 12 | чертовщина | 2/2 | 102 | 99 | 72 | 46/44 | 6 (3) | 0 (0) | 13 (29.5%) | 20 (45.5%) | 33 (75.0%) | EXPERT (13) | 6 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD, LONG_WORD_MASTER |
+| 12 | чертовщина | 3/3 | 102 | 99 | 72 | 46/44 | 6 (3) | 0 (0) | 13 (29.5%) | 20 (45.5%) | 33 (75.0%) | EXPERT (13) | 6 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD, LONG_WORD_MASTER |
 | 13 | представление | 4/4 | 330 | 323 | 270 | 119/113 | 51 (12) | 8 (1) | 41 (36.3%) | 65 (57.5%) | 108 (95.6%) | EXPERT (41) | 7 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD, LONG_WORD_MASTER, GIANT |
 | 14 | инопланетянин | 3/3 | 108 | 104 | 78 | 50/47 | 11 (3) | 1 (0) | 13 (27.7%) | 21 (44.7%) | 35 (74.5%) | EXPERT (13) | 6 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD, LONG_WORD_MASTER |
-| 15 | правительство | 5/5 | 385 | 379 | 327 | 149/144 | 47 (10) | 8 (1) | 48 (33.3%) | 76 (52.8%) | 127 (88.2%) | EXPERT (48) | 7 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD, LONG_WORD_MASTER, GIANT |
+| 15 | правительство | 4/4 | 385 | 379 | 327 | 149/144 | 47 (10) | 8 (1) | 48 (33.3%) | 76 (52.8%) | 127 (88.2%) | EXPERT (48) | 7 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD, LONG_WORD_MASTER, GIANT |
 | 16 | криминалист | 3/3 | 150 | 145 | 110 | 59/55 | 7 (2) | 0 (0) | 19 (34.5%) | 29 (52.7%) | 49 (89.1%) | EXPERT (19) | 6 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD, LONG_WORD_MASTER |
 | 17 | переключатель | 4/4 | 128 | 124 | 96 | 44/41 | 5 (1) | 0 (0) | 16 (39.0%) | 25 (61.0%) | 42 (102.4%!) | EXPERT (16) | 5 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD |
-| 18 | синхронизация | 2/2 | 80 | 76 | 52 | 24/22 | 3 (0) | 1 (0) | 10 (45.5%) | 16 (72.7%) | 26 (118.2%!) | EXPERT (10) | 5 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD |
+| 18 | синхронизация | 3/3 | 80 | 76 | 52 | 24/22 | 3 (0) | 1 (0) | 10 (45.5%) | 16 (72.7%) | 26 (118.2%!) | EXPERT (10) | 5 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD |
 | 19 | родственница | 4/4 | 265 | 259 | 219 | 109/104 | 24 (5) | 3 (1) | 33 (31.7%) | 52 (50.0%) | 87 (83.7%) | EXPERT (33) | 7 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD, LONG_WORD_MASTER, GIANT |
-| 20 | профессионал | 5/5 | 212 | 204 | 164 | 90/85 | 9 (5) | 0 (0) | 26 (30.6%) | 41 (48.2%) | 68 (80.0%) | EXPERT (26) | 6 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD, LONG_WORD_MASTER |
+| 20 | профессионал | 4/4 | 212 | 204 | 164 | 90/85 | 9 (5) | 0 (0) | 26 (30.6%) | 41 (48.2%) | 68 (80.0%) | EXPERT (26) | 6 · NO_HINTS, EXPERT, COLLECTOR, EXPLORER, LONG_WORD, LONG_WORD_MASTER |
 
 Доступные длинные цели с нехваткой знакомых кандидатов — L2 LONG_WORD_MASTER (2/3), L4 GIANT (0/1), L6 LONG_WORD (0/1), L7 LONG_WORD_MASTER (2/3), L9 LONG_WORD_MASTER (2/3), L16 LONG_WORD_MASTER (2/3), L18 LONG_WORD (0/1).
 

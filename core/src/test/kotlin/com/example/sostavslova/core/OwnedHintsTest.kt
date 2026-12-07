@@ -12,8 +12,8 @@ import org.json.JSONObject
 /** Обычная кампания с утверждёнными текстами и категориями. */
 class OwnedHintsTest {
     private val campaign = requireNotNull(TestData.campaign)
-    private val authored = JSONObject(File("../docs/multi_campaign/normal15-entries.json").readText()).getJSONArray("entries")
-    private val lexical = JSONObject(File("../docs/multi_campaign/normal15-index.json").readText()).getJSONObject("word_metadata")
+    private val authored = JSONObject(File("../docs/campaign_balance/bal-p01-evidence/normal15-entries.json").readText()).getJSONArray("entries")
+    private val lexical = JSONObject(File("../docs/campaign_balance/bal-p01-evidence/normal15-index.json").readText()).getJSONObject("word_metadata")
     private fun JSONObject.words(key: String): Set<String> = getJSONArray(key).let { array ->
         (0 until array.length()).map { array.getString(it) }.toSet()
     }
@@ -45,9 +45,9 @@ class OwnedHintsTest {
             }
             assertTrue(task.id in current.completedTaskIds)
         }
-        assertEquals(17, count)
+        assertEquals(16, count)
         assertEquals(15, campaign.levels.size)
-        assertEquals(52, campaign.maxStars)
+        assertEquals(49, campaign.maxStars)
         assertEquals(5, campaign.levels.last().requiredStars)
     }
 

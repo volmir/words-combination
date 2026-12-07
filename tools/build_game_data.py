@@ -560,9 +560,9 @@ def publish(candidate, output, artifacts=ARTIFACTS, *, expected_manifest_sha256=
         if explicit:
             if set(artifacts) != multi.package_files():
                 raise ValueError('Three-campaign publication requires the entire verified package')
-            multi.verify(candidate, owned_hints_contract, production=production)
-            if production and not multi.is_multi(output, current_document):
-                multi.verify_production_baseline(output)
+            verified_candidate = multi.verify(candidate, owned_hints_contract, production=production)
+            if production:
+                multi.verify_production_transition(output, current_document, verified_candidate)
             if output.exists() and {path.name for path in output.iterdir()} - set(artifacts):
                 raise ValueError('Unexpected files in the installation directory')
         elif multi.is_multi(output, current_document):

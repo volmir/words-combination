@@ -188,7 +188,7 @@ class CampaignJsonUpgradeTest {
         val levels = LevelsRepository(readCampaign = { asset("campaign.json") },
             productionProfile = BuildConfig.CAMPAIGN_PROFILE)
         val campaign = requireNotNull(levels.getCampaign())
-        assertEquals(List(5) { 5 } + List(5) { 4 } + List(5) { 3 },
+        assertEquals(List(5) { 5 } + List(5) { 4 } + List(4) { 3 } + 4,
             campaign.levels.map { it.initialHintBudget })
         assertEquals(listOf("stage_warmup", "stage_initial", "stage_long", "stage_riddles", "stage_endings",
             "stage_master"), campaign.stages.map { it.titleKey })

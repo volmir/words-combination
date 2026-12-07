@@ -5,7 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** LEX13-01: «вероника» заменена на «ровесник» в T3 уровня 13, T5 не изменён. */
+/** LEX13-01: «вероника» заменена на «ровесник» в T3 уровня 13. T5 проверяется по редакции BAL-P02. */
 class Lex1301CampaignTest {
     private val campaign = requireNotNull(TestData.campaign) { "В data/manifest.json нет campaign_source" }
     private val level = campaign.levels.single { it.number == 13 }
@@ -39,11 +39,11 @@ class Lex1301CampaignTest {
     }
 
     @Test
-    fun t5ConfigurationIsUnchangedAndRemainsReachable() {
+    fun t5ConfigurationMatchesBalanceAndRemainsReachable() {
         val t5 = level.tasks.filterIsInstance<CampaignTask.T5>().single()
-        assertEquals("ние", t5.ending)
-        assertEquals(6, t5.minLength)
-        assertEquals(1, level.tasks.count { it.id == "l13-t5" })
+        assertEquals("ан", t5.ending)
+        assertEquals(5, t5.minLength)
+        assertEquals(1, level.tasks.count { it.id == "l13-bal-d02-t5" })
 
         val accepted = answers.filter { it.length >= t5.minLength && it.endsWith(t5.ending) }.toSet()
         assertTrue(accepted.isNotEmpty())

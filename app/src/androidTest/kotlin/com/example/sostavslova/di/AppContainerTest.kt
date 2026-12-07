@@ -59,7 +59,7 @@ class AppContainerTest {
         assertSame(container.progressRepository, application.container.progressRepository)
         val campaign = requireNotNull(container.levelsRepository.getCampaign())
         assertEquals(15, campaign.levels.size)
-        assertEquals(52, campaign.maxStars)
+        assertEquals(49, campaign.maxStars)
         assertEquals(BuildConfig.CAMPAIGN_SHA256, campaign.contentSha256)
         val catalog = container.campaignRegistry.catalog()
         val campaignContext = container.campaignRegistry.defaultContext()

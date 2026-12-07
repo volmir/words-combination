@@ -188,7 +188,7 @@ class RulesScreenTest {
         val descriptors = runBlocking { container.campaignRegistry.catalog().descriptors }
         assertEquals(15, campaign.levels.size)
         assertEquals(6, campaign.stages.size)
-        assertEquals(52, campaign.maxStars)
+        assertEquals(49, campaign.maxStars)
         assertTrue(campaign.levels.all { it.requiredStars == it.maxStars })
 
         compose.setContent {

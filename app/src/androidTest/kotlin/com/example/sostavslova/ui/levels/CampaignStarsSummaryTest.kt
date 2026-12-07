@@ -53,7 +53,7 @@ class CampaignStarsSummaryTest {
     }
 
     @Test
-    fun installedCampaignMasterShowsFiftyTwoOfFiftyTwoFromModel() {
+    fun installedCampaignMasterShowsFortyNineOfFortyNineFromModel() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val campaign = CampaignJson.decode(
             context.assets.open("campaign.json").bufferedReader().use { it.readText() },
@@ -66,8 +66,8 @@ class CampaignStarsSummaryTest {
             finaleReached = true,
         )
         val summary = CampaignRules.summary(campaign, completed)
-        // Число 52 — контракт установленной short15; экран получает его из summary.
-        assertEquals(52, summary.maxStars)
+        // Число 49 — контракт установленной Обычной; экран получает его из summary.
+        assertEquals(49, summary.maxStars)
         assertEquals(summary.maxStars, summary.stars)
         assertTrue(summary.isMaster)
 

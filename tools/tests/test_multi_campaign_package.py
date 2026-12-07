@@ -3,6 +3,7 @@ from copy import deepcopy
 import json
 import os
 from pathlib import Path
+import shutil
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
@@ -334,3 +335,78 @@ class MultiCampaignPackageTest(PackageFixture):
         self.assertFalse(installer.game.publication_stage(self.output).exists())
         self.assertEqual(self.before, {name: (self.backup / name).read_bytes() for name in self.before})
         self.assertEqual('installed', self.install()['status'])
+
+    def test_production_upgrade_uses_distinct_decisions_and_restores_verified_baseline(self):
+        baseline = self.snapshot(self.data)
+        shutil.rmtree(self.output)
+        shutil.copytree(self.data, self.output)
+        mc_review = self.root / 'mc-review'
+        mc_review.mkdir()
+        for path in self.root.iterdir():
+            if path.is_file():
+                shutil.copyfile(path, mc_review / path.name)
+        shutil.copyfile(self.contract_path, mc_review / package.PRODUCTION_RIGHTS)
+
+        targets = self.data / 'targets_short10.json'
+        write(targets, [dict(row, required_min=0.3) for row in read_json(targets)])
+        write(self.data / package.PAYLOAD, package.payload_document(
+            self.data, self.manifest, self.approved['payload_inputs_sha256']))
+        payload_sha = sha(self.data / package.PAYLOAD)
+        write(self.decision, dict(read_json(self.decision), payload_sha256=payload_sha))
+        self.write_reports()
+        self.seal()
+        params = dict(REVIEW=mc_review, BAL_CONTRACT=self.contract_path, BAL_DECISION=self.decision,
+                      BAL_PAYLOAD_SHA256=payload_sha, BAL_DECISION_SHA256=sha(self.decision),
+                      BAL_CHECKSUMS_SHA256=sha(self.data / 'SHA256SUMS'),
+                      MC_I02_MANIFEST_SHA256=sha(self.output / 'manifest.json'),
+                      MC_I02_CHECKSUMS_SHA256=sha(self.output / 'SHA256SUMS'))
+
+        replace = os.replace
+
+        def fail(source, target):
+            if Path(target) == self.output / 'manifest.json' and Path(source).name != 'restore.tmp':
+                raise OSError('injected')
+            return replace(source, target)
+
+        with (patch.multiple(package, **params),
+              patch.object(package, 'verify_protected_normal') as protected,
+              patch.object(installer, 'ROOT', self.root),
+              patch.object(installer.game, 'ROOT', self.root)):
+            self.assertEqual('dry-run', self.install(dry_run=True)['status'])
+            protected.assert_called()
+            self.assertFalse(self.backup.exists())
+            checksums = self.output / 'SHA256SUMS'
+            checksums.write_bytes(b'')
+            with self.assertRaisesRegex(ValueError, 'precisely the package'):
+                self.install(dry_run=True)
+            checksums.write_bytes(baseline['SHA256SUMS'])
+            with patch.object(package, 'MC_I02_MANIFEST_SHA256', '0' * 64):
+                with self.assertRaisesRegex(ValueError, 'exact MC-I02'):
+                    self.install()
+            with self.assertRaisesRegex(ValueError, 'configured multi-campaign rights contract'):
+                installer.install(self.data, self.output, self.backup,
+                                  contract_path=mc_review / package.PRODUCTION_RIGHTS)
+            with patch.object(installer.game.os, 'replace', side_effect=fail):
+                with self.assertRaisesRegex(OSError, 'injected'):
+                    self.install()
+            self.assertEqual(baseline, self.snapshot(self.output))
+            self.assertEqual(baseline, {name: (self.backup / name).read_bytes() for name in baseline})
+            self.assertFalse(installer.game.publication_stage(self.output).exists())
+            self.assertEqual('installed', self.install()['status'])
+            self.assertEqual(self.snapshot(self.data), self.snapshot(self.output))
+            self.assertTrue(self.install(dry_run=True)['already_installed'])
+
+            old_package = self.root / 'old-package'
+            old_package.mkdir()
+            for name in baseline:
+                shutil.copyfile(self.backup / name, old_package / name)
+            with self.assertRaisesRegex(ValueError, 'Cannot downgrade'):
+                installer.install(old_package, self.output, self.root / 'new-backup', dry_run=True)
+            self.assertEqual(self.snapshot(self.data), self.snapshot(self.output))
+
+            with patch.object(package, 'BAL_CHECKSUMS_SHA256', '0' * 64):
+                with self.assertRaisesRegex(ValueError, 'SHA256SUMS differs from the approved package'):
+                    installer.verify_installed(self.output)
+            self.decision.write_bytes(self.decision.read_bytes() + b'\n')
+            with self.assertRaisesRegex(ValueError, 'decision differs from the approved SHA-256'):
+                installer.verify_installed(self.output)

@@ -129,7 +129,7 @@ class InstalledCampaignProgressTest {
                 assertFalse(CampaignRules.summary(campaign, partial).isMaster)
                 assertFalse(CampaignRules.isUnlocked(campaign, partial, number + 1))
                 if (number == 15) {
-                    assertEquals(51, CampaignRules.summary(campaign, partial).stars)
+                    assertEquals(48, CampaignRules.summary(campaign, partial).stars)
                     restart()
                     assertEquals(partial, repository.migrateCampaign(campaign, index))
                     assertFalse(repository.consumeCampaignFinaleDialog())
@@ -154,7 +154,7 @@ class InstalledCampaignProgressTest {
 
             val pending = snapshot()
             val summary = CampaignRules.summary(campaign, pending)
-            assertEquals(52, summary.stars)
+            assertEquals(49, summary.stars)
             assertEquals(15, summary.passedLevels)
             assertTrue(summary.isMaster)
             assertTrue(pending.finaleReached)
@@ -176,13 +176,13 @@ class InstalledCampaignProgressTest {
             val restored = repository.migrateCampaign(campaign, index)
             assertEquals(pending, restored)
             val statistics = CampaignStatisticsAssembler.assemble(campaign, restored, index)
-            // Награды по утверждённому witness_normal15.json и калибровке MC-I02 для L1–L15.
-            assertEquals(listOf(1, 1, 1, 1, 2, 2, 3, 2, 3, 3, 4, 3, 4, 3, 4),
+            // Награды по утверждённому witness_normal15.json и калибровке BAL-P02 для L1–L15.
+            assertEquals(listOf(1, 1, 1, 1, 2, 2, 3, 2, 3, 3, 4, 3, 2, 3, 4),
                 statistics.levels.map { it.achievements.size })
             assertEquals(listOf(5, 6, 5, 7, 6, 6, 7, 7, 7, 6, 7, 6, 7, 7, 7),
                 statistics.levels.map { it.achievementsAvailable.size })
             assertTrue(statistics.levels.all { it.achievementsAvailable.containsAll(it.achievements) })
-            assertEquals(37, statistics.achievementsEarned)
+            assertEquals(35, statistics.achievementsEarned)
             assertEquals(96, statistics.achievementsTotal)
             assertTrue(repository.consumeCampaignFinaleDialog())
             val completed = snapshot()
@@ -208,7 +208,7 @@ class InstalledCampaignProgressTest {
             assertEquals(AnswerResult.CORRECT, more.submission.result)
             assertEquals(listOf(first.number to LevelAchievement.LONG_WORD), more.newAchievements)
             assertFalse(more.reachedFinale)
-            assertEquals(52, CampaignRules.summary(campaign, snapshot()).stars)
+            assertEquals(49, CampaignRules.summary(campaign, snapshot()).stars)
         } finally {
             closeApp()
         }

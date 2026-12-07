@@ -215,7 +215,7 @@ class MainScenariosUiTest {
         container.progressRepository.clearAll()
 
         compose.onNodeWithContentDescription("Открыть меню").performClick()
-        val campaign = hasTestTag("drawer_campaign_normal15") and hasText("Звёзды 0/52")
+        val campaign = hasTestTag("drawer_campaign_normal15") and hasText("Звёзды 0/49")
         compose.waitUntil(10_000) { compose.onAllNodes(campaign).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(campaign).assertIsSelected().assertTextContains("Обычная (15)")
         compose.onNodeWithTag("drawer_campaign_short10").assertIsNotSelected()
@@ -236,7 +236,7 @@ class MainScenariosUiTest {
         for ((key, title, summary) in listOf(
             Triple("short10", "Короткая", "Звёзд 0 из 28 · пройдено 0 из 10"),
             Triple("long20", "Длинная", "Звёзд 0 из 61 · пройдено 0 из 20"),
-            Triple("normal15", "Обычная", "Звёзд 0 из 52 · пройдено 0 из 15"),
+            Triple("normal15", "Обычная", "Звёзд 0 из 49 · пройдено 0 из 15"),
         )) {
             compose.onNodeWithContentDescription("Открыть меню").performClick()
             compose.onNodeWithTag("drawer_campaign_$key").performScrollTo().performClick()

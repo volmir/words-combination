@@ -115,7 +115,7 @@ class LevelsRepositoryTest {
         )
         val campaign = requireNotNull(repository.getCampaign())
         assertEquals(15, campaign.levels.size)
-        assertEquals(52, campaign.maxStars)
+        assertEquals(49, campaign.maxStars)
         assertEquals(listOf(3, 2, 3, 2, 3, 2), campaign.stages.map { it.lastLevel - it.firstLevel + 1 })
         assertEquals(TaskType.entries.take(7).toSet(), campaign.levels.flatMap { it.tasks }.map { it.type }.toSet())
         assertEquals(BuildConfig.CAMPAIGN_SHA256, campaign.contentSha256)

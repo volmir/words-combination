@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class OwnedRiddlesAssetTest {
-    @Test fun exactApprovedTextsCoverAllTenTasksAndSeventeenTargets() {
+    @Test fun exactApprovedTextsCoverAllTenTasksAndSixteenTargets() {
         val reference = requireNotNull(TestData.normalCampaign).riddles
         val json = JSONObject(TestData.checkedText(reference))
         assertEquals("owned-riddles", json.getString("schema"))
@@ -17,9 +17,9 @@ class OwnedRiddlesAssetTest {
         val campaign = requireNotNull(TestData.campaign)
         val tasks = campaign.levels.flatMap { it.tasks }.filterIsInstance<CampaignTask.T4>()
         assertEquals(10, tasks.size)
-        assertEquals(17, texts.length())
+        assertEquals(16, texts.length())
         assertEquals(tasks.flatMap { it.targets }.toSet(), texts.keys().asSequence().toSet())
-        val entries = JSONObject(File("../docs/dictionary_campaign_review/int-02-sources/owned-hints-candidate.json").readText()).getJSONArray("entries")
+        val entries = JSONObject(File("../docs/campaign_balance/bal-p01-evidence/normal15-entries.json").readText()).getJSONArray("entries")
         val source = (0 until entries.length()).associate { i ->
             entries.getJSONObject(i).let { it.getString("word") to it.getString("hint") }
         }

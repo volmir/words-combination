@@ -418,8 +418,8 @@ def install(package: Path, output: Path, backup: Path, *, dry_run: bool = False,
             raise ValueError("Строгий пакет нельзя заменить историческим или однокампанийным")
         if explicit and output.exists() and {path.name for path in output.iterdir()} - set(artifacts):
             raise ValueError("В каталоге установки присутствуют файлы вне нового пакета")
-        if explicit and production and not current_multi:
-            multi.verify_production_baseline(output)
+        if explicit and production:
+            multi.verify_production_transition(output, current, target_manifest)
         if multi.exact(current, target_manifest):
             if explicit:
                 multi.verify(output, contract_path, production=production)
@@ -427,6 +427,8 @@ def install(package: Path, output: Path, backup: Path, *, dry_run: bool = False,
                 verify_installed(output, current, contract_path=contract_path)
             return True, None
         old_contract = contract_path if current_multi or (not explicit and current_profile != PROFILE) else None
+        if production and current_multi:
+            old_contract = None  # Resolve the current package with its own configured contract.
         return False, backup_current(output, backup, contract_path=old_contract, dry_run=readonly)
 
     result = dict(package=str(package), output=str(output), campaign_sha256=info["campaign_sha256"],

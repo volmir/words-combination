@@ -25,6 +25,14 @@ PAYLOAD = 'payload_manifest.json'
 DECISION = 'PACKAGE_DECISION.json'
 PRODUCTION_RIGHTS = 'PACKAGE_RIGHTS.json'
 REVIEW = rights.ROOT / 'docs/multi_campaign'
+BAL_REVIEW = rights.ROOT / 'docs/campaign_balance'
+BAL_CONTRACT = BAL_REVIEW / 'bal-p01-evidence' / PRODUCTION_RIGHTS
+BAL_DECISION = BAL_REVIEW / 'BAL-P02.quality-decision.json'
+BAL_PAYLOAD_SHA256 = 'e9e7d49e7c9a0e8b280b3d5294a801eab6439dd8982556410f3dd9856680cfdd'
+BAL_DECISION_SHA256 = 'b10923fb321f4922229126377fc4e3aa7913ba674eae54d0845b5816f5285020'
+BAL_CHECKSUMS_SHA256 = 'da59f1786493024c6773b1724af283bbd31adc252b2359baa6068fa4a714e323'
+MC_I02_MANIFEST_SHA256 = 'b8fd02f0bad525f83a9cad620eed7843c488ab686503d9d5a5cd5733f7b37882'
+MC_I02_CHECKSUMS_SHA256 = '4baf653c3c4b9395f540781b58263e61040ea98b7ab6695b4c7ecc2088023814'
 IDS = tuple(rights.CAMPAIGN_FILES)
 INPUTS = ('profile', 'categories', 'targets')
 DERIVED = ('validation', 'quality', 'witness', 'rights')
@@ -159,19 +167,26 @@ def payload_document(directory, dictionary_manifest, rights_payload_sha256):
 
 
 def owner_inputs(directory, contract_path, *, production=False):
-    """Verify input bytes against the independent MC-I01 decision and MC-P01 contract."""
+    """Verify the payload against independently approved bytes and rights evidence."""
+    payload_path = regular(directory, PAYLOAD)
+    payload_bytes = payload_path.read_bytes()
+    payload_sha256 = hashlib.sha256(payload_bytes).hexdigest()
     if production:
-        configured = REVIEW / PRODUCTION_RIGHTS
+        configured = BAL_CONTRACT if payload_sha256 == BAL_PAYLOAD_SHA256 else REVIEW / PRODUCTION_RIGHTS
         if contract_path is not None and contract_path.resolve() != configured.resolve():
             raise ValueError('Production requires the configured multi-campaign rights contract')
         contract_path = configured
     elif contract_path is None:
         raise ValueError('Strict multi-campaign verification requires a trusted --owned-hints-contract')
     contract_path = Path(contract_path).resolve()
-    decision_path = contract_path.parent / DECISION
+    bal = contract_path == BAL_CONTRACT.resolve()
+    decision_path = BAL_DECISION if bal else contract_path.parent / DECISION
     if not decision_path.is_file():
         raise ValueError('Missing MC-I01 owner approval: ' + str(decision_path))
     decision_bytes = decision_path.read_bytes()
+    decision_sha256 = hashlib.sha256(decision_bytes).hexdigest()
+    if bal and decision_sha256 != BAL_DECISION_SHA256:
+        raise ValueError('BAL-P02 owner decision differs from the approved SHA-256')
     decision = decode_json(decision_bytes, decision_path.name)
     rights.require_keys(decision, ('schema', 'decision', 'approved_on', 'payload_sha256',
                                   'rights_contract_sha256', 'quality_diagnostics'), 'MC-I01 owner decision')
@@ -182,10 +197,8 @@ def owner_inputs(directory, contract_path, *, production=False):
         raise ValueError('MC-I01 owner approval differs from the exact rights contract')
     calendar_date(decision['approved_on'])
 
-    payload_path = regular(directory, PAYLOAD)
-    payload_bytes = payload_path.read_bytes()
     payload = decode_json(payload_bytes, payload_path.name)
-    if (decision['payload_sha256'] != hashlib.sha256(payload_bytes).hexdigest()
+    if (decision['payload_sha256'] != payload_sha256
             or payload_bytes != encoded(payload)):
         raise ValueError('MC-I01 owner approval differs from the canonical payload SHA-256')
     words = verify_dictionary(directory, payload['dictionary'])
@@ -202,7 +215,7 @@ def owner_inputs(directory, contract_path, *, production=False):
         if regular(directory, name).read_bytes() != raw:
             raise ValueError('Riddle asset differs from the exact approved texts: ' + name)
     return SimpleNamespace(directory=directory, decision=decision, payload=payload, words=words,
-                           decision_sha256=hashlib.sha256(decision_bytes).hexdigest(),
+                           decision_sha256=decision_sha256,
                            approved=approved, contract_path=contract_path)
 
 
@@ -275,6 +288,20 @@ def verify_production_baseline(directory):
     for path, digest in expected.items():
         name = Path(path).name
         verify_reference(directory, dict(path=name, sha256=digest), name)
+
+
+def verify_production_transition(directory, current, candidate):
+    """Require the exact audited migration source before installing BAL-P02."""
+    if candidate['payload']['sha256'] == BAL_PAYLOAD_SHA256:
+        verify(directory, production=True)
+        if not exact(current, candidate) and (
+                sha(regular(directory, 'manifest.json')) != MC_I02_MANIFEST_SHA256
+                or sha(regular(directory, 'SHA256SUMS')) != MC_I02_CHECKSUMS_SHA256):
+            raise ValueError('BAL-P02 requires the exact MC-I02 installation as its migration baseline')
+    elif current.get('payload', {}).get('sha256') == BAL_PAYLOAD_SHA256:
+        raise ValueError('Cannot downgrade the installed BAL-P02 package')
+    elif not is_multi(directory, current):
+        verify_production_baseline(directory)
 
 
 def verify_reports(context, key, item):
@@ -422,5 +449,9 @@ def verify(directory, contract_path=None, *, production=False):
     if not exact(manifest, derived_manifest(context)):
         raise ValueError('Final manifest differs from its canonical projection (legacy aliases are unsupported)')
     if production:
-        verify_protected_normal(directory, manifest)
+        if context.decision['payload_sha256'] == BAL_PAYLOAD_SHA256:
+            if sha(directory / 'SHA256SUMS') != BAL_CHECKSUMS_SHA256:
+                raise ValueError('BAL-P02 SHA256SUMS differs from the approved package')
+        else:
+            verify_protected_normal(directory, manifest)
     return manifest

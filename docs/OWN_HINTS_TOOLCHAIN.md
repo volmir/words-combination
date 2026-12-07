@@ -2,8 +2,8 @@
 
 Действующий пакет содержит три отдельных UTF-8 ресурса схемы
 `owned-riddles` версии 1: `owned_riddles_short10.json`, `owned_riddles.json`,
-`owned_riddles_long20.json`. Они содержат 4/17/14 загадок T4 под CC0-1.0.
-[Контракт прав MC-I01](multi_campaign/PACKAGE_RIGHTS.json) и
+`owned_riddles_long20.json`. Они содержат 4/16/13 загадок T4 под CC0-1.0.
+[Контракт прав BAL-P01](campaign_balance/bal-p01-evidence/PACKAGE_RIGHTS.json) и
 [манифест](../data/manifest.json) связывают SHA кампаний, источников,
 лексических индексов, решений владельца и ручных аудитов.
 Воспроизведение и установка описаны в разделе «Единый пакет трёх кампаний».
@@ -146,14 +146,17 @@ python3 tools/install_short15_package.py --package "$stage" --dry-run \
    `multi_campaign_owned_hints.preview(...)["payload_inputs_sha256"]`.
    Проекция закрепляет точные общие файлы, реестр, локальные категории,
    цели симуляции, SHA конфигурации модели, авторские источники и индексы.
-3. MC-I01 закрепляет SHA канонических байтов `payload_manifest.json` и
-   SHA контракта прав MC-P01. В доверенном каталоге рядом с контрактом
+3. Владелец закрепляет SHA канонических байтов `payload_manifest.json` и
+   SHA контракта прав. Для отдельного staging рядом с контрактом
    находится `PACKAGE_DECISION.json` со схемой
    `multi-campaign-package-decision-v1` и полями `decision: "approved"`,
    `approved_on` (дата ISO), `payload_sha256`, `rights_contract_sha256`,
    `quality_diagnostics` (объект по ID кампаний, пустой при отсутствии
-   точных диагностических решений). Для production каталог закреплён как
-   `docs/multi_campaign/`, имя контракта — `PACKAGE_RIGHTS.json`.
+   точных диагностических решений). Для BAL-P02 production выбирает контракт
+   `docs/campaign_balance/bal-p01-evidence/PACKAGE_RIGHTS.json` по SHA payload.
+   Этот же путь при явном указании использует окончательное решение
+   `BAL-P02.quality-decision.json` с закреплённым SHA. Исторический MC-I02
+   проверяется по прежнему контракту и решению в `docs/multi_campaign/`.
    Согласованные авторские файлы, индексы, акты и ручные аудиты должны быть
    доступны по путям контракта при последующих проверках. Установщик
    читает эти документы из доверенного каталога за пределами пакета.
@@ -172,7 +175,7 @@ python3 tools/install_short15_package.py --package "$stage" --dry-run \
    `witnesses.json` в пакет под именами `validation_<id>.json`,
    `quality_<id>.json` и `witness_<id>.json` соответственно.
    Запишите точную запись `evidence["campaigns"][id]` из проверенных
-   метаданных MC-P01 в `rights_<id>.json`.
+   метаданных прав в `rights_<id>.json`.
    Отчёт `out_of_bounds` допускается после отдельного решения владельца
    именно по этим байтам. Запись `quality_diagnostics[id]` должна
    содержать `decision: "accept-probability-deviation"`,
@@ -190,7 +193,7 @@ python3 tools/install_short15_package.py --package "$stage" --dry-run \
    Точный набор имён выдаёт `multi_campaign_package.package_files()`.
    Отчёты ссылаются на SHA payload и прав, итоговый манифест указывает
    на SHA отчётов и решения владельца. Зафиксируйте SHA файла `SHA256SUMS`
-   в итогах MC-P05.
+   в отчёте об установке.
 
 ### Dry-run и чтение установленного пакета
 
@@ -201,11 +204,12 @@ python3 tools/build_game_data.py --check-release --out "$target" \
   --campaign-profile normal15-all-stars-v1 --owned-hints-contract "$contract"
 ```
 
-Для staging укажите контракт явно. Для production используется
-закреплённый путь. Сравните выданный dry-run `checksums_sha256` с
-зафиксированным MC-P05 SHA перед MC-I02. Dry-run проверяет пакет, текущее
-состояние и совместимость каталога отката без создания файлов. Для установки
-снимите `--dry-run` в MC-I02, вне параллельной Android-сборки.
+Для staging укажите контракт явно. Для production используются закреплённые
+права и SHA описи. Dry-run проверяет пакет, действующий снимок и каталог
+отката без создания файлов. Сверьте `checksums_sha256` с утверждённой
+описью, затем снимите `--dry-run` вне параллельной Android-сборки.
+Для перехода на BAL-P02 требуется точный манифест MC-I02 и полная
+проверка MC-I02 с исходными правами. [Прогон BAL-P02](campaign_balance/BAL-P02.md)
 Установщик проверяет прежний production-снимок, сохраняет старые байты
 в backup и заменяет файлы общей транзакцией с манифестом последним.
 При частичном отказе журнал восстанавливает прежние байты и удаляет
