@@ -12,6 +12,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
@@ -20,10 +21,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
+import kotlinx.coroutines.launch
 
 private const val BURST_INTERVAL_MILLIS = 440
 private const val BURST_DURATION_MILLIS = 1_200
@@ -41,20 +46,34 @@ private val bursts = listOf(
 )
 
 @Composable
-internal fun VictoryFireworks(onStart: () -> Boolean) {
+internal fun VictoryFireworks(modifier: Modifier, onStart: () -> Boolean, onFinished: () -> Unit) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val start by rememberUpdatedState(onStart)
+    val finish by rememberUpdatedState(onFinished)
     var animationTime by remember { mutableStateOf<State<Float>?>(null) }
-    LaunchedEffect(Unit) {
-        if (!onStart() || (coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f) == 0f) {
-            return@LaunchedEffect
+    LaunchedEffect(lifecycle) {
+        if (start() && (coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f) > 0f &&
+            lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            val playback = launch {
+                val duration = bursts.lastIndex * BURST_INTERVAL_MILLIS + BURST_DURATION_MILLIS
+                val elapsed = Animatable(0f)
+                animationTime = elapsed.asState()
+                elapsed.animateTo(duration.toFloat(), tween(duration, easing = LinearEasing))
+            }
+            // В фоне пропускаем остаток салюта в рамках того же посещения.
+            val stopInBackground = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_STOP) playback.cancel()
+            }
+            lifecycle.addObserver(stopInBackground)
+            try {
+                playback.join()
+            } finally {
+                lifecycle.removeObserver(stopInBackground)
+            }
         }
-        val duration = bursts.lastIndex * BURST_INTERVAL_MILLIS + BURST_DURATION_MILLIS
-        val elapsed = Animatable(0f)
-        animationTime = elapsed.asState()
-        try {
-            elapsed.animateTo(duration.toFloat(), tween(duration, easing = LinearEasing))
-        } finally {
-            animationTime = null
-        }
+        animationTime = null
+        // При удалении слоя отменяется весь эффект, поэтому старый экран сюда не дойдёт.
+        if (lifecycle.currentState != Lifecycle.State.DESTROYED) finish()
     }
 
     val elapsed = animationTime
@@ -71,7 +90,7 @@ internal fun VictoryFireworks(onStart: () -> Boolean) {
                 }
             }
         }
-        Canvas(Modifier.fillMaxSize().testTag("game_victory_fireworks")) {
+        Canvas(modifier.fillMaxSize().testTag("game_victory_fireworks")) {
             val time = elapsed.value
             val reach = size.minDimension * 0.23f
             val tailLength = 12.dp.toPx()

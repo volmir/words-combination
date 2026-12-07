@@ -99,6 +99,7 @@ internal fun GameRoute(
     context: CampaignScreenContext,
     riddles: RiddlesRepository,
     enabled: Boolean,
+    currentDestination: Boolean,
     onOpenLevel: (Int) -> Unit,
     onOpenStatistics: () -> Unit,
     obscured: Boolean,
@@ -117,8 +118,10 @@ internal fun GameRoute(
             onReturnLevels(0)
         }
     }
-    DisposableEffect(model) {
-        onDispose { model.onScreenClosed() }
+    if (currentDestination) {
+        DisposableEffect(model) {
+            onDispose { model.onScreenClosed() }
+        }
     }
     LaunchedEffect(blockingDialog) {
         if (blockingDialog) model.onLeaveAchievementSession()
@@ -154,7 +157,8 @@ internal fun GameRoute(
             onOpenStatistics()
         }, onAchievementBlocked = model::onLeaveAchievementSession,
         achievementObscured = obscured || blockingDialog,
-        onStartVictoryFireworks = model::takeVictoryFireworks, campaignTitle = context.titleResource)
+        onStartVictoryFireworks = model::takeVictoryFireworks, campaignTitle = context.titleResource,
+        finaleActive = enabled && currentDestination && context.acceptsActions)
 }
 
 @Composable
@@ -182,183 +186,189 @@ fun GameScreen(
     achievementObscured: Boolean = false,
     onStartVictoryFireworks: () -> Boolean = { false },
     @androidx.annotation.StringRes campaignTitle: Int = R.string.campaign_normal15,
+    finaleActive: Boolean = true,
 ) {
+    val showFinale = finaleActive && state.finaleSummary != null
+    var finaleReady by remember(showFinale) { mutableStateOf(false) }
+    val celebrating = showFinale && !finaleReady && !state.finaleClosing
     var choosingHintTask by rememberSaveable(state.game?.word) { mutableStateOf(false) }
     val taskPickerPanel = state.hintPanel?.takeIf {
-        choosingHintTask && it.options.isNotEmpty() && !it.selectionLocked
+        state.finaleSummary == null && choosingHintTask && it.options.isNotEmpty() && !it.selectionLocked
     }
-    Column(
-        Modifier.fillMaxSize().testTag("game_screen")
-            .imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Column(Modifier.widthIn(max = 600.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (state.loading) GameLoading(stringResource(R.string.game_loading))
-            if (state.loadError) {
-                AlertBanner(com.example.sostavslova.ui.components.AlertType.Danger, stringResource(R.string.game_load_error))
-                GameAction(stringResource(R.string.retry), true, onRetry)
-            }
-            val game = state.game
-            val current = state.campaignLevel
-            if (game != null) {
-                if (current != null) {
-                    val stageTitle = state.stageTitleKey?.let(StageNames::resource)
-                    val header = if (stageTitle != null) {
-                        stringResource(R.string.game_level_header, stringResource(stageTitle),
-                            current.level.number, state.totalLevels)
-                    } else {
-                        stringResource(R.string.game_level_header_ungrouped, current.level.number, state.totalLevels)
-                    }
-                    Text(header, Modifier.testTag("level_header"), style = MaterialTheme.typography.titleLarge)
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().testTag("game_screen")
+                .imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(Modifier.widthIn(max = 600.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (state.loading) GameLoading(stringResource(R.string.game_loading))
+                if (state.loadError) {
+                    AlertBanner(com.example.sostavslova.ui.components.AlertType.Danger, stringResource(R.string.game_load_error))
+                    GameAction(stringResource(R.string.retry), true, onRetry)
                 }
-                LetterTiles(game.word, order = state.tileOrder, input = state.input,
-                    enabled = state.canPlay, onTileTap = onTileTap)
-                if (current != null) {
-                    val stars = current.completedTaskIds.size
-                    val required = current.level.requiredStars
-                    val maxStars = current.level.maxStars
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(pluralStringResource(R.plurals.level_stars_progress, maxStars, stars, maxStars),
-                            Modifier.testTag("game_stars_progress"), style = MaterialTheme.typography.bodyMedium)
-                        LevelHistoryText(state.history, Modifier.testTag("game_history"))
-                        if (stars < required) {
-                            val thresholdText = when (CampaignRules.thresholdKind(current.level, state.totalLevels)) {
-                                LevelThresholdKind.ALL_FOR_NEXT -> stringResource(R.string.game_level_threshold_all)
-                                LevelThresholdKind.PARTIAL_FOR_NEXT -> stringResource(R.string.game_level_threshold, required, maxStars)
-                                LevelThresholdKind.ALL_FOR_FINAL -> stringResource(R.string.game_level_final_threshold_all)
-                                LevelThresholdKind.PARTIAL_FOR_FINAL -> stringResource(R.string.game_level_final_threshold, required, maxStars)
-                            }
-                            Text(thresholdText, Modifier.testTag("level_difficulty"),
-                                style = MaterialTheme.typography.bodyMedium)
+                val game = state.game
+                val current = state.campaignLevel
+                if (game != null) {
+                    if (current != null) {
+                        val stageTitle = state.stageTitleKey?.let(StageNames::resource)
+                        val header = if (stageTitle != null) {
+                            stringResource(R.string.game_level_header, stringResource(stageTitle),
+                                current.level.number, state.totalLevels)
+                        } else {
+                            stringResource(R.string.game_level_header_ungrouped, current.level.number, state.totalLevels)
                         }
+                        Text(header, Modifier.testTag("level_header"), style = MaterialTheme.typography.titleLarge)
                     }
-                }
-                Well {
-                    GameInput(state, onInputChanged, onSubmit, onToggleInputMode,
-                        onBackspace, onClearInput, onShuffle)
-                    if (state.busy) GameLoading(stringResource(R.string.game_saving))
-                }
-                // Feedback stays in flow directly under the input: heightIn reserves
-                // space for a single short banner (no jump on first message) while
-                // still growing for long/multi-line text, 200% font scale, or
-                // a multi-line award notice, without covering input/buttons.
-                Column(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("game_feedback"),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    (notice ?: state.message)?.let { GameBanner(it, state.countMinLength) }
-                }
-                state.nextLevelNumber?.let { number ->
-                    Well(Modifier.testTag("game_next_level").semantics { liveRegion = LiveRegionMode.Polite }) {
-                        Text(stringResource(R.string.game_next_level_title),
-                            Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(R.string.game_next_level_message), style = MaterialTheme.typography.bodyMedium)
-                        GamePrimaryAction(stringResource(R.string.game_next_level_action, number),
-                            state.canPlay, onNextLevel, "game_next_level_button")
-                        if (state.navigatingNext) GameLoading(stringResource(R.string.game_saving))
-                    }
-                }
-                if (current != null) {
-                    Box(Modifier.fillMaxWidth()) {
-                        CampaignTasks(state)
-                        val achievement = state.achievementNotice
-                        if (achievement != null && state.levelComplete == null && state.finaleSummary == null &&
-                            state.explanations.isEmpty() && !state.returnLevels && !state.navigatingNext &&
-                            !achievementObscured && taskPickerPanel == null) {
-                            key(achievement.id) {
-                                AchievementNoticeOverlay(achievement, Modifier.matchParentSize(),
-                                    onAchievementVisible, onAchievementDismiss, onAchievementStatistics)
+                    LetterTiles(game.word, order = state.tileOrder, input = state.input,
+                        enabled = state.canPlay, onTileTap = onTileTap)
+                    if (current != null) {
+                        val stars = current.completedTaskIds.size
+                        val required = current.level.requiredStars
+                        val maxStars = current.level.maxStars
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(pluralStringResource(R.plurals.level_stars_progress, maxStars, stars, maxStars),
+                                Modifier.testTag("game_stars_progress"), style = MaterialTheme.typography.bodyMedium)
+                            LevelHistoryText(state.history, Modifier.testTag("game_history"))
+                            if (stars < required) {
+                                val thresholdText = when (CampaignRules.thresholdKind(current.level, state.totalLevels)) {
+                                    LevelThresholdKind.ALL_FOR_NEXT -> stringResource(R.string.game_level_threshold_all)
+                                    LevelThresholdKind.PARTIAL_FOR_NEXT -> stringResource(R.string.game_level_threshold, required, maxStars)
+                                    LevelThresholdKind.ALL_FOR_FINAL -> stringResource(R.string.game_level_final_threshold_all)
+                                    LevelThresholdKind.PARTIAL_FOR_FINAL -> stringResource(R.string.game_level_final_threshold, required, maxStars)
+                                }
+                                Text(thresholdText, Modifier.testTag("level_difficulty"),
+                                    style = MaterialTheme.typography.bodyMedium)
                             }
                         }
                     }
-                    CampaignHint(state, onHint, onChooseTask = {
-                        onAchievementBlocked()
-                        choosingHintTask = true
-                    })
-                    taskPickerPanel?.let { panel ->
-                        HintTaskDialog(panel, enabled = !state.hintLoading,
-                            onDismiss = { choosingHintTask = false }) { taskId ->
-                            onHintTask(taskId)
-                            choosingHintTask = false
+                    Well {
+                        GameInput(state, onInputChanged, onSubmit, onToggleInputMode,
+                            onBackspace, onClearInput, onShuffle)
+                        if (state.busy) GameLoading(stringResource(R.string.game_saving))
+                    }
+                    // Feedback stays in flow directly under the input: heightIn reserves
+                    // space for a single short banner (no jump on first message) while
+                    // still growing for long/multi-line text, 200% font scale, or
+                    // a multi-line award notice, without covering input/buttons.
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("game_feedback"),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (!celebrating) (notice ?: state.message)?.let { GameBanner(it, state.countMinLength) }
+                    }
+                    state.nextLevelNumber?.let { number ->
+                        Well(Modifier.testTag("game_next_level").semantics { liveRegion = LiveRegionMode.Polite }) {
+                            Text(stringResource(R.string.game_next_level_title),
+                                Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.game_next_level_message), style = MaterialTheme.typography.bodyMedium)
+                            GamePrimaryAction(stringResource(R.string.game_next_level_action, number),
+                                state.canPlay, onNextLevel, "game_next_level_button")
+                            if (state.navigatingNext) GameLoading(stringResource(R.string.game_saving))
                         }
                     }
-                }
-                Column(Modifier.fillMaxWidth().testTag("game_found_words"),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HorizontalDivider()
-                    Text(stringResource(R.string.game_found_summary, game.foundCount, game.total),
-                        Modifier.testTag("game_found_summary").semantics { heading() },
-                        style = MaterialTheme.typography.titleMedium)
-                    state.nextShareGoal?.let { goal ->
-                        val name = when (goal.achievement) {
-                            LevelAchievement.EXPERT -> R.string.achievement_expert_genitive
-                            LevelAchievement.COLLECTOR -> R.string.achievement_collector_genitive
-                            LevelAchievement.EXPLORER -> R.string.achievement_explorer_genitive
-                            else -> error("Expected a share achievement")
-                        }
-                        Text(stringResource(R.string.game_found_share_goal, stringResource(name),
-                            goal.remainingWords, RussianPlural.words(goal.remainingWords)),
-                            Modifier.fillMaxWidth().testTag("game_found_share_goal"),
-                            style = MaterialTheme.typography.bodyMedium)
-                    }
-                    val countedFound = game.countedFoundCount(state.countMinLength)
-                    Text(stringResource(R.string.game_found_counted, countedFound, RussianPlural.words(countedFound),
-                        state.countMinLength, letterForm(state.countMinLength)),
-                        Modifier.testTag("game_found_counted"),
-                        style = MaterialTheme.typography.bodyMedium)
-                    if (game.allWords.any { it.length < state.countMinLength }) {
-                        Text(stringResource(R.string.game_found_counted_note,
-                            state.countMinLength, letterForm(state.countMinLength)),
-                            Modifier.fillMaxWidth().testTag("game_found_counted_note"),
-                            style = MaterialTheme.typography.bodyMedium)
-                    }
-                    val lastFound = game.found.lastOrNull()
-                    for (row in state.statistics.rows) {
-                        val found = game.found.filter { it.length == row.length }.sorted()
-                        var handledLastFound by rememberSaveable(game.word) { mutableStateOf(lastFound) }
-                        var expanded by rememberSaveable(game.word, row.length) {
-                            mutableStateOf(row.length == lastFound?.length)
-                        }
-                        LaunchedEffect(lastFound) {
-                            if (lastFound != handledLastFound) {
-                                if (row.length == lastFound?.length) expanded = true
-                                handledLastFound = lastFound
-                            }
-                        }
-                        val groupState = stringResource(if (expanded) R.string.game_group_expanded else R.string.game_group_collapsed)
-                        val rowLetterForm = RussianPlural.form(row.length, stringResource(R.string.game_letter_one),
-                            stringResource(R.string.game_letter_few), stringResource(R.string.hint_letter_genitive_many))
-                        val groupTitle = stringResource(R.string.game_found_group,
-                            row.length, rowLetterForm, row.found, row.total)
-                        Column(Modifier.fillMaxWidth()) {
-                            TextButton({ expanded = !expanded }, Modifier.fillMaxWidth()
-                                .testTag("level_found_group_${row.length}").heightIn(min = 48.dp)
-                                .semantics { stateDescription = groupState }, enabled = found.isNotEmpty()) {
-                                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(groupTitle, style = MaterialTheme.typography.titleSmall)
-                                    Text(stringResource(if (expanded) R.string.game_group_close else R.string.game_group_open),
-                                        style = MaterialTheme.typography.labelLarge)
+                    if (current != null) {
+                        Box(Modifier.fillMaxWidth()) {
+                            CampaignTasks(state)
+                            val achievement = state.achievementNotice
+                            if (achievement != null && state.levelComplete == null && state.finaleSummary == null &&
+                                state.explanations.isEmpty() && !state.returnLevels && !state.navigatingNext &&
+                                !achievementObscured && taskPickerPanel == null) {
+                                key(achievement.id) {
+                                    AchievementNoticeOverlay(achievement, Modifier.matchParentSize(),
+                                        onAchievementVisible, onAchievementDismiss, onAchievementStatistics)
                                 }
                             }
-                            if (expanded && found.isNotEmpty()) {
-                                FoundWords(found, Modifier.fillMaxWidth().testTag("game_found_words_${row.length}"),
-                                    highlighted = lastFound)
+                        }
+                        CampaignHint(state, onHint, onChooseTask = {
+                            onAchievementBlocked()
+                            choosingHintTask = true
+                        })
+                        taskPickerPanel?.let { panel ->
+                            HintTaskDialog(panel, enabled = !state.hintLoading,
+                                onDismiss = { choosingHintTask = false }) { taskId ->
+                                onHintTask(taskId)
+                                choosingHintTask = false
                             }
                         }
+                    }
+                    Column(Modifier.fillMaxWidth().testTag("game_found_words"),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         HorizontalDivider()
+                        Text(stringResource(R.string.game_found_summary, game.foundCount, game.total),
+                            Modifier.testTag("game_found_summary").semantics { heading() },
+                            style = MaterialTheme.typography.titleMedium)
+                        state.nextShareGoal?.let { goal ->
+                            val name = when (goal.achievement) {
+                                LevelAchievement.EXPERT -> R.string.achievement_expert_genitive
+                                LevelAchievement.COLLECTOR -> R.string.achievement_collector_genitive
+                                LevelAchievement.EXPLORER -> R.string.achievement_explorer_genitive
+                                else -> error("Expected a share achievement")
+                            }
+                            Text(stringResource(R.string.game_found_share_goal, stringResource(name),
+                                goal.remainingWords, RussianPlural.words(goal.remainingWords)),
+                                Modifier.fillMaxWidth().testTag("game_found_share_goal"),
+                                style = MaterialTheme.typography.bodyMedium)
+                        }
+                        val countedFound = game.countedFoundCount(state.countMinLength)
+                        Text(stringResource(R.string.game_found_counted, countedFound, RussianPlural.words(countedFound),
+                            state.countMinLength, letterForm(state.countMinLength)),
+                            Modifier.testTag("game_found_counted"),
+                            style = MaterialTheme.typography.bodyMedium)
+                        if (game.allWords.any { it.length < state.countMinLength }) {
+                            Text(stringResource(R.string.game_found_counted_note,
+                                state.countMinLength, letterForm(state.countMinLength)),
+                                Modifier.fillMaxWidth().testTag("game_found_counted_note"),
+                                style = MaterialTheme.typography.bodyMedium)
+                        }
+                        val lastFound = game.found.lastOrNull()
+                        for (row in state.statistics.rows) {
+                            val found = game.found.filter { it.length == row.length }.sorted()
+                            var handledLastFound by rememberSaveable(game.word) { mutableStateOf(lastFound) }
+                            var expanded by rememberSaveable(game.word, row.length) {
+                                mutableStateOf(row.length == lastFound?.length)
+                            }
+                            LaunchedEffect(lastFound) {
+                                if (lastFound != handledLastFound) {
+                                    if (row.length == lastFound?.length) expanded = true
+                                    handledLastFound = lastFound
+                                }
+                            }
+                            val groupState = stringResource(if (expanded) R.string.game_group_expanded else R.string.game_group_collapsed)
+                            val rowLetterForm = RussianPlural.form(row.length, stringResource(R.string.game_letter_one),
+                                stringResource(R.string.game_letter_few), stringResource(R.string.hint_letter_genitive_many))
+                            val groupTitle = stringResource(R.string.game_found_group,
+                                row.length, rowLetterForm, row.found, row.total)
+                            Column(Modifier.fillMaxWidth()) {
+                                TextButton({ expanded = !expanded }, Modifier.fillMaxWidth()
+                                    .testTag("level_found_group_${row.length}").heightIn(min = 48.dp)
+                                    .semantics { stateDescription = groupState }, enabled = found.isNotEmpty()) {
+                                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(groupTitle, style = MaterialTheme.typography.titleSmall)
+                                        Text(stringResource(if (expanded) R.string.game_group_close else R.string.game_group_open),
+                                            style = MaterialTheme.typography.labelLarge)
+                                    }
+                                }
+                                if (expanded && found.isNotEmpty()) {
+                                    FoundWords(found, Modifier.fillMaxWidth().testTag("game_found_words_${row.length}"),
+                                        highlighted = lastFound)
+                                }
+                            }
+                            HorizontalDivider()
+                        }
                     }
                 }
             }
+        }
+        if (celebrating) {
+            VictoryFireworks(Modifier.matchParentSize(), onStartVictoryFireworks) { finaleReady = true }
         }
     }
     state.levelComplete?.takeIf { state.finaleSummary == null }?.let { event ->
         LevelCompleteDialog(event.summary, { onCloseLevelComplete(false) }, { onCloseLevelComplete(true) })
     }
-    state.finaleSummary?.let { summary ->
-        WordsDialog(stringResource(R.string.game_finale_title, stringResource(campaignTitle)), { onCloseFinale(false) },
-            background = {
-                if (!state.finaleClosing) VictoryFireworks(onStartVictoryFireworks)
-            }) {
+    state.finaleSummary?.takeIf { showFinale && !celebrating }?.let { summary ->
+        WordsDialog(stringResource(R.string.game_finale_title, stringResource(campaignTitle)), { onCloseFinale(false) }) {
             Column(Modifier.testTag("level_finale_dialog"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CampaignFinaleStatistics(summary, state.finaleAchievements)
                 TextButton({ onCloseFinale(false) }, enabled = !state.finaleClosing) {
@@ -416,7 +426,7 @@ internal fun LevelCompleteDialog(summary: LevelCompleteSummary, onStay: () -> Un
 private fun CampaignHint(state: GameUiState, onHint: () -> Unit, onChooseTask: () -> Unit) {
     val panel = state.hintPanel ?: return
     val cost = panel.cost
-    val changeEnabled = !panel.selectionLocked && !state.hintLoading
+    val changeEnabled = !panel.selectionLocked && !state.hintLoading && state.finaleSummary == null
     Well(Modifier.testTag("game_hint").semantics { liveRegion = LiveRegionMode.Polite }) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val heading: @Composable () -> Unit = {

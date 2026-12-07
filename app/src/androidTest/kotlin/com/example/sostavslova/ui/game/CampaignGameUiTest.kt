@@ -19,6 +19,10 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.sostavslova.core.*
 import com.example.sostavslova.ui.assertTextLayoutFits
 import com.example.sostavslova.ui.theme.WordsTheme
@@ -561,16 +565,18 @@ class CampaignGameUiTest {
         val actions = mutableListOf<Boolean>()
         var fireworksPending = false
         var savingDismissal = false
+        var fireworksStarts = 0
         val fireworks = compose.onNodeWithTag("game_victory_fireworks", useUnmergedTree = true)
         val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
         restoration.setContent {
             WordsTheme {
-                GameScreen(state.value.withHintPanel(), {}, {}, {}, {}, onCloseFinale = { toLevels ->
+                GameScreen(state.value.withHintPanel(), {}, {}, {}, {}, notice = awardMessage(1, false), onCloseFinale = { toLevels ->
                     actions.add(toLevels)
                     state.value = if (savingDismissal) state.value.copy(finaleClosing = true)
                     else state.value.copy(finaleSummary = null, achievementNotice = null)
                 }, onStartVictoryFireworks = {
                     val pending = fireworksPending
+                    if (pending) fireworksStarts++
                     fireworksPending = false
                     pending
                 })
@@ -606,7 +612,6 @@ class CampaignGameUiTest {
                 fireworksPending = true
                 state.value = state.value.copy(finaleSummary = summary)
             }
-            // Окно диалога подключается к Android отдельно от кадра экрана игры.
             compose.waitUntil(5_000) {
                 compose.mainClock.advanceTimeByFrame()
                 compose.runOnIdle { !fireworksPending }
@@ -619,14 +624,24 @@ class CampaignGameUiTest {
         }
 
         showNewFinale()
-        fireworks.assertExists()
-        compose.mainClock.advanceTimeBy(3_000)
+        fireworks.assertIsDisplayed()
+        compose.onNodeWithTag("level_finale_dialog").assertDoesNotExist()
+        compose.onNodeWithTag("game_submit").assertIsNotEnabled()
+        compose.onNodeWithTag("game_hint_task_change").assertIsNotEnabled()
+        compose.onNodeWithTag("game_banner").assertDoesNotExist()
+        compose.onNodeWithTag("game_achievement_card").assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(1_600)
+        compose.runOnIdle { state.value = state.value.copy(finaleAchievements = 35, achievementNotice = achievement) }
+        compose.mainClock.advanceTimeBy(1_200)
+        fireworks.assertIsDisplayed()
+        compose.onNodeWithTag("level_finale_dialog").assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(240)
         fireworks.assertDoesNotExist()
-        compose.onNodeWithTag("level_finale_dialog").assertExists()
-        closeFinale()
-
-        showNewFinale()
-        fireworks.assertExists()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("level_finale_dialog").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Достижений получено: 35").assertExists()
+        compose.runOnIdle { assertEquals(1, fireworksStarts) }
         compose.runOnIdle { savingDismissal = true }
         closeFinale()
         compose.onNodeWithTag("level_finale_dialog").assertExists()
@@ -650,6 +665,42 @@ class CampaignGameUiTest {
         compose.onNodeWithTag("level_finale_dialog").assertExists()
         fireworks.assertDoesNotExist()
         compose.runOnIdle { assertFalse(fireworksPending) }
+    }
+
+    @Test fun stoppingWhileFireworksPlayKeepsFinaleWithoutReplayingAnimation() {
+        val state = mutableStateOf(initial)
+        val owner = object : LifecycleOwner {
+            val registry = LifecycleRegistry(this)
+            override val lifecycle: Lifecycle get() = registry
+        }
+        var pending = true
+        var starts = 0
+        compose.runOnUiThread { owner.registry.currentState = Lifecycle.State.RESUMED }
+        compose.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                WordsTheme {
+                    GameScreen(state.value, {}, {}, {}, {}, onStartVictoryFireworks = {
+                        starts++
+                        pending.also { pending = false }
+                    })
+                }
+            }
+        }
+        val fireworks = compose.onNodeWithTag("game_victory_fireworks", useUnmergedTree = true)
+        val finale = compose.onNodeWithTag("level_finale_dialog")
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { state.value = state.value.copy(finaleSummary = CampaignSummary(1, 1, 1, 1, 1, 0, 0)) }
+        compose.mainClock.advanceTimeBy(96)
+        fireworks.assertIsDisplayed()
+        finale.assertDoesNotExist()
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.CREATED }
+        compose.mainClock.advanceTimeByFrame()
+        fireworks.assertDoesNotExist()
+        compose.runOnIdle { owner.registry.currentState = Lifecycle.State.RESUMED }
+        compose.mainClock.autoAdvance = true
+        finale.assertIsDisplayed()
+        fireworks.assertDoesNotExist()
+        compose.runOnIdle { assertEquals(1, starts) }
     }
 
     @Test fun paidActionShowsBalanceAfterPurchase() {

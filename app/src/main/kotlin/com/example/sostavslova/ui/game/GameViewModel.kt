@@ -401,7 +401,7 @@ class GameViewModel internal constructor(
     }
 
     fun onInputChanged(raw: String) {
-        if (!context.acceptsActions) return
+        if (!context.acceptsActions || uiState.value.finaleSummary != null) return
         // Правильный ответ не длиннее исходника (≤ MAX_WORD_LENGTH), поэтому
         // произвольный ввод не обрезаем: скрытая потеря последних символов недопустима.
         mutableState.update { it.copy(input = raw, message = null) }

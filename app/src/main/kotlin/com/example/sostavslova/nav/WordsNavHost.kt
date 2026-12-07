@@ -13,6 +13,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import com.example.sostavslova.R
@@ -85,7 +86,8 @@ internal fun WordsNavHost(
                 }
                 return@composable
             }
-            GameRoute(context, session.context.riddlesRepository, canNavigate, onOpenLevel = { number ->
+            val currentEntry by navController.currentBackStackEntryAsState()
+            GameRoute(context, session.context.riddlesRepository, canNavigate, currentEntry == entry, onOpenLevel = { number ->
                 if (canLeave(entry)) {
                     navController.navigate(Destination.level(campaignKey, number)) {
                         popUpTo(entry.destination.id) { inclusive = true }

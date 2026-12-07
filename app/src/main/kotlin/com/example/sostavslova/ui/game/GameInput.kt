@@ -61,13 +61,14 @@ internal fun GameInput(
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val keyboardMode = state.inputMode == InputMode.KEYBOARD
+    val finalePending = state.finaleSummary != null
     var inputLaidOut by remember(keyboardMode) { mutableStateOf(false) }
     val entered = stringResource(R.string.game_input_entered, state.input)
-    LaunchedEffect(keyboardMode, inputLaidOut) {
+    LaunchedEffect(keyboardMode, inputLaidOut, finalePending) {
         if (keyboardMode) {
             // WordInputRow subcomposes the field during layout; its focus target
             // must be attached before requesting focus, including after recreation.
-            if (inputLaidOut) {
+            if (inputLaidOut && !finalePending) {
                 focus.requestFocus()
                 keyboard?.show()
             }
@@ -96,7 +97,7 @@ internal fun GameInput(
                     focus.requestFocus()
                     keyboard?.show()
                 }, enabled = state.canPlay,
-                inputEnabled = !state.loading && !state.returnLevels && !state.navigatingNext,
+                inputEnabled = !state.loading && !state.returnLevels && !state.navigatingNext && !finalePending,
                 maxLength = null, focusRequester = focus,
                 inputModifier = Modifier.testTag("game_input").onGloballyPositioned { inputLaidOut = true }.semantics {
                     liveRegion = LiveRegionMode.Polite

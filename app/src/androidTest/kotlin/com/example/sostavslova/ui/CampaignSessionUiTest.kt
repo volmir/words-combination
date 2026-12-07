@@ -286,8 +286,44 @@ class CampaignSessionUiTest {
         fixture.progress.setInputMode(InputMode.KEYBOARD)
         val restoration = mount(fixture)
         openFirstLevel()
-        compose.onNodeWithTag("game_input").performScrollTo().performTextReplacement("кот")
-        compose.onNodeWithTag("game_submit").performScrollTo().performClick()
+        val fireworks = compose.onNodeWithTag("game_victory_fireworks", useUnmergedTree = true)
+        val finale = compose.onNodeWithTag("level_finale_dialog")
+        fun submitVictory() {
+            compose.onNodeWithTag("game_input").performScrollTo().performTextReplacement("кот")
+            compose.mainClock.autoAdvance = false
+            compose.onNodeWithTag("game_submit").performScrollTo().performClick()
+        }
+        fun awaitFireworks() {
+            compose.waitUntil(10_000) {
+                compose.mainClock.advanceTimeByFrame()
+                compose.onAllNodesWithTag("game_victory_fireworks", useUnmergedTree = true)
+                    .fetchSemanticsNodes().isNotEmpty()
+            }
+            fireworks.assertIsDisplayed()
+            finale.assertDoesNotExist()
+            compose.onNodeWithTag("game_input").assertIsNotEnabled()
+            compose.onNodeWithTag("game_submit").assertIsNotEnabled()
+        }
+        fun assertNoFinale() {
+            fireworks.assertDoesNotExist()
+            finale.assertDoesNotExist()
+        }
+
+        fixture.pauseNormalFinale.set(true)
+        submitVictory()
+        try {
+            eventually { fixture.normalFinaleWritten.await() }
+            compose.mainClock.advanceTimeBy(3_200)
+            assertNoFinale()
+        } finally {
+            fixture.releaseNormalFinale.complete(Unit)
+        }
+        awaitFireworks()
+        assertTrue(fixture.progress.observeCampaignProgress(NORMAL).first().finaleReached)
+        assertFalse(fixture.progress.observeCampaignProgress(NORMAL).first().finaleShown)
+        compose.mainClock.advanceTimeBy(3_040)
+        fireworks.assertDoesNotExist()
+        compose.mainClock.autoAdvance = true
         awaitTag("level_finale_dialog")
         compose.onNodeWithText("Кампания «Обычная» пройдена").assertIsDisplayed()
 
@@ -302,12 +338,33 @@ class CampaignSessionUiTest {
         }
         compose.onNodeWithTag("level_finale_dialog").assertDoesNotExist()
 
+        suspend fun resetNormalAndOpenLevel() {
+            compose.runOnIdle { back.onBackPressed() }
+            awaitTag("level_card_1")
+            fixture.progress.resetCampaignProgress(NORMAL)
+            openFirstLevel()
+        }
+        resetNormalAndOpenLevel()
+        submitVictory()
+        awaitFireworks()
+        compose.runOnIdle { back.onBackPressed() }
+        compose.mainClock.advanceTimeBy(3_200)
+        compose.mainClock.autoAdvance = true
+        awaitTag("level_card_1")
+        assertNoFinale()
+        openFirstLevel()
+        assertNoFinale()
+
+        resetNormalAndOpenLevel()
+        submitVictory()
+        awaitFireworks()
         fixture.selection.select(SHORT.campaignKey)
         assertEquals(SHORT, fixture.idle().context.progressSlot)
+        compose.mainClock.advanceTimeBy(3_200)
+        compose.mainClock.autoAdvance = true
         awaitTag("level_card_1")
         openFirstLevel()
-        compose.onNodeWithTag("level_finale_dialog").assertDoesNotExist()
-        compose.onNodeWithTag("game_victory_fireworks", useUnmergedTree = true).assertDoesNotExist()
+        assertNoFinale()
         compose.onNodeWithTag("app_menu").performClick()
         compose.onNodeWithText("Статистика").performClick()
         awaitTag("stats_summary")
