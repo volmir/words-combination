@@ -1,0 +1,602 @@
+{
+  "countMinLength": 4,
+  "introductions": [
+    {
+      "levelNumber": 1,
+      "taskId": "l01-t1",
+      "type": "T1"
+    },
+    {
+      "levelNumber": 2,
+      "taskId": "l02-t3",
+      "type": "T3"
+    },
+    {
+      "levelNumber": 3,
+      "taskId": "l03-t2",
+      "type": "T2"
+    },
+    {
+      "levelNumber": 5,
+      "taskId": "l05-t4",
+      "type": "T4"
+    },
+    {
+      "levelNumber": 10,
+      "taskId": "l10-t6",
+      "type": "T6"
+    },
+    {
+      "levelNumber": 11,
+      "taskId": "l11-t5",
+      "type": "T5"
+    },
+    {
+      "levelNumber": 12,
+      "taskId": "l12-bal-d02-t7",
+      "type": "T7"
+    }
+  ],
+  "levels": [
+    {
+      "excludedHintTargets": [
+        "чемпион"
+      ],
+      "initialHintBudget": 5,
+      "number": 1,
+      "requiredStars": 1,
+      "tasks": [
+        {
+          "id": "l01-t1",
+          "n": 9,
+          "type": "T1"
+        }
+      ],
+      "word": "чемпионство"
+    },
+    {
+      "excludedHintTargets": [],
+      "initialHintBudget": 5,
+      "number": 2,
+      "requiredStars": 2,
+      "tasks": [
+        {
+          "id": "l02-t1",
+          "n": 10,
+          "type": "T1"
+        },
+        {
+          "excludedWords": [],
+          "hintTarget": "граница",
+          "id": "l02-t3",
+          "minLength": 6,
+          "type": "T3"
+        }
+      ],
+      "word": "вегетарианец"
+    },
+    {
+      "excludedHintTargets": [],
+      "initialHintBudget": 5,
+      "number": 3,
+      "requiredStars": 2,
+      "tasks": [
+        {
+          "id": "l03-t1",
+          "n": 11,
+          "type": "T1"
+        },
+        {
+          "id": "l03-t2",
+          "letter": "к",
+          "n": 3,
+          "type": "T2"
+        }
+      ],
+      "word": "аккумулятор"
+    },
+    {
+      "excludedHintTargets": [
+        "благо"
+      ],
+      "initialHintBudget": 5,
+      "number": 4,
+      "requiredStars": 2,
+      "tasks": [
+        {
+          "id": "l04-t1",
+          "n": 12,
+          "type": "T1"
+        },
+        {
+          "id": "l04-t2",
+          "letter": "с",
+          "n": 3,
+          "type": "T2"
+        }
+      ],
+      "word": "благословение"
+    },
+    {
+      "excludedHintTargets": [
+        "благо",
+        "разум"
+      ],
+      "initialHintBudget": 5,
+      "number": 5,
+      "requiredStars": 3,
+      "tasks": [
+        {
+          "id": "l05-bal-d02-t1",
+          "n": 11,
+          "type": "T1"
+        },
+        {
+          "id": "l05-bal-d02-t2",
+          "letter": "а",
+          "n": 2,
+          "type": "T2"
+        },
+        {
+          "id": "l05-t4",
+          "targets": [
+            "бумага"
+          ],
+          "type": "T4"
+        }
+      ],
+      "word": "благоразумие"
+    },
+    {
+      "excludedHintTargets": [
+        "суд"
+      ],
+      "initialHintBudget": 4,
+      "number": 6,
+      "requiredStars": 3,
+      "tasks": [
+        {
+          "id": "l06-t1",
+          "n": 14,
+          "type": "T1"
+        },
+        {
+          "excludedWords": [],
+          "hintTarget": "абсурд",
+          "id": "l06-t3",
+          "minLength": 6,
+          "type": "T3"
+        },
+        {
+          "id": "l06-t4",
+          "targets": [
+            "автобус"
+          ],
+          "type": "T4"
+        }
+      ],
+      "word": "безрассудство"
+    },
+    {
+      "excludedHintTargets": [
+        "астрал",
+        "журнал",
+        "журналист",
+        "журналистка"
+      ],
+      "initialHintBudget": 4,
+      "number": 7,
+      "requiredStars": 3,
+      "tasks": [
+        {
+          "id": "l07-t1",
+          "n": 15,
+          "type": "T1"
+        },
+        {
+          "id": "l07-t2",
+          "letter": "с",
+          "n": 4,
+          "type": "T2"
+        },
+        {
+          "excludedWords": [],
+          "hintTarget": "картина",
+          "id": "l07-t3",
+          "minLength": 6,
+          "type": "T3"
+        }
+      ],
+      "word": "журналистика"
+    },
+    {
+      "excludedHintTargets": [],
+      "initialHintBudget": 4,
+      "number": 8,
+      "requiredStars": 3,
+      "tasks": [
+        {
+          "id": "l08-t1",
+          "n": 16,
+          "type": "T1"
+        },
+        {
+          "excludedWords": [],
+          "hintTarget": "правило",
+          "id": "l08-bal-d02-t3",
+          "minLength": 7,
+          "type": "T3"
+        },
+        {
+          "id": "l08-t4",
+          "targets": [
+            "дерево",
+            "поезд"
+          ],
+          "type": "T4"
+        }
+      ],
+      "word": "поздравление"
+    },
+    {
+      "excludedHintTargets": [
+        "благо",
+        "дар"
+      ],
+      "initialHintBudget": 4,
+      "number": 9,
+      "requiredStars": 4,
+      "tasks": [
+        {
+          "id": "l09-t1",
+          "n": 17,
+          "type": "T1"
+        },
+        {
+          "id": "l09-t2",
+          "letter": "б",
+          "n": 5,
+          "type": "T2"
+        },
+        {
+          "excludedWords": [],
+          "hintTarget": "гордость",
+          "id": "l09-t3",
+          "minLength": 7,
+          "type": "T3"
+        },
+        {
+          "id": "l09-t4",
+          "targets": [
+            "работа"
+          ],
+          "type": "T4"
+        }
+      ],
+      "word": "благодарность"
+    },
+    {
+      "excludedHintTargets": [
+        "кит",
+        "кот",
+        "рак",
+        "ротан"
+      ],
+      "initialHintBudget": 4,
+      "number": 10,
+      "requiredStars": 3,
+      "tasks": [
+        {
+          "id": "l10-bal-d02-t1",
+          "n": 16,
+          "type": "T1"
+        },
+        {
+          "id": "l10-t4",
+          "targets": [
+            "утро"
+          ],
+          "type": "T4"
+        },
+        {
+          "category": "animals",
+          "id": "l10-t6",
+          "n": 2,
+          "type": "T6",
+          "words": [
+            "енот",
+            "капуцин",
+            "карп",
+            "кета",
+            "крот",
+            "куница",
+            "курица",
+            "нерка",
+            "нерпа",
+            "норка",
+            "паук",
+            "питон",
+            "пони",
+            "птица",
+            "тапир",
+            "тукан",
+            "тунец",
+            "тупик",
+            "тур",
+            "утенок",
+            "утка"
+          ]
+        }
+      ],
+      "word": "пуэрториканец"
+    },
+    {
+      "excludedHintTargets": [
+        "под"
+      ],
+      "initialHintBudget": 3,
+      "number": 11,
+      "requiredStars": 4,
+      "tasks": [
+        {
+          "id": "l11-t1",
+          "n": 19,
+          "type": "T1"
+        },
+        {
+          "excludedWords": [],
+          "hintTarget": "постель",
+          "id": "l11-t3",
+          "minLength": 7,
+          "type": "T3"
+        },
+        {
+          "id": "l11-t4",
+          "targets": [
+            "отель",
+            "десерт"
+          ],
+          "type": "T4"
+        },
+        {
+          "ending": "ок",
+          "id": "l11-t5",
+          "minLength": 5,
+          "type": "T5"
+        }
+      ],
+      "word": "подстрекатель"
+    },
+    {
+      "excludedHintTargets": [
+        "проблема"
+      ],
+      "initialHintBudget": 3,
+      "number": 12,
+      "requiredStars": 5,
+      "tasks": [
+        {
+          "id": "l12-bal-d02-t1",
+          "n": 17,
+          "type": "T1"
+        },
+        {
+          "excludedWords": [
+            "проблема"
+          ],
+          "hintTarget": "километр",
+          "id": "l12-t3-bal03",
+          "minLength": 8,
+          "type": "T3"
+        },
+        {
+          "id": "l12-t4-bal03",
+          "targets": [
+            "ракета",
+            "билет"
+          ],
+          "type": "T4"
+        },
+        {
+          "ending": "лка",
+          "id": "l12-bal-d02-t5",
+          "minLength": 5,
+          "type": "T5"
+        },
+        {
+          "id": "l12-bal-d02-t7",
+          "letter": "п",
+          "n": 6,
+          "type": "T7"
+        }
+      ],
+      "word": "проблематика"
+    },
+    {
+      "excludedHintTargets": [
+        "склад"
+      ],
+      "initialHintBudget": 3,
+      "number": 13,
+      "requiredStars": 5,
+      "tasks": [
+        {
+          "id": "l13-bal-d02-t1",
+          "n": 18,
+          "type": "T1"
+        },
+        {
+          "id": "l13-bal-d02-t2",
+          "letter": "с",
+          "n": 5,
+          "type": "T2"
+        },
+        {
+          "excludedWords": [],
+          "hintTarget": "ровесник",
+          "id": "l13-t3",
+          "minLength": 8,
+          "type": "T3"
+        },
+        {
+          "id": "l13-t4",
+          "targets": [
+            "ковер",
+            "весна"
+          ],
+          "type": "T4"
+        },
+        {
+          "ending": "ан",
+          "id": "l13-bal-d02-t5",
+          "minLength": 5,
+          "type": "T5"
+        }
+      ],
+      "word": "складирование"
+    },
+    {
+      "excludedHintTargets": [
+        "артистка",
+        "кантор",
+        "контра",
+        "таксатор"
+      ],
+      "initialHintBudget": 3,
+      "number": 14,
+      "requiredStars": 4,
+      "tasks": [
+        {
+          "id": "l14-bal-d02-t1",
+          "n": 17,
+          "type": "T1"
+        },
+        {
+          "id": "l14-bal-d02-t4",
+          "targets": [
+            "стадион",
+            "банк"
+          ],
+          "type": "T4"
+        },
+        {
+          "ending": "на",
+          "id": "l14-bal-d02-t5",
+          "minLength": 6,
+          "type": "T5"
+        },
+        {
+          "category": "professions",
+          "id": "l14-bal-d02-t6",
+          "n": 1,
+          "type": "T6",
+          "words": [
+            "акробат",
+            "актриса",
+            "артист",
+            "банкир",
+            "бард",
+            "бариста",
+            "баритон",
+            "батрак",
+            "бортник",
+            "ботаник",
+            "дантист",
+            "диакон",
+            "диктор",
+            "канонир",
+            "каратист",
+            "радист",
+            "санитар",
+            "танкист"
+          ]
+        }
+      ],
+      "word": "контрабандист"
+    },
+    {
+      "excludedHintTargets": [
+        "документ"
+      ],
+      "initialHintBudget": 4,
+      "number": 15,
+      "requiredStars": 5,
+      "tasks": [
+        {
+          "id": "l15-bal-d02-t1",
+          "n": 18,
+          "type": "T1"
+        },
+        {
+          "excludedWords": [
+            "документ"
+          ],
+          "hintTarget": "антитело",
+          "id": "l15-t3-bal03",
+          "minLength": 8,
+          "type": "T3"
+        },
+        {
+          "id": "l15-t4",
+          "targets": [
+            "монета",
+            "лимонад"
+          ],
+          "type": "T4"
+        },
+        {
+          "ending": "ет",
+          "id": "l15-bal-d02-t5",
+          "minLength": 5,
+          "type": "T5"
+        },
+        {
+          "id": "l15-bal-d02-t7",
+          "letter": "с",
+          "n": 7,
+          "type": "T7"
+        }
+      ],
+      "word": "документалист"
+    }
+  ],
+  "stages": [
+    {
+      "firstLevel": 1,
+      "lastLevel": 3,
+      "number": 1,
+      "titleKey": "stage_warmup"
+    },
+    {
+      "firstLevel": 4,
+      "lastLevel": 5,
+      "number": 2,
+      "titleKey": "stage_initial"
+    },
+    {
+      "firstLevel": 6,
+      "lastLevel": 8,
+      "number": 3,
+      "titleKey": "stage_long"
+    },
+    {
+      "firstLevel": 9,
+      "lastLevel": 10,
+      "number": 4,
+      "titleKey": "stage_riddles"
+    },
+    {
+      "firstLevel": 11,
+      "lastLevel": 13,
+      "number": 5,
+      "titleKey": "stage_endings"
+    },
+    {
+      "firstLevel": 14,
+      "lastLevel": 15,
+      "number": 6,
+      "titleKey": "stage_master"
+    }
+  ],
+  "version": 2
+}
