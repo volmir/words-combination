@@ -108,7 +108,7 @@ internal fun WordsNavHost(
             }
         }
         composable(Destination.Rules.route) { RulesScreen(selected.installed) }
-        composable(Destination.About.route) { AboutScreen() }
+        composable(Destination.About.route) { AboutScreen(selected.installed) }
     }
     BackHandler(enabled = !enabled) { }
 }

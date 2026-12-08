@@ -140,8 +140,16 @@ fun RulesScreen(campaigns: List<CampaignDescriptor> = emptyList()) {
                         }
                     }
                 }
-                Text(stringResource(R.string.rules_achievements_note, AchievementRules.GIANT_LENGTH),
-                    Modifier.testTag("rules_achievements_note"), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    stringResource(
+                        R.string.rules_achievements_note,
+                        AchievementRules.GIANT_AVAILABLE_COUNT,
+                        RussianPlural.words(AchievementRules.GIANT_AVAILABLE_COUNT),
+                        AchievementRules.GIANT_LENGTH,
+                    ),
+                    Modifier.testTag("rules_achievements_note"),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
             }
 
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -213,7 +221,7 @@ private fun RulesCampaignRow(
 }
 
 @Composable
-fun AboutScreen() {
+fun AboutScreen(campaigns: List<CampaignDescriptor> = emptyList()) {
     val container = appContainer()
     val wordRepo = container.wordRepository
     var wordCount by remember { mutableStateOf<Int?>(null) }
@@ -244,8 +252,14 @@ fun AboutScreen() {
                 style = MaterialTheme.typography.titleLarge,
             )
 
+            val description = stringResource(R.string.about_description)
+            val summary = if (campaigns.isNotEmpty()) {
+                stringResource(R.string.about_campaigns_summary, campaigns.size, campaigns.sumOf { it.levelCount })
+            } else {
+                null
+            }
             Text(
-                stringResource(R.string.about_description),
+                listOfNotNull(description, summary).joinToString(" "),
                 style = MaterialTheme.typography.bodyLarge,
             )
 

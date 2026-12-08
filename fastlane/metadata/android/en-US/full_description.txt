@@ -1,19 +1,9 @@
-Words Combination («Составь слова») is an offline Russian-language word game. Make new words using the letters of a longer word, complete challenges and collect stars.
+Words Combination («Составь слова») is an offline Android word game with a Russian interface and dictionary. Use the letters of a long word to make new words, solve riddles, and find words with a given length, letter, ending, or theme.
 
-Features:
-- 15 levels grouped into six stages
-- 49 challenges with different goals: word length, required letters, endings, riddles and more
-- Step-by-step letter hints purchased with earned in-game units, not real money
-- Local saving of words, level progress, stars, achievements and hints
-- Eight types of level achievements, depending on available words and challenges
-- Tap letter tiles, shuffle letters or switch to keyboard input
-- Level completion results and animated stars
-- Compact hints with task switching; familiar words and unseen targets take priority (repeats are possible once new targets run out)
-- Dark theme follows the system; Start Over resets progress
-- System phone-to-phone progress transfer on Android 12+, with no cloud backup; transfer is disabled on Android 7–11
-- No play-time tracking
-- No account, advertising, analytics or internet connection required
+The three campaigns have 45 levels and 138 challenges in total. Short has 10 levels, Normal has 15, and Long has 20. Each has its own starting words, challenges, and pace. Switch campaigns from the menu. Found words, stars, achievements, and hints are saved separately, and each campaign can be reset on its own.
 
-The interface and dictionary are currently in Russian. You can play entirely offline.
+Earn one star per completed challenge and collect every star in a level to advance. Collect every star in a campaign to unlock its finale and Master status. Revisit completed levels to find more words and earn optional rewards. There are seven types of level achievements, with availability based on the words in each level.
 
-Gameplay data is stored on your device. The project's privacy policy explains local storage and deletion.
+Letter hints reveal the answer step by step and use your in-game hint balance. Revealing the first letter of a riddle answer is free. Tap letter tiles or use the keyboard, shuffle the letters, and play in light or dark mode based on your system settings.
+
+The game works without internet access, accounts, ads, analytics, or play-time tracking. Game data stays on your device. On Android 12 or later, you can use the system's phone-to-phone transfer for your save. Cloud backup is disabled, and transfer is disabled on Android 7–11.

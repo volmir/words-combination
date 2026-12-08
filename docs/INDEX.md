@@ -18,6 +18,7 @@
 | `PROJECT_STATUS.md` | действует | — |
 | `release_preparation/REL2-UI01.md` | проверка первого запуска и восстановления кампании | — |
 | `release_preparation/REL2-UI02.md` | таблица кампаний в правилах и проверка на Android | — |
+| `release_preparation/REL2-DOC01.md` | сверка справки, документации и Fastlane с BAL-P02 | — |
 | `campaign_balance/BAL-P02.md` | действует (установленный пакет трёх кампаний) | — |
 | `multi_campaign/INSTALLED.md` | история (установка MC-I02) | `campaign_balance/BAL-P02.md` |
 | `campaign_balance/BAL-A01.md` | аудит установленного базиса 45 уровней, таблица и SHA | — |
@@ -71,7 +72,7 @@
 | `FDROID_MAIN_INTEGRATION.md` | отчёт переноса проверенного процесса в main | — |
 | `fdroiddata/FDROID_RELEASE_111_REPORT.md`, `fdroiddata/RELEASE_111_EVIDENCE.json` | отчёт FDROID-RELEASE-111 | — |
 | `FDROID_FIX_110_REPORT.md` | история (диагностика 1.1.0) | `fdroiddata/FDROID_RELEASE_111_REPORT.md` |
-| `RELEASE_CHECKLIST_1_1.md` | действует (ручная приёмка релиза 1.1.0 на устройстве) | — |
+| `RELEASE_CHECKLIST_1_1.md` | история (ручной чек-лист 1.1.0) | `QA_CHECKLIST.md` |
 | `RELEASE_1_1_TEST_EVIDENCE.md` | действует (instrumented-проверки STAB-06 на API 24/36, история падений и внешний gate) | — |
 | `GOLD_03A_REPORT.md` | история (удаление контрольного списка GOLD-03A) | `SPEC.md` |
 | `DATA_03_REPORT.md` | история (чистка словаря DATA-03) | `SPEC.md` |
@@ -88,7 +89,7 @@
 | `KNOWN_WORDS.md` | действует | — |
 | `CAMPAIGN_VALIDATION.md` | действует (gate GEN-04) | — |
 | `PLAY_TIME_QA.md` | история (учёт времени удалён) | `SPEC.md` §6 |
-| `QA_CHECKLIST.md` | действует | — |
+| `QA_CHECKLIST.md` | действует (BAL-P02; протокол QA-01 сохранён как история) | — |
 | `PRIVACY_POLICY.md` | юридический | — |
 | `PRIVACY_PUBLICATION_AUDIT.md` | юридический | — |
 | `PRIVACY_GIT_PUBLICATION.md` | юридический | — |

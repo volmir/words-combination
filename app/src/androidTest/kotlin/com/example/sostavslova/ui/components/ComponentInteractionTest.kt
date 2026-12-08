@@ -9,12 +9,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.example.sostavslova.BuildConfig
 import com.example.sostavslova.R
 import com.example.sostavslova.core.LengthStat
 import com.example.sostavslova.core.Statistics
+import com.example.sostavslova.di.AppContainer
 import com.example.sostavslova.nav.Destination
 import com.example.sostavslova.ui.theme.WordsTheme
 import com.example.sostavslova.ui.screens.AboutScreen
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -94,12 +98,25 @@ class ComponentInteractionTest {
 
     @Test
     fun aboutShowsAttributionLicenseAndChangesAtNativeFont() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val descriptors = runBlocking { AppContainer(context).campaignRegistry.catalog().descriptors }
         compose.setContent {
-            WordsTheme { AboutScreen() }
+            WordsTheme { AboutScreen(descriptors) }
         }
+        compose.onNodeWithText("Кампаний — 3, уровней — 45.", substring = true).assertIsDisplayed()
+        val wordCount = hasTestTag("about_word_count") and hasText("Всего в базе игры: 19856 слов")
+        compose.waitUntil(5_000) { compose.onAllNodes(wordCount).fetchSemanticsNodes().size == 1 }
+        compose.onNode(wordCount).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("about_version").performScrollTo()
+            .assertTextEquals(context.getString(R.string.about_version, BuildConfig.VERSION_NAME))
         compose.onNodeWithText("Авторы — участники русского Викисловаря", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Kaikki.org / Wiktextract", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("офлайн-игра", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Прогресс в каждой кампании сохраняется отдельно", substring = true)
+            .performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("CC BY-SA 4.0", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Собственные загадки кампаний распространяются по CC0-1.0", substring = true)
+            .performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Словарные толкования и литературные примеры исключены", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Программный код").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("лицензии MIT", substring = true).performScrollTo().assertIsDisplayed()

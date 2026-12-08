@@ -108,7 +108,11 @@ class RulesScreenTest {
         }
         val note = compose.onNodeWithTag("rules_achievements_note")
         assertTrue(note.getUnclippedBoundsInRoot().top >= previousBottom)
-        note.assertTextEquals(context.getString(R.string.rules_achievements_note, AchievementRules.GIANT_LENGTH))
+        note.assertTextEquals(
+            "Каждый вид награды можно получить один раз на каждом уровне. " +
+                "Полученные награды сохраняются до сброса кампании. Доступность зависит от словаря уровня. " +
+                "Например, для «Гиганта мысли» в нём должно быть хотя бы 2 слова от 9 букв.",
+        )
         val legend = compose.onNodeWithText(context.getString(R.string.rules_colors_title))
         assertTrue(legend.getUnclippedBoundsInRoot().top >= note.getUnclippedBoundsInRoot().bottom)
         expected.forEach { (achievement, _, _) ->
@@ -205,7 +209,8 @@ class RulesScreenTest {
         assertAllTasksRequired()
         compose.onNodeWithTag("rules_item_6").performScrollTo().assertTextEquals(
             "6. Этапы служат для группировки уровней на карте. " +
-                "Финал и статус «Мастер» открываются за все звёзды выбранной кампании.",
+                "Финал и статус «Мастер» открываются за все звёзды выбранной кампании. " +
+                "Салют появляется при завершении кампании, если включены анимации.",
         )
         val headers = listOf("Кампания", "Уровней", "Заданий")
         for (header in headers) {
