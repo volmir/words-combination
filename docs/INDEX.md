@@ -19,6 +19,8 @@
 | `release_preparation/REL2-UI01.md` | проверка первого запуска и восстановления кампании | — |
 | `release_preparation/REL2-UI02.md` | таблица кампаний в правилах и проверка на Android | — |
 | `release_preparation/REL2-DOC01.md` | сверка справки, документации и Fastlane с BAL-P02 | — |
+| `release_preparation/REL2-VER01.md` | проверка версии 1.2.0 и релизных текстов | — |
+| `release_preparation/RELEASE_NOTES_1_2_0.md` | заметки для будущего выпуска GitHub | — |
 | `campaign_balance/BAL-P02.md` | действует (установленный пакет трёх кампаний) | — |
 | `multi_campaign/INSTALLED.md` | история (установка MC-I02) | `campaign_balance/BAL-P02.md` |
 | `campaign_balance/BAL-A01.md` | аудит установленного базиса 45 уровней, таблица и SHA | — |
