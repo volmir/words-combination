@@ -42,12 +42,12 @@ data class CampaignSelectionState(
 
 class CampaignSelectionCoordinator internal constructor(
     scope: CoroutineScope,
-    private val loadInstalled: suspend () -> List<CampaignDescriptor>,
+    private val loadCatalog: suspend () -> CampaignCatalog,
     private val loadContext: suspend (String) -> CampaignContext,
     private val progress: ProgressRepository,
 ) {
     internal constructor(scope: CoroutineScope, registry: CampaignRegistry, progress: ProgressRepository) :
-        this(scope, { registry.catalog().descriptors }, registry::context, progress)
+        this(scope, registry::catalog, registry::context, progress)
 
     private sealed interface Request {
         data object Restore : Request
@@ -133,9 +133,12 @@ class CampaignSelectionCoordinator internal constructor(
         var key = (request as? Request.Select)?.key
         var errorMessage = R.string.campaign_selection_load_error
         try {
-            val installed = loadInstalled()
+            val catalog = loadCatalog()
+            val installed = catalog.descriptors
             synchronized(lock) { mutableState.value = state.value.copy(installed = installed) }
-            val restored = if (request == Request.Restore) progress.observeCampaignSelection().first() else null
+            val restored = if (request == Request.Restore) {
+                progress.observeCampaignSelection(catalog.defaultKey).first()
+            } else null
             val target = when (request) {
                 Request.Restore -> requireNotNull(restored).key
                 is Request.Select -> request.key
@@ -157,7 +160,10 @@ class CampaignSelectionCoordinator internal constructor(
             }
             errorMessage = R.string.campaign_selection_load_error
             val context = loadContext(target)
-            progress.migrateCampaign(context.campaign, context.wordRepository.requireIndex(), context.progressSlot)
+            progress.migrateCampaign(
+                context.campaign, context.wordRepository.requireIndex(), context.progressSlot,
+                rememberDefaultSelection = request == Request.Restore && target == catalog.defaultKey,
+            )
             // После commit публикация не зависит от отмены вызывающей стороны.
             withContext(NonCancellable) {
                 val selection = if (request is Request.Select) {

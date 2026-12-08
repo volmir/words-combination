@@ -420,7 +420,9 @@ def derived_manifest(context):
 def runtime_catalog(manifest):
     if 'campaigns' in manifest:
         entries = manifest['campaigns']
+        default_key = 'short10'
     else:
+        default_key = 'normal15'
         campaign, riddles = manifest['campaign_source'], manifest['owned_riddles']
         campaign_path, riddles_path = rights.CAMPAIGN_FILES['normal15']
         entries = [dict(id='normal15', title_key='campaign_normal15', profile=campaign['profile'],
@@ -428,7 +430,7 @@ def runtime_catalog(manifest):
                         campaign=dict(path=campaign_path, sha256=campaign['sha256']),
                         riddles=dict(path=riddles_path, sha256=riddles['sha256'], count=riddles['count']))]
     fields = ('id', 'profile', 'title_key', 'levels', 'max_stars', 'campaign', 'riddles')
-    return dict(version=1, defaultKey='normal15',
+    return dict(version=1, defaultKey=default_key,
                 campaigns=[{field: entry[field] for field in fields} for entry in entries])
 
 

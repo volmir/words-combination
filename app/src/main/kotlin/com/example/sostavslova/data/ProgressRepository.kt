@@ -208,17 +208,25 @@ class ProgressRepository(
     // Кэш не является квитанцией commit: чтение всё равно начинается с DataStore.
     private val decodedCampaign = ConcurrentHashMap<CampaignProgressSlot, Pair<String, CampaignProgress>>()
 
-    /** Отсутствие выбора означает Обычную. Сохранённый ключ проверяет вызывающий код по каталогу. */
-    internal fun observeCampaignSelection(): Flow<StoredCampaignSelection> = dataStore.data
-        .map(::readCampaignSelection)
+    /** Сохранённый ключ проверяет координатор. Без него применяется каталог с учётом старого прогресса. */
+    internal fun observeCampaignSelection(defaultKey: String): Flow<StoredCampaignSelection> = dataStore.data
+        .map { readCampaignSelection(it, defaultKey) }
         .distinctUntilChanged().flowOn(computationDispatcher)
 
-    fun observeActiveCampaignKey(): Flow<String> =
-        observeCampaignSelection().map { it.key }.distinctUntilChanged()
+    internal fun observeActiveCampaignKey(defaultKey: String): Flow<String> =
+        observeCampaignSelection(defaultKey).map { it.key }.distinctUntilChanged()
 
-    private fun readCampaignSelection(preferences: Preferences): StoredCampaignSelection {
-        val key = preferences[activeCampaignKey] ?: CampaignProgressSlot.NORMAL.campaignKey
+    private fun readCampaignSelection(preferences: Preferences, defaultKey: String): StoredCampaignSelection {
+        val key = preferences[activeCampaignKey]
+            ?: if (hasNormalHistory(preferences)) CampaignProgressSlot.NORMAL.campaignKey else defaultKey
         return StoredCampaignSelection(key, preferences[navigationIdKey] ?: key)
+    }
+
+    private fun hasNormalHistory(preferences: Preferences): Boolean {
+        val normal = CampaignProgressSlot.NORMAL
+        return hasLegacyProgress(preferences) || LegacyPreferencesMigration.isPending(preferences) ||
+            preferences[normal.progressKey] != null || preferences[normal.revisionKey] != null ||
+            preferences.asMap().keys.any { normal.ownsArchive(it.name) }
     }
 
     /** Сбой выбора возвращается инициатору. Барьер записей не повторяет старый выбор. */
@@ -230,12 +238,12 @@ class ProgressRepository(
         currentCoroutineContext().ensureActive()
         return committedWrite(retryOnFailure = false) {
             val saved = dataStore.edit {
-                if (readCampaignSelection(it).key != slot.campaignKey) {
+                if (it[activeCampaignKey] != slot.campaignKey) {
                     it[navigationIdKey] = UUID.randomUUID().toString()
                 }
                 it[activeCampaignKey] = slot.campaignKey
             }
-            readCampaignSelection(saved)
+            readCampaignSelection(saved, slot.campaignKey)
         }
     }
 
@@ -285,6 +293,7 @@ class ProgressRepository(
         campaign: Campaign,
         index: WordIndex,
         slot: CampaignProgressSlot = CampaignProgressSlot.NORMAL,
+        rememberDefaultSelection: Boolean = false,
     ): CampaignProgress {
         require(campaign.version == 2 && campaign.levels.isNotEmpty()) { "Real v2 campaign is required" }
         require(campaign.levels.map { it.number } == (1..campaign.levels.size).toList())
@@ -298,6 +307,10 @@ class ProgressRepository(
         return committedWrite(slot, retryOnFailure = false) {
             val committed = dataStore.edit { preferences ->
                 if (slot == CampaignProgressSlot.NORMAL) restoreLegacyPreferences(preferences)
+                // Фиксируем начальный выбор до первой попытки переключения на другой слот.
+                if (rememberDefaultSelection && preferences[activeCampaignKey] == null) {
+                    preferences[activeCampaignKey] = slot.campaignKey
+                }
                 val identity = CampaignIdentity.of(campaign)
                 val campaignProgressKey = slot.progressKey
                 val raw = preferences[campaignProgressKey]
@@ -677,7 +690,13 @@ class ProgressRepository(
             failedWrites.removeAll { it.slot == slot }
         }) {
             dataStore.edit {
-                if (slot == CampaignProgressSlot.NORMAL) restoreLegacyPreferences(it)
+                if (slot == CampaignProgressSlot.NORMAL) {
+                    // Сброс удаляет признаки, по которым восстановился неявный выбор Обычной.
+                    if (it[activeCampaignKey] == null && hasNormalHistory(it)) {
+                        it[activeCampaignKey] = slot.campaignKey
+                    }
+                    restoreLegacyPreferences(it)
+                }
                 clearSlot(it, slot)
             }
             Unit

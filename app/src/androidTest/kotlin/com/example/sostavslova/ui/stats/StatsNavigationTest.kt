@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.example.sostavslova.MainActivity
+import com.example.sostavslova.data.CampaignProgressSlot.NORMAL
 import com.example.sostavslova.ui.dismissWelcomeIfShown
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -15,7 +16,7 @@ import org.junit.rules.RuleChain
 import com.example.sostavslova.ui.IsolatedGameStorageRule
 
 class StatsNavigationTest {
-    private val storage = IsolatedGameStorageRule()
+    private val storage = IsolatedGameStorageRule(NORMAL)
     val compose = createAndroidComposeRule<MainActivity>()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(storage).around(compose)
     private val container get() = storage.container
@@ -32,7 +33,7 @@ class StatsNavigationTest {
     @Test fun statsReadsWithoutWritesPreservesMapAndStopsGameOnDrawerNavigation() = runTest {
         awaitTag("levels_grid")
         compose.dismissWelcomeIfShown()
-        val campaign = requireNotNull(container.levelsRepository.getCampaign())
+        val campaign = container.campaignRegistry.context(NORMAL.campaignKey).campaign
         assertEquals(15, campaign.levels.size)
         assertEquals(6, campaign.stages.size)
         val beforeProgress = container.progressRepository.observeCampaignProgress().first()

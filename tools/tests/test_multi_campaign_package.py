@@ -1,5 +1,6 @@
 """Synthetic three-campaign installation, corruption and rollback."""
 from copy import deepcopy
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -214,7 +215,8 @@ class MultiCampaignPackageTest(PackageFixture):
         raw, hashes = verified_inventory(self.data, self.contract_path)
         catalog = json.loads(raw)
         self.assertEqual({'version', 'defaultKey', 'campaigns'}, catalog.keys())
-        self.assertEqual('normal15', catalog['defaultKey'])
+        self.assertEqual('short10', catalog['defaultKey'])
+        self.assertEqual(hashlib.sha256(raw).hexdigest(), hashes[CATALOG])
         self.assertEqual([(key, count, count + 3) for key, count in zip(package.IDS, (10, 15, 20))],
                          [(entry['id'], entry['levels'], entry['max_stars']) for entry in catalog['campaigns']])
         expected = {*SHARED_ASSETS, *LEGAL_ASSETS, 'LICENSE', CATALOG}
@@ -228,6 +230,15 @@ class MultiCampaignPackageTest(PackageFixture):
         self.assertEqual(expected, hashes.keys())
         with self.assertRaisesRegex(ValueError, 'trusted'):
             verified_inventory(self.data)
+
+    def test_historical_catalog_defaults_to_its_only_campaign(self):
+        manifest = {
+            'campaign_source': dict(profile='short15-all-stars-v1', levels=15, max_stars=49, sha256='a' * 64),
+            'owned_riddles': dict(sha256='b' * 64, count=11),
+        }
+        catalog = package.runtime_catalog(manifest)
+        self.assertEqual('normal15', catalog['defaultKey'])
+        self.assertEqual(['normal15'], [entry['id'] for entry in catalog['campaigns']])
 
     def test_missing_extra_and_corrupt_assets(self):
         asset = self.data / 'owned_riddles_long20.json'

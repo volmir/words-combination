@@ -21,9 +21,12 @@ import com.example.sostavslova.R
 import com.example.sostavslova.core.InstallEvidence
 import com.example.sostavslova.core.WelcomeState
 import com.example.sostavslova.data.LevelsRepository
+import com.example.sostavslova.data.CampaignSelectionCoordinator
 import com.example.sostavslova.data.ProgressRepository
 import com.example.sostavslova.data.WordRepository
 import com.example.sostavslova.data.miniCampaignJson
+import com.example.sostavslova.di.AppContainer
+import com.example.sostavslova.ui.WordsApp
 import com.example.sostavslova.ui.theme.WordsTheme
 import java.io.File
 import java.util.UUID
@@ -134,6 +137,31 @@ class WelcomeDialogUiTest {
         compose.onNodeWithTag("levels_welcome_confirm").performClick()
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("levels_welcome").fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    @Test fun freshInstallOpensFirstLevelOfCatalogDefaultAfterWelcome() = runTest {
+        val repository = open(InstallEvidence.FRESH_INSTALL, hadLocalState = false)
+        val app = AppContainer(context)
+        val registry = app.campaignRegistry
+        val catalog = registry.catalog()
+        val single = catalog.descriptors.size == 1
+        val selection = CampaignSelectionCoordinator(requireNotNull(scope), registry, repository)
+        try {
+            compose.setContent { WordsTheme { WordsApp(selection, repository) } }
+            awaitWelcome()
+            compose.onNodeWithTag("levels_welcome_confirm").performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithTag("levels_welcome").fetchSemanticsNodes().isEmpty()
+            }
+            compose.onNodeWithTag("app_campaign_title").assertTextEquals(if (single) "Обычная" else "Короткая")
+            compose.onNodeWithTag("level_card_1").assertIsEnabled().performClick()
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithTag("game_screen").fetchSemanticsNodes().isNotEmpty()
+            }
+            assertEquals(catalog.defaultKey, selection.state.value.session?.context?.descriptor?.key)
+        } finally {
+            app.applicationScope.cancel()
         }
     }
 

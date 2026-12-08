@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.sostavslova.MainActivity
+import com.example.sostavslova.data.CampaignProgressSlot.NORMAL
 import com.example.sostavslova.R
 import kotlin.random.Random
 import kotlinx.coroutines.flow.first
@@ -21,7 +22,7 @@ import org.junit.runner.RunWith
 /** Основные сценарии кампании: выбор уровня, ответы, подсказка и возврат. */
 @RunWith(AndroidJUnit4::class)
 class MainScenariosUiTest {
-    private val storage = IsolatedGameStorageRule()
+    private val storage = IsolatedGameStorageRule(NORMAL)
     val compose = createAndroidComposeRule<MainActivity>()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(storage).around(compose)
 
@@ -62,7 +63,7 @@ class MainScenariosUiTest {
         }
         compose.onNodeWithText(string(R.string.check_answer)).assertIsEnabled()
     }
-    private suspend fun source() = requireNotNull(container.levelsRepository.getCampaign()).levels.first().word
+    private suspend fun source() = container.campaignRegistry.context(NORMAL.campaignKey).campaign.levels.first().word
 
     // Обычное «Правильно!» проверяем на слове от четырёх букв.
     // У трёхбуквенного ответа кампании своё сообщение и отдельный сценарий ниже.

@@ -5,6 +5,8 @@ import android.content.ContextWrapper
 import android.os.Looper
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.sostavslova.core.WordIndex
+import com.example.sostavslova.data.CampaignCatalog
+import com.example.sostavslova.data.CampaignProgressSlot.NORMAL
 import com.example.sostavslova.data.CampaignContext
 import com.example.sostavslova.data.CampaignSelectionCoordinator
 import com.example.sostavslova.data.RiddlesRepository
@@ -52,7 +54,10 @@ internal object QaCampaign {
 
     fun selection(container: AppContainer) = CampaignSelectionCoordinator(
         container.applicationScope,
-        loadInstalled = { container.campaignRegistry.catalog().descriptors },
+        loadCatalog = {
+            val normal = container.campaignRegistry.catalog().requireDescriptor(NORMAL.campaignKey)
+            CampaignCatalog(normal.key, mapOf(normal.key to normal))
+        },
         loadContext = { key ->
             val campaign = requireNotNull(container.levelsRepository.getCampaign())
             val descriptor = container.campaignRegistry.catalog().requireDescriptor(key)

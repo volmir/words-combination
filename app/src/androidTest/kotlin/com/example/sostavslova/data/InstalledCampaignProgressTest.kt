@@ -39,7 +39,7 @@ class InstalledCampaignProgressTest {
             app.applicationScope.coroutineContext.job.join()
         }
         try {
-            val campaign = requireNotNull(app.levelsRepository.getCampaign())
+            val campaign = app.campaignRegistry.context("normal15").campaign
             val index = app.wordRepository.requireIndex()
             val witnesses = JSONArray(instrumentation.context.assets.open("witness_normal15.json")
                 .bufferedReader().use { it.readText() })
@@ -50,7 +50,7 @@ class InstalledCampaignProgressTest {
             suspend fun restart() {
                 closeApp()
                 app = openApp()
-                assertEquals(campaign, app.levelsRepository.getCampaign())
+                assertEquals(campaign, app.campaignRegistry.context("normal15").campaign)
                 repository = app.progressRepository
             }
 
@@ -104,8 +104,8 @@ class InstalledCampaignProgressTest {
                 }
                 if (number == 12) {
                     assertEquals(listOf("ракета", "билет"), level.tasks.filterIsInstance<CampaignTask.T4>().single().targets)
-                    assertTrue(app.riddlesRepository.textFor("ракета").isNotBlank())
-                    assertTrue(runCatching { app.riddlesRepository.textFor("проблема") }.isFailure)
+                    assertTrue(app.campaignRegistry.context("normal15").riddlesRepository.textFor("ракета").isNotBlank())
+                    assertTrue(runCatching { app.campaignRegistry.context("normal15").riddlesRepository.textFor("проблема") }.isFailure)
                 }
 
                 // Reorder the approved witness set to observe N−1 before the final answer.

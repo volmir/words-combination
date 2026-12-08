@@ -9,6 +9,7 @@ import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import androidx.compose.runtime.CompositionLocalProvider
 import com.example.sostavslova.MainActivity
+import com.example.sostavslova.data.CampaignProgressSlot
 import com.example.sostavslova.di.AppContainer
 import com.example.sostavslova.di.LocalAppContainer
 import com.example.sostavslova.ui.theme.WordsTheme
@@ -20,7 +21,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.rules.ExternalResource
 
 /** Внешнее правило: подменяет контент до первого кадра, в том числе после recreate(). */
-class IsolatedGameStorageRule : ExternalResource() {
+class IsolatedGameStorageRule(private val initialSlot: CampaignProgressSlot) : ExternalResource() {
     lateinit var container: AppContainer
         private set
     private lateinit var directory: File
@@ -44,6 +45,7 @@ class IsolatedGameStorageRule : ExternalResource() {
             override fun getFilesDir(): File = directory
         }
         container = AppContainer(isolated)
+        runTest { container.progressRepository.setActiveCampaignSlot(initialSlot) }
         instrumentation.runOnMainSync {
             ActivityLifecycleMonitorRegistry.getInstance().addLifecycleCallback(callback)
         }

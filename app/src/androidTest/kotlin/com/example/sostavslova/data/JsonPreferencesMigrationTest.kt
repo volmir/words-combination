@@ -41,6 +41,8 @@ class JsonPreferencesMigrationTest {
             val migration = LegacyPreferencesMigration(legacy, true)
             val store = PreferenceDataStoreFactory.create(firstScope, listOf(migration)) { output }
             val repository = ProgressRepository(store, legacyPreferences = migration)
+            assertEquals("normal15", repository.observeActiveCampaignKey("short10").first())
+            assertNull(store.data.first()[stringPreferencesKey("campaignProgressV2")])
             repository.markCampaignExplanationSeen(TaskType.T1, CampaignProgressSlot.SHORT)
             assertNull(store.data.first()[stringPreferencesKey("campaignProgressV2")])
             assertArrayEquals(bytes, legacy.readBytes())
@@ -54,6 +56,7 @@ class JsonPreferencesMigrationTest {
             val store = PreferenceDataStoreFactory.create(scope, listOf(migration)) { output }
             val repository = ProgressRepository(store, legacyPreferences = migration)
             val restored = repository.observeCampaignProgress(CampaignProgressSlot.NORMAL).first()
+            assertEquals("normal15", repository.observeActiveCampaignKey("short10").first())
             assertEquals(listOf("карта"), restored.levels.getValue("картотека").found)
             val snapshot = store.data.first()
             assertEquals(progress, snapshot[stringPreferencesKey("campaignProgressV2")])

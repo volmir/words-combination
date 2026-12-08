@@ -26,7 +26,7 @@ data class CampaignAsset(val path: String, val sha256: String)
 @Serializable
 data class CampaignRiddleAsset(val path: String, val sha256: String, val count: Int)
 
-class CampaignCatalog private constructor(
+class CampaignCatalog internal constructor(
     val defaultKey: String,
     private val byKey: Map<String, CampaignDescriptor>,
 ) {
@@ -37,12 +37,13 @@ class CampaignCatalog private constructor(
 
     companion object {
         internal const val ASSET_PATH = "campaign_catalog.json"
-        private const val NORMAL = "normal15"
+        private val normal = CampaignProgressSlot.NORMAL.campaignKey
+        private val short = CampaignProgressSlot.SHORT.campaignKey
         private val shaPattern = Regex("[0-9a-f]{64}")
         private val profiles = mapOf(
-            "short10" to ProductionCampaignProfile.SHORT10_ALL_STARS_V1,
-            NORMAL to ProductionCampaignProfile.NORMAL15_ALL_STARS_V1,
-            "long20" to ProductionCampaignProfile.LONG20_ALL_STARS_V1,
+            short to ProductionCampaignProfile.SHORT10_ALL_STARS_V1,
+            normal to ProductionCampaignProfile.NORMAL15_ALL_STARS_V1,
+            CampaignProgressSlot.LONG.campaignKey to ProductionCampaignProfile.LONG20_ALL_STARS_V1,
         )
 
         internal fun decode(bytes: ByteArray, expectedSha256: String): CampaignCatalog {
@@ -53,13 +54,14 @@ class CampaignCatalog private constructor(
             require(text == canonical(Json.encodeToJsonElement(wire)).toString() + "\n") {
                 "Noncanonical campaign catalog JSON"
             }
-            require(wire.version == 1 && wire.defaultKey == NORMAL) { "Unsupported campaign catalog header" }
+            require(wire.version == 1) { "Unsupported campaign catalog version" }
             val byKey = wire.campaigns.associateBy(CampaignDescriptor::key)
             require(byKey.size == wire.campaigns.size) { "Duplicate campaign key" }
-            val single = byKey.keys == setOf(NORMAL)
+            val single = byKey.keys == setOf(normal)
             require(single || byKey.keys == profiles.keys) { "Unsupported installed campaign keys: ${byKey.keys}" }
+            require(wire.defaultKey == if (single) normal else short) { "Invalid campaign catalog default" }
             for (entry in wire.campaigns) {
-                val suffix = if (entry.key == NORMAL) "" else "_${entry.key}"
+                val suffix = if (entry.key == normal) "" else "_${entry.key}"
                 val profile = if (single) ProductionCampaignProfile.SHORT15_ALL_STARS_V1
                     else profiles.getValue(entry.key)
                 require(entry.profile == profile.id) { "Invalid profile for ${entry.key}: ${entry.profile}" }

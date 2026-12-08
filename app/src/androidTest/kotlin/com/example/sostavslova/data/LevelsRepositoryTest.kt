@@ -125,8 +125,8 @@ class LevelsRepositoryTest {
         val catalogBytes = bytes("campaign_catalog.json")
         assertEquals(BuildConfig.CAMPAIGN_CATALOG_SHA256, sha256(catalogBytes))
         val catalog = JSONObject(catalogBytes.decodeToString())
-        assertEquals("normal15", catalog.getString("defaultKey"))
         val entries = catalog.getJSONArray("campaigns")
+        assertEquals(if (entries.length() == 1) "normal15" else "short10", catalog.getString("defaultKey"))
         val normal = (0 until entries.length()).map(entries::getJSONObject).single { it.getString("id") == "normal15" }
         assertEquals(if (entries.length() == 1) "short15-all-stars-v1" else "normal15-all-stars-v1",
             BuildConfig.CAMPAIGN_PROFILE)

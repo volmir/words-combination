@@ -184,7 +184,7 @@ class RulesScreenTest {
     @Test fun passingRuleMatchesBundledCampaign() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val container = AppContainer(context)
-        val campaign = requireNotNull(runBlocking { container.levelsRepository.getCampaign() })
+        val campaign = runBlocking { container.campaignRegistry.context("normal15").campaign }
         val descriptors = runBlocking { container.campaignRegistry.catalog().descriptors }
         assertEquals(15, campaign.levels.size)
         assertEquals(6, campaign.stages.size)

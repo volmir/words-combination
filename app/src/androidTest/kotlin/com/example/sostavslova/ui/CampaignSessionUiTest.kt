@@ -31,6 +31,7 @@ import com.example.sostavslova.core.CampaignTask
 import com.example.sostavslova.core.LevelAchievement
 import com.example.sostavslova.core.CampaignStatistics
 import com.example.sostavslova.data.CampaignAsset
+import com.example.sostavslova.data.CampaignCatalog
 import com.example.sostavslova.data.CampaignContext
 import com.example.sostavslova.data.CampaignDescriptor
 import com.example.sostavslova.data.CampaignProgressSlot.LONG
@@ -583,9 +584,9 @@ class CampaignSessionUiTest {
             val installed = (if (normalOnly) listOf(normal) else listOf(short, normal, long))
                 .associateBy { it.descriptor.key }
             selection = CampaignSelectionCoordinator(scope,
-                loadInstalled = {
+                loadCatalog = {
                     restorationGate?.await()
-                    installed.values.map { it.descriptor }
+                    CampaignCatalog(NORMAL.campaignKey, installed.mapValues { it.value.descriptor })
                 },
                 loadContext = { key ->
                     if (key == SHORT.campaignKey && failShort.get()) throw IOException("Synthetic load failure")

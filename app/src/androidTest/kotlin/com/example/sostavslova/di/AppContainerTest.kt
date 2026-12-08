@@ -57,19 +57,24 @@ class AppContainerTest {
         assertSame(container.levelsRepository, application.container.levelsRepository)
         assertSame(container.riddlesRepository, application.container.riddlesRepository)
         assertSame(container.progressRepository, application.container.progressRepository)
-        val campaign = requireNotNull(container.levelsRepository.getCampaign())
-        assertEquals(15, campaign.levels.size)
-        assertEquals(49, campaign.maxStars)
-        assertEquals(BuildConfig.CAMPAIGN_SHA256, campaign.contentSha256)
         val catalog = container.campaignRegistry.catalog()
+        val normal = container.campaignRegistry.context("normal15").campaign
+        assertEquals(15, normal.levels.size)
+        assertEquals(49, normal.maxStars)
+        assertEquals(BuildConfig.CAMPAIGN_SHA256, normal.contentSha256)
         val campaignContext = container.campaignRegistry.defaultContext()
-        assertEquals("normal15", catalog.defaultKey)
-        assertEquals(CampaignProgressSlot.NORMAL, campaignContext.progressSlot)
-        assertSame(campaign, campaignContext.campaign)
+        val expected = if (BuildConfig.CAMPAIGN_PROFILE == "short15-all-stars-v1") {
+            CampaignProgressSlot.NORMAL
+        } else CampaignProgressSlot.SHORT
+        assertEquals(expected.campaignKey, catalog.defaultKey)
+        assertEquals(expected, campaignContext.progressSlot)
+        assertSame(campaignContext.campaign, container.levelsRepository.getCampaign())
         assertSame(container.wordRepository, campaignContext.wordRepository)
+        val riddle = campaignContext.campaign.levels.flatMap { it.tasks }
+            .filterIsInstance<com.example.sostavslova.core.CampaignTask.T4>().first().targets.first()
         assertEquals(
-            campaignContext.riddlesRepository.textFor("бумага"),
-            container.riddlesRepository.textFor("бумага"),
+            campaignContext.riddlesRepository.textFor(riddle),
+            container.riddlesRepository.textFor(riddle),
         )
         if (BuildConfig.CAMPAIGN_PROFILE == "short15-all-stars-v1") {
             assertEquals(listOf("normal15"), catalog.descriptors.map { it.key })

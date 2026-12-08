@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.sostavslova.MainActivity
+import com.example.sostavslova.data.CampaignProgressSlot.NORMAL
 import com.example.sostavslova.R
 import com.example.sostavslova.core.RussianPlural
 import com.example.sostavslova.ui.dismissWelcomeIfShown
@@ -25,7 +26,7 @@ import com.example.sostavslova.ui.IsolatedGameStorageRule
 @RunWith(AndroidJUnit4::class)
 class GameNavigationTest {
     private val diagnostics = GameRootDiagnostics()
-    private val storage = IsolatedGameStorageRule()
+    private val storage = IsolatedGameStorageRule(NORMAL)
     val compose = createAndroidComposeRule<MainActivity>()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(diagnostics).around(storage).around(compose).around(diagnostics.failure)
     private val container get() = storage.container
@@ -34,7 +35,7 @@ class GameNavigationTest {
         compose.waitUntil(10_000) { compose.onNodeWithTag("level_card_1").isEnabled() }
         compose.dismissWelcomeIfShown()
     }
-    private suspend fun source() = requireNotNull(container.levelsRepository.getCampaign()).levels.first().word
+    private suspend fun source() = container.campaignRegistry.context(NORMAL.campaignKey).campaign.levels.first().word
     private fun validAnswer(source: String) = if (source == "чемпионство") "нос" else "пар"
     // Заведомо отсутствующее в словаре слово: реальное «пар» даёт отказ по буквам,
     // а не проверяемую здесь ветку «слово не распознано».
@@ -65,7 +66,7 @@ class GameNavigationTest {
         }
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val message = if (answer.length == 3) {
-            val minimum = requireNotNull(container.levelsRepository.getCampaign()).countMinLength
+            val minimum = container.campaignRegistry.context(NORMAL.campaignKey).campaign.countMinLength
             val letterForm = RussianPlural.form(minimum,
                 context.getString(R.string.hint_letter_genitive_one),
                 context.getString(R.string.hint_letter_genitive_many),
@@ -194,7 +195,7 @@ class GameNavigationTest {
         compose.onNodeWithTag("level_found_group_${valid.length}").performScrollTo()
             .assertTextContains("1 из $total", substring = true)
         compose.onNodeWithText(valid).performScrollTo().assertIsDisplayed()
-        container.levelsRepository.getCampaign()?.levels?.first()?.let { level ->
+        container.campaignRegistry.context(NORMAL.campaignKey).campaign?.levels?.first()?.let { level ->
             val saved = container.progressRepository.observeCampaignProgress().first().levels[source]
             val completed = level.tasks.count { it.id in saved?.completedTaskIds.orEmpty() }
             compose.onNodeWithTag("game_tasks_summary").performScrollTo()
@@ -214,7 +215,7 @@ class GameNavigationTest {
     }
 
     @Test fun mapRecreationDiscardsDraftsWithoutTransferringThemBetweenLevels() = runTest {
-        val campaign = requireNotNull(container.levelsRepository.getCampaign())
+        val campaign = container.campaignRegistry.context(NORMAL.campaignKey).campaign
         com.example.sostavslova.core.TaskType.entries.forEach {
             container.progressRepository.markCampaignExplanationSeen(it)
         }

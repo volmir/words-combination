@@ -20,14 +20,14 @@ class CampaignRegistryTest {
         val registry = fixtures.registry()
         val catalog = registry.catalog()
         assertEquals(listOf("short10", "normal15", "long20"), catalog.descriptors.map { it.key })
-        assertEquals("normal15", catalog.defaultKey)
+        assertEquals("short10", catalog.defaultKey)
         assertSame(catalog, registry.catalog())
 
         val (short, long, shortAgain, normal) = listOf("short10", "long20", "short10", "normal15")
             .map { key -> async { registry.context(key) } }
             .awaitAll()
         assertSame(short, shortAgain)
-        assertSame(normal, registry.defaultContext())
+        assertSame(short, registry.defaultContext())
         for ((context, levels) in listOf(short to 10, normal to 15, long to 20)) {
             val descriptor = context.descriptor
             assertEquals(levels, context.campaign.levels.size)
@@ -56,6 +56,17 @@ class CampaignRegistryTest {
             fixtures.registry().also { fixtures.assets.remove(CampaignCatalog.ASSET_PATH) }.catalog()
         }
         val catalog = fixtures.catalogJson()
+        failsWith<IllegalArgumentException>("Noncanonical campaign catalog JSON") {
+            fixtures.registry(" $catalog").catalog()
+        }
+        failsWith<IllegalArgumentException>("Invalid campaign catalog default") {
+            fixtures.registry(catalog.replace("\"defaultKey\":\"short10\"", "\"defaultKey\":\"normal15\"")).catalog()
+        }
+        val historical = fixtures.catalogJson(listOf("normal15"))
+        assertEquals("normal15", fixtures.registry(historical).catalog().defaultKey)
+        failsWith<IllegalArgumentException>("Invalid campaign catalog default") {
+            fixtures.registry(historical.replace("\"defaultKey\":\"normal15\"", "\"defaultKey\":\"short10\"")).catalog()
+        }
         val duplicate = fixtures.catalogJson(listOf("short10", "normal15", "short10"))
         failsWith<IllegalArgumentException>("Duplicate campaign key") { fixtures.registry(duplicate).catalog() }
         failsWith<IllegalArgumentException>("Unsupported installed campaign keys") {
@@ -95,8 +106,8 @@ class CampaignRegistryTest {
         failsWith<IllegalArgumentException>("Riddle asset SHA mismatch") { registry.context("short10") }
         fixtures.assets[riddlesPath] = riddles
 
-        assertEquals("Загадка normal15", registry.defaultContext().riddlesRepository.textFor("кот"))
-        assertEquals("Загадка short10", registry.context("short10").riddlesRepository.textFor("кот"))
+        assertEquals("Загадка short10", registry.defaultContext().riddlesRepository.textFor("кот"))
+        assertEquals("Загадка normal15", registry.context("normal15").riddlesRepository.textFor("кот"))
     }
 
     @Test
@@ -125,7 +136,7 @@ class CampaignRegistryTest {
         assertTrue("Expected '$message' in $error", error?.message.orEmpty().contains(message))
     }
 
-    internal class Fixtures {
+    internal class Fixtures(historical: Boolean = false) {
         private data class Content(
             val key: String,
             val levelCount: Int,
@@ -136,13 +147,19 @@ class CampaignRegistryTest {
             val campaignPath = "campaign$suffix.json"
             val riddlesPath = "owned_riddles$suffix.json"
 
-            fun campaignJson(): String {
+            fun campaignJson(historical: Boolean): String {
+                val stageRanges = if (historical) {
+                    listOf(1..3, 4..5, 6..8, 9..10, 11..13, 14..15)
+                } else emptyList()
+                val stages = stageRanges.mapIndexed { i, range ->
+                    """{"number":${i + 1},"firstLevel":${range.first},"lastLevel":${range.last},"titleKey":"stage_warmup"}"""
+                }.joinToString(",")
                 val levels = (1..levelCount).joinToString(",") { n ->
                     val tasks = if (n == 2) """,{"id":"r$n","type":"T4","targets":["кот","$secondTarget"]}""" else ""
                     val source = "котбаркас$marker" + "абвгдежзийклмнопрсту"[n - 1]
                     """{"number":$n,"word":"$source","requiredStars":${if (n == 2) 2 else 1},"initialHintBudget":3,"tasks":[{"id":"t$n","type":"T1","n":1}$tasks]}"""
                 }
-                return """{"version":2,"countMinLength":4,"stages":[],"levels":[$levels]}"""
+                return """{"version":2,"countMinLength":4,"stages":[$stages],"levels":[$levels]}"""
             }
 
             fun riddlesJson(): String {
@@ -159,7 +176,7 @@ class CampaignRegistryTest {
         ).associateBy { it.key }
         val assets = ConcurrentHashMap<String, ByteArray>().apply {
             for (entry in campaignFixtures.values) {
-                put(entry.campaignPath, entry.campaignJson().toByteArray())
+                put(entry.campaignPath, entry.campaignJson(historical && entry.key == "normal15").toByteArray())
                 put(entry.riddlesPath, entry.riddlesJson().toByteArray())
             }
             put("words.txt", "бак\nбар\nкот\nрак\n".toByteArray())
@@ -177,13 +194,16 @@ class CampaignRegistryTest {
         }
 
         fun catalogJson(keys: List<String> = campaignFixtures.keys.toList()): String {
+            val single = keys == listOf("normal15")
+            val defaultKey = if (single) "normal15" else "short10"
             val rows = keys.joinToString(",") { key ->
                 val item = campaignFixtures.getValue(key)
                 val campaignSha = sha256(assets.getValue(item.campaignPath))
                 val riddleSha = sha256(assets.getValue(item.riddlesPath))
-                """{"campaign":{"path":"${item.campaignPath}","sha256":"$campaignSha"},"id":"$key","levels":${item.levelCount},"max_stars":${item.levelCount + 1},"profile":"$key-all-stars-v1","riddles":{"count":2,"path":"${item.riddlesPath}","sha256":"$riddleSha"},"title_key":"campaign_$key"}"""
+                val profile = if (single) "short15-all-stars-v1" else "$key-all-stars-v1"
+                """{"campaign":{"path":"${item.campaignPath}","sha256":"$campaignSha"},"id":"$key","levels":${item.levelCount},"max_stars":${item.levelCount + 1},"profile":"$profile","riddles":{"count":2,"path":"${item.riddlesPath}","sha256":"$riddleSha"},"title_key":"campaign_$key"}"""
             }
-            return """{"campaigns":[$rows],"defaultKey":"normal15","version":1}""" + "\n"
+            return """{"campaigns":[$rows],"defaultKey":"$defaultKey","version":1}""" + "\n"
         }
 
         fun registry(json: String = catalogJson(), expectedSha: String = sha256(json.toByteArray())): CampaignRegistry {

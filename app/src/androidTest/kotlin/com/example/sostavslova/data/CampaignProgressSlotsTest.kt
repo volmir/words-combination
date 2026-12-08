@@ -59,10 +59,10 @@ class CampaignProgressSlotsTest {
             val repository = ProgressRepository(failing, onCampaignCommitted = { slot, state ->
                 commits += slot to state
             })
-            assertEquals("normal15", repository.observeActiveCampaignKey().first())
+            assertEquals("short10", repository.observeActiveCampaignKey(SHORT.campaignKey).first())
             slots.forEach { repository.migrateCampaign(campaign, index, it) }
             val empty = CampaignProgress(campaignId = CampaignIdentity.of(campaign))
-            val slotA = CampaignProgressSlot.forKey(repository.observeActiveCampaignKey().first())
+            val slotA = CampaignProgressSlot.forKey(repository.observeActiveCampaignKey(SHORT.campaignKey).first())
             assertEquals(AnswerResult.CORRECT, repository.submitCampaignAnswer(campaign, 1, "карта", index, slot = slotA).result)
             assertEquals(empty, repository.snapshot(SHORT))
 
@@ -103,7 +103,7 @@ class CampaignProgressSlotsTest {
             failing.failNext = true
             assertTrue(runCatching { repository.setActiveCampaignSlot(SHORT) }.exceptionOrNull() is IOException)
             repository.awaitSaved()
-            assertEquals("long20", repository.observeActiveCampaignKey().first())
+            assertEquals("long20", repository.observeActiveCampaignKey(SHORT.campaignKey).first())
         }
     }
 
@@ -176,7 +176,7 @@ class CampaignProgressSlotsTest {
             assertEquals(expected, slots.associateWith { repository.snapshot(it) })
             assertEquals(InputMode.KEYBOARD, repository.observeInputMode().first())
             assertEquals(WelcomeState.DONE, repository.resolveWelcomeState())
-            assertEquals("short10", repository.observeActiveCampaignKey().first())
+            assertEquals("short10", repository.observeActiveCampaignKey(SHORT.campaignKey).first())
             val repeated = repository.submitCampaignAnswerWithTransitions(
                 campaign, 2, "торт", WordIndex(words - "крот"), slot = NORMAL,
             )
@@ -195,7 +195,7 @@ class CampaignProgressSlotsTest {
             assertEquals(CampaignProgress(), repository.snapshot(SHORT))
             assertEquals(normal, repository.snapshot(NORMAL))
             assertEquals(long, repository.snapshot(LONG))
-            assertEquals("short10", repository.observeActiveCampaignKey().first())
+            assertEquals("short10", repository.observeActiveCampaignKey(SHORT.campaignKey).first())
             val afterShortReset = store.data.first()
             assertNull(afterShortReset[archiveKeys[1]])
             assertNull(afterShortReset[archiveKeys[2]])
@@ -211,7 +211,7 @@ class CampaignProgressSlotsTest {
 
             repository.clearAll()
             assertTrue(store.data.first().asMap().isEmpty())
-            assertEquals("normal15", repository.observeActiveCampaignKey().first())
+            assertEquals("short10", repository.observeActiveCampaignKey(SHORT.campaignKey).first())
             assertEquals(InputMode.TOUCH, repository.observeInputMode().first())
             assertEquals(WelcomeState.UNKNOWN, repository.resolveWelcomeState())
         }
@@ -329,7 +329,7 @@ class CampaignProgressSlotsTest {
             assertEquals(longRaw, store.data.first()[LONG.archiveKey])
             assertEquals(migrated, repository.migrateCampaign(revised, dictionary, NORMAL))
             assertEquals(shortAfter, repository.migrateCampaign(revised, dictionary, SHORT))
-            assertEquals(LONG.campaignKey, repository.observeActiveCampaignKey().first())
+            assertEquals(LONG.campaignKey, repository.observeActiveCampaignKey(SHORT.campaignKey).first())
             store.data.first()
         }
         withStore(file) { reopened ->
@@ -386,7 +386,7 @@ class CampaignProgressSlotsTest {
             assertEquals("previous archive", now[NORMAL.archiveKey])
             assertEquals(original[SHORT.progressKey], now[SHORT.progressKey])
             assertEquals(original[LONG.progressKey], now[LONG.progressKey])
-            assertEquals(LONG.campaignKey, repository.observeActiveCampaignKey().first())
+            assertEquals(LONG.campaignKey, repository.observeActiveCampaignKey(SHORT.campaignKey).first())
             assertEquals(migrated, repository.migrateCampaign(revised, index, NORMAL))
             assertEquals(now, store.data.first())
         }

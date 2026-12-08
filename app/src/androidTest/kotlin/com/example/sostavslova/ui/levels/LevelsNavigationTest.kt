@@ -3,25 +3,23 @@ package com.example.sostavslova.ui.levels
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import com.example.sostavslova.MainActivity
-import com.example.sostavslova.WordsApplication
+import com.example.sostavslova.data.CampaignProgressSlot.NORMAL
+import com.example.sostavslova.ui.IsolatedGameStorageRule
 import com.example.sostavslova.ui.dismissWelcomeIfShown
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import org.junit.After
 import org.junit.Assert.*
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class LevelsNavigationTest {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
-    private val container get() = (InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as WordsApplication).container
-    @Before fun setUp() = runTest { container.progressRepository.clearAll() }
-    @After fun tearDown() = runTest { container.progressRepository.clearAll() }
+    private val storage = IsolatedGameStorageRule(NORMAL)
+    val compose = createAndroidComposeRule<MainActivity>()
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(storage).around(compose)
+    private val container get() = storage.container
 
     @Test fun drawerOpensLevelsScrollSurvivesRecreationAndSelectionOpensRealGame() = runTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("level_card_1").fetchSemanticsNodes().isNotEmpty() }
@@ -33,7 +31,7 @@ class LevelsNavigationTest {
         compose.onNodeWithText("Чтобы открыть этот уровень, выполните все задания на уровне 1.").assertExists()
         compose.onNodeWithTag("game_screen").assertDoesNotExist()
         compose.onNodeWithText("Закрыть").performClick()
-        val campaign = requireNotNull(container.levelsRepository.getCampaign())
+        val campaign = container.campaignRegistry.context(NORMAL.campaignKey).campaign
         assertEquals(15, campaign.levels.size)
         compose.onNodeWithTag("levels_grid").performScrollToKey(campaign.levels.last().word)
         compose.onNodeWithTag("level_card_15").assertIsDisplayed()

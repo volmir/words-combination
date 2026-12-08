@@ -99,7 +99,7 @@ class OwnedRiddlesUiTest {
         compose.dismissWelcomeIfShown()
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         val texts=JSONObject(context.assets.open("owned_riddles.json").bufferedReader().use { it.readText() }).getJSONObject("riddles")
-        val campaign=requireNotNull(container.levelsRepository.getCampaign())
+        val campaign=container.campaignRegistry.context("normal15").campaign
         val checked = mutableSetOf<String>()
         for (level in campaign.levels.filter { l -> l.tasks.any { it is CampaignTask.T4 } }) {
             compose.onNodeWithTag("levels_grid").performScrollToNode(hasTestTag("level_card_${level.number}"))
