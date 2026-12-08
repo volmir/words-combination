@@ -9,12 +9,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -29,6 +33,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.sostavslova.R
 import com.example.sostavslova.core.AchievementRules
 import com.example.sostavslova.core.LevelAchievement
+import com.example.sostavslova.data.CampaignDescriptor
 import com.example.sostavslova.di.AppContainer
 import com.example.sostavslova.di.LocalAppContainer
 import com.example.sostavslova.ui.theme.WordsTheme
@@ -159,6 +164,7 @@ class RulesScreenTest {
 
     @Test fun rulesListContainsEightItemsWithoutCampaign() {
         compose.setContent { WordsTheme { RulesScreen() } }
+        compose.onNodeWithTag("rules_campaigns").assertDoesNotExist()
         for (index in 1..8) {
             compose.onNodeWithTag("rules_item_$index").performScrollTo().assertIsDisplayed()
         }
@@ -193,7 +199,7 @@ class RulesScreenTest {
 
         compose.setContent {
             CompositionLocalProvider(LocalAppContainer provides container) {
-                WordsTheme { RulesScreen(descriptors) }
+                WordsTheme { RulesScreen(descriptors.sortedByDescending { it.levelCount }) }
             }
         }
         assertAllTasksRequired()
@@ -201,9 +207,91 @@ class RulesScreenTest {
             "6. Этапы служат для группировки уровней на карте. " +
                 "Финал и статус «Мастер» открываются за все звёзды выбранной кампании.",
         )
-        compose.onNodeWithText("Обычная (${campaign.levels.size})").performScrollTo().assertIsDisplayed()
+        val headers = listOf("Кампания", "Уровней", "Заданий")
+        for (header in headers) {
+            campaignCell("rules_campaign_header", header).performScrollTo().assertIsDisplayed()
+                .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        }
+        val titles = linkedMapOf("short10" to "Короткая", "normal15" to "Обычная", "long20" to "Длинная")
+        assertEquals(titles.keys, descriptors.map { it.key }.toSet())
+        assertCampaignCellCount(12)
+        var previousBottom = compose.onNodeWithTag("rules_campaign_header").getUnclippedBoundsInRoot().bottom
+        for ((key, title) in titles) {
+            val descriptor = descriptors.single { it.key == key }
+            val row = compose.onNodeWithTag("rules_campaign_$key").getUnclippedBoundsInRoot()
+            assertTrue("Порядок кампаний: $title", row.top >= previousBottom)
+            previousBottom = row.bottom
+            assertCampaignRow(descriptor, title)
+        }
+        compose.onNodeWithText(context.getString(R.string.rules_campaigns_length))
+            .performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("rules_item_1").performScrollTo()
             .assertTextContains("учитываются в общей статистике", substring = true)
+    }
+
+    @Test fun campaignTableUsesSingleCatalogEntry() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val descriptor = runBlocking {
+            AppContainer(context).campaignRegistry.catalog().requireDescriptor("normal15")
+        }.copy(levelCount = 2, maxStars = 6)
+        compose.setContent { WordsTheme { RulesScreen(listOf(descriptor)) } }
+
+        assertCampaignCellCount(6)
+        assertCampaignRow(descriptor, "Обычная")
+        compose.onNodeWithTag("rules_campaign_short10").assertDoesNotExist()
+        compose.onNodeWithTag("rules_campaign_long20").assertDoesNotExist()
+    }
+
+    @Test fun campaignTableFitsAtLargeFontInBothThemes() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val descriptors = runBlocking { AppContainer(context).campaignRegistry.catalog().descriptors }
+        val nightMode = mutableStateOf(Configuration.UI_MODE_NIGHT_NO)
+        compose.setContent {
+            val configuration = Configuration(LocalConfiguration.current).apply {
+                uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or nightMode.value
+            }
+            CompositionLocalProvider(
+                LocalConfiguration provides configuration,
+                LocalDensity provides Density(LocalDensity.current.density, 2f),
+            ) {
+                WordsTheme {
+                    Box(Modifier.requiredWidth(320.dp)) { RulesScreen(descriptors) }
+                }
+            }
+        }
+
+        for (mode in listOf(Configuration.UI_MODE_NIGHT_NO, Configuration.UI_MODE_NIGHT_YES)) {
+            compose.runOnIdle { nightMode.value = mode }
+            assertCampaignCellCount(12)
+            val table = compose.onNodeWithTag("rules_campaign_table").getUnclippedBoundsInRoot()
+            val screen = compose.onNodeWithTag("rules_screen").getUnclippedBoundsInRoot()
+            assertTrue(table.left >= screen.left && table.right <= screen.right)
+            for (node in compose.onAllNodes(campaignCells, useUnmergedTree = true).fetchSemanticsNodes()) {
+                val layouts = mutableListOf<TextLayoutResult>()
+                val action = requireNotNull(node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action)
+                assertTrue(action(layouts))
+                assertTrue(layouts.isNotEmpty())
+                layouts.forEach { assertTextLayoutFits(it, "Таблица кампаний: 320 dp, fontScale 2.0, uiMode $mode") }
+            }
+        }
+    }
+
+    private val campaignCells = hasAnyAncestor(hasTestTag("rules_campaign_table")) and
+        SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
+
+    private fun assertCampaignCellCount(count: Int) {
+        compose.onAllNodes(campaignCells, useUnmergedTree = true).assertCountEquals(count)
+    }
+
+    private fun campaignCell(rowTag: String, text: String) =
+        compose.onNode(hasAnyAncestor(hasTestTag(rowTag)) and hasText(text))
+
+    private fun assertCampaignRow(descriptor: CampaignDescriptor, title: String) {
+        val rowTag = "rules_campaign_${descriptor.key}"
+        for (text in listOf(title, descriptor.levelCount.toString(), descriptor.maxStars.toString())) {
+            campaignCell(rowTag, text).performScrollTo().assertIsDisplayed()
+        }
+        compose.onNodeWithText("$title (${descriptor.levelCount})").assertDoesNotExist()
     }
 
     private fun assertAllTasksRequired() {

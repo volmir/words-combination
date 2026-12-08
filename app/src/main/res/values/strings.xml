@@ -96,6 +96,9 @@
 
     <!-- Правила -->
     <string name="rules_title">Правила игры</string>
+    <string name="rules_campaign_name">Кампания</string>
+    <string name="rules_campaign_levels">Уровней</string>
+    <string name="rules_campaign_tasks">Заданий</string>
     <string name="rules_campaigns_length">Названия отражают число уровней. Сложность зависит от заданий и исходных слов. У каждой кампании свой прогресс.</string>
     <string name="rules_intro">Составляйте слова из букв исходного слова. Букву можно использовать не чаще, чем она встречается в исходнике; само исходное слово не засчитывается. Буква «ё» приравнивается к «е».</string>
     <string name="rules_description_heading">Как играть</string>

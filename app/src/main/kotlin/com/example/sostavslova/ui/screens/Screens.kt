@@ -1,6 +1,7 @@
 package com.example.sostavslova.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -28,6 +30,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.sostavslova.BuildConfig
 import com.example.sostavslova.R
@@ -43,7 +50,7 @@ import com.example.sostavslova.ui.components.Well
 import com.example.sostavslova.ui.components.AchievementIcon
 import com.example.sostavslova.ui.components.achievementName
 import com.example.sostavslova.ui.components.achievementCondition
-import com.example.sostavslova.ui.components.campaignLabel
+import com.example.sostavslova.ui.components.titleResource
 import com.example.sostavslova.ui.theme.WordsCardShape
 import com.example.sostavslova.ui.theme.LocalWordsPalette
 import java.util.Locale
@@ -71,9 +78,7 @@ fun RulesScreen(campaigns: List<CampaignDescriptor> = emptyList()) {
                 Well(Modifier.testTag("rules_campaigns")) {
                     Text(stringResource(R.string.campaigns_title), Modifier.semantics { heading() },
                         style = MaterialTheme.typography.titleMedium)
-                    for (campaign in campaigns.sortedBy { it.levelCount }) {
-                        Text(campaignLabel(campaign), style = MaterialTheme.typography.bodyLarge)
-                    }
+                    RulesCampaignTable(campaigns)
                     if (campaigns.size > 1) {
                         Text(stringResource(R.string.rules_campaigns_length), style = MaterialTheme.typography.bodyLarge)
                     }
@@ -159,6 +164,51 @@ fun RulesScreen(campaigns: List<CampaignDescriptor> = emptyList()) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RulesCampaignTable(campaigns: List<CampaignDescriptor>) {
+    val palette = LocalWordsPalette.current
+    Column(Modifier.fillMaxWidth().testTag("rules_campaign_table")) {
+        RulesCampaignRow(
+            name = stringResource(R.string.rules_campaign_name),
+            levels = stringResource(R.string.rules_campaign_levels),
+            tasks = stringResource(R.string.rules_campaign_tasks),
+            modifier = Modifier.testTag("rules_campaign_header").background(palette.tableHead),
+            header = true,
+        )
+        for (campaign in campaigns.sortedBy { it.levelCount }) {
+            HorizontalDivider(color = palette.wellBorder)
+            RulesCampaignRow(
+                name = stringResource(campaign.titleResource()),
+                levels = stringResource(R.string.stats_number, campaign.levelCount),
+                tasks = stringResource(R.string.stats_number, campaign.maxStars),
+                modifier = Modifier.testTag("rules_campaign_${campaign.key}"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RulesCampaignRow(
+    name: String,
+    levels: String,
+    tasks: String,
+    modifier: Modifier,
+    header: Boolean = false,
+) {
+    val style = MaterialTheme.typography.bodySmall.copy(
+        fontWeight = if (header) FontWeight.Bold else FontWeight.Normal,
+        localeList = LocaleList("ru"),
+        lineBreak = LineBreak.Paragraph,
+        hyphens = Hyphens.Auto,
+    )
+    val cell = if (header) Modifier.semantics { heading() } else Modifier
+    Row(modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(name, cell.weight(0.4f).padding(horizontal = 4.dp), style = style)
+        Text(levels, cell.weight(0.29f).padding(horizontal = 2.dp), style = style, textAlign = TextAlign.End)
+        Text(tasks, cell.weight(0.31f).padding(horizontal = 2.dp), style = style, textAlign = TextAlign.End)
     }
 }
 

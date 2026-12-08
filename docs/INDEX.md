@@ -17,6 +17,7 @@
 | `fdroiddata/FDROID_REVIEW_2026_11_25.md` | действует | — |
 | `PROJECT_STATUS.md` | действует | — |
 | `release_preparation/REL2-UI01.md` | проверка первого запуска и восстановления кампании | — |
+| `release_preparation/REL2-UI02.md` | таблица кампаний в правилах и проверка на Android | — |
 | `campaign_balance/BAL-P02.md` | действует (установленный пакет трёх кампаний) | — |
 | `multi_campaign/INSTALLED.md` | история (установка MC-I02) | `campaign_balance/BAL-P02.md` |
 | `campaign_balance/BAL-A01.md` | аудит установленного базиса 45 уровней, таблица и SHA | — |

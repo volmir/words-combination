@@ -206,8 +206,9 @@ class CampaignSessionUiTest {
         compose.onNodeWithTag("app_menu").performClick()
         compose.onNodeWithText("Правила").performScrollTo().performClick()
         compose.onNodeWithTag("rules_campaigns").assertIsDisplayed()
-        compose.onNode(hasText("Длинная (20)") and hasAnyAncestor(hasTestTag("rules_campaigns")))
-            .assertIsDisplayed()
+        val longRulesRow = hasAnyAncestor(hasTestTag("rules_campaign_long20"))
+        compose.onNode(longRulesRow and hasText("Длинная")).assertIsDisplayed()
+        compose.onAllNodes(longRulesRow and hasText("20")).assertCountEquals(2)
     }
 
     @Test fun campaignsRemainReachableInDarkThemeAtLargeFontAndSmallSize() = runTest {
