@@ -23,6 +23,7 @@
 | `release_preparation/REL2-MEDIA01.md` | скриншоты Fastlane для 1.2.0 и проверка на Android | — |
 | `release_preparation/FDROID_UPDATE_1_2_0.md` | проверка MR !58000 и черновик обновления до 1.2.0 | — |
 | `release_preparation/RELEASE_NOTES_1_2_0.md` | заметки для будущего выпуска GitHub | — |
+| `release_preparation/RELEASE_READINESS_1_2_0.md` | итоговая регрессия и условия публикации 1.2.0 | — |
 | `campaign_balance/BAL-P02.md` | действует (установленный пакет трёх кампаний) | — |
 | `multi_campaign/INSTALLED.md` | история (установка MC-I02) | `campaign_balance/BAL-P02.md` |
 | `campaign_balance/BAL-A01.md` | аудит установленного базиса 45 уровней, таблица и SHA | — |
