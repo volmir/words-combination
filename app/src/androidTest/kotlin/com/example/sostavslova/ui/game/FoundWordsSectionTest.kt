@@ -53,8 +53,10 @@ class FoundWordsSectionTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit))
         compose.onNodeWithTag("game_found_counted").performScrollTo()
             .assertTextEquals("Слов от 4 букв: 0")
-            .assertContentDescriptionEquals("Для заданий на число слов и на первую букву учитываются слова от 4 букв. Найдено: 0.")
-        assertRulesDialog(state.value.countMinLength)
+            .assertContentDescriptionEquals("В заданиях T1 и T2 учитываются слова от 4 букв. В остальных заданиях действуют свои условия. Найдено слов от 4 букв: 0.")
+        val stateBeforeHelp = state.value
+        assertRulesDialog()
+        assertEquals(stateBeforeHelp, state.value)
         compose.onNodeWithTag("game_found_rules_button").assertContentDescriptionEquals("Правила зачёта слов")
         for (row in state.value.statistics.rows) {
             val expectedTitle = "${row.length} ${RussianPlural.letters(row.length)}"
@@ -162,7 +164,7 @@ class FoundWordsSectionTest {
             .assertTextEquals("Найденные слова · 2/147")
         compose.onNodeWithTag("game_found_counted").performScrollTo()
             .assertTextEquals("Слов от 4 букв: 0")
-        assertRulesDialog(state.value.countMinLength)
+        assertRulesDialog()
         compose.onNodeWithTag("level_found_group_3").performScrollTo().assertTextContains("3 буквы")
             .assertTextContains("2/49")
         compose.onNodeWithTag("level_found_group_4").performScrollTo().assertTextContains("4 буквы")
@@ -174,7 +176,7 @@ class FoundWordsSectionTest {
             .assertTextEquals("Найденные слова · 6/147")
         compose.onNodeWithTag("game_found_counted").performScrollTo()
             .assertTextEquals("Слов от 5 букв: 1")
-        assertRulesDialog(state.value.countMinLength)
+        assertRulesDialog()
         compose.onNodeWithTag("level_found_group_3").performScrollTo().assertTextContains("2/49")
         compose.onNodeWithTag("level_found_group_4").performScrollTo().assertTextContains("3/49")
         compose.onNodeWithTag("level_found_group_5").performScrollTo().assertTextContains("1/48")
@@ -227,7 +229,7 @@ class FoundWordsSectionTest {
         val countedLetters = RussianPlural.form(campaign.countMinLength, "буквы", "букв", "букв")
         compose.onNodeWithTag("game_found_counted").performScrollTo()
             .assertTextEquals("Слов от ${campaign.countMinLength} $countedLetters: $counted")
-        assertRulesDialog(campaign.countMinLength)
+        assertRulesDialog()
         for (row in snapshot.statistics.rows) {
             val group = compose.onNodeWithTag("level_found_group_${row.length}")
             group.performScrollTo()
@@ -249,12 +251,14 @@ class FoundWordsSectionTest {
         }
     }
 
-    private fun assertRulesDialog(countMinLength: Int) {
+    private fun assertRulesDialog() {
         compose.onNodeWithTag("game_found_rules_button").performScrollTo()
             .assertContentDescriptionEquals("Правила зачёта слов").performClick()
         compose.onNodeWithTag("game_found_rules_dialog").assertExists()
         compose.onNodeWithTag("game_found_rules_explanation").assertTextEquals(
-            "Слова короче $countMinLength букв записываются в найденные, но в заданиях на число слов и на первую букву не учитываются.")
+            "Все найденные слова от 2 букв учитываются в общей статистике.\n\n" +
+                "Слова от 3 букв могут засчитываться в заданиях и достижениях, а также пополнять запас подсказок.\n\n" +
+                "Для каждого задания действуют свои условия зачёта слов.")
         compose.onAllNodesWithText("До ", substring = true).assertCountEquals(0)
         compose.onNodeWithTag("game_found_rules_close").performClick()
     }

@@ -53,9 +53,9 @@
     <string name="about_code_heading">Программный код</string>
     <string name="about_code_sources">Программный код проекта «Составь слова» распространяется по лицензии MIT. Полный текст лицензии — в файле LICENSE в исходном репозитории и в составе APK.</string>
     <string name="game_found_summary">Найденные слова · %1$d/%2$d</string>
-    <string name="game_found_counted_note">Слова короче %1$d %2$s записываются в найденные, но в заданиях на число слов и на первую букву не учитываются.</string>
+    <string name="game_found_counted_note">Все найденные слова от 2 букв учитываются в общей статистике.\n\nСлова от 3 букв могут засчитываться в заданиях и достижениях, а также пополнять запас подсказок.\n\nДля каждого задания действуют свои условия зачёта слов.</string>
     <string name="game_found_counted">Слов от %1$d %2$s: %3$d</string>
-    <string name="game_found_counted_accessibility">Для заданий на число слов и на первую букву учитываются слова от %1$d %2$s. Найдено: %3$d.</string>
+    <string name="game_found_counted_accessibility">В заданиях T1 и T2 учитываются слова от %1$d %2$s. В остальных заданиях действуют свои условия. Найдено слов от %1$d %2$s: %3$d.</string>
     <string name="game_found_rules_title">Правила зачёта слов</string>
     <string name="answer_already_found">Вы уже нашли слово %1$s</string>
     <string name="answer_unknown">Слово «%1$s» не распознано словарём</string>
@@ -193,7 +193,7 @@
     <string name="game_group_action_expand">Действие: раскрыть</string>
     <string name="game_group_action_collapse">Действие: свернуть</string>
     <string name="game_stats_remaining">Осталось</string>
-    <string name="correct_three_letter_answer">Слово записано в найденные. В заданиях на число слов и на первую букву учитываются слова от %1$d %2$s.</string>
+    <string name="correct_three_letter_answer">Слово записано в найденные и может продвинуть задания, если подходит под их условия. В заданиях T1 и T2 учитываются слова от %1$d %2$s.</string>
     <string name="correct_found_only_answer">Слово записано в найденные. Двухбуквенные слова не продвигают задания и не дают звёзд.</string>
     <string name="game_next_opened">Открыт следующий уровень!</string>
     <string name="game_finale_title">Кампания «%1$s» пройдена</string>

@@ -381,7 +381,7 @@ class GameSubmissionUiTest {
         show(game.submit("ыыыыы", index), "ыыыыы")
         checkText(context.getString(R.string.answer_unknown, "ыыыыы"))
         show(game.submit("кот", index), "кот", threeLetterCampaignAnswer = true)
-        checkText("Слово записано в найденные. В заданиях на число слов и на первую букву учитываются слова от 4 букв.")
+        checkText("Слово записано в найденные и может продвинуть задания, если подходит под их условия. В заданиях T1 и T2 учитываются слова от 4 букв.")
         show(game.submit("кот", index), "кот")
         checkText("Правильно!")
         show(game.submit("кот", index).state.submit("кот", index), "кот")

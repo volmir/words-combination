@@ -22,6 +22,7 @@
 | `release_preparation/REL2-DOC01.md` | сверка справки, документации и Fastlane с BAL-P02 | — |
 | `release_preparation/REL2-VER01.md` | проверка версии 1.2.0 и релизных текстов | — |
 | `release_preparation/REL2-QA04.md` | текущая приёмка 1.2.0 (8) после REL2-UI05–UI10, кадры Fastlane 1–2, проверки и ограничения выпуска | — |
+| `release_preparation/REL2-UI11.md` | справка зачёта слов и точность пояснений | — |
 | `release_preparation/REL2-QA03.md` | история приёмки компактных задач и подписанной репетиции обновления на API 36 | `release_preparation/REL2-QA04.md` |
 | `release_preparation/REL2-UI05.md` | удаление дублирующей строки звёзд на игровом экране и проверки сохранённых элементов уровня | — |
 | `release_preparation/REL2-UI06.md` | удаление видимой подписи поля ответа в обоих игровых режимах ввода | — |

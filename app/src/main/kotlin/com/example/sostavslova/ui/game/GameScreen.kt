@@ -2,6 +2,7 @@ package com.example.sostavslova.ui.game
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -330,8 +332,18 @@ fun GameScreen(
                                 modifier = Modifier.size(48.dp).testTag("game_found_rules_button"),
                                 enabled = !levelDialogsBlocked,
                             ) {
-                                Icon(painterResource(R.drawable.ic_help),
-                                    contentDescription = stringResource(R.string.game_found_rules_title))
+                                val helpDescription = stringResource(R.string.game_found_rules_title)
+                                val helpColor = LocalWordsPalette.current.starEmpty
+                                Canvas(Modifier.size(20.dp).semantics { contentDescription = helpDescription }) {
+                                    val center = size.minDimension / 2f
+                                    val stroke = size.minDimension * 0.075f
+                                    drawCircle(helpColor, center - stroke, style = Stroke(stroke))
+                                    drawCircle(helpColor, center * 0.12f, androidx.compose.ui.geometry.Offset(center, center * 0.78f))
+                                    drawLine(helpColor,
+                                        androidx.compose.ui.geometry.Offset(center, center * 1.08f),
+                                        androidx.compose.ui.geometry.Offset(center, center * 1.48f),
+                                        strokeWidth = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                                }
                             }
                         }
                         val countedFound = game.countedFoundCount(state.countMinLength)
@@ -417,10 +429,9 @@ fun GameScreen(
     if (showFoundWordRules && !levelDialogsBlocked) {
         WordsDialog(stringResource(R.string.game_found_rules_title), { showFoundWordRules = false },
             Modifier.testTag("game_found_rules_dialog")) {
-            Text(stringResource(R.string.game_found_counted_note,
-                state.countMinLength, letterForm(state.countMinLength)),
+            Text(stringResource(R.string.game_found_counted_note),
                 Modifier.testTag("game_found_rules_explanation"), style = MaterialTheme.typography.bodyLarge)
-            TextButton({ showFoundWordRules = false }, Modifier.heightIn(min = 48.dp).testTag("game_found_rules_close")) { Text(stringResource(R.string.close_dialog)) }
+            TextButton({ showFoundWordRules = false }, Modifier.align(Alignment.End).heightIn(min = 48.dp).testTag("game_found_rules_close")) { Text(stringResource(R.string.close_dialog)) }
         }
     }
     state.levelComplete?.takeIf { state.finaleSummary == null }?.let { event ->
