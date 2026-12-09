@@ -61,6 +61,7 @@ class LevelsViewModelTest {
         val source = LevelsRepository(readCampaign = { miniCampaignJson })
         val model = model(source = source)
         val initial = model.ready()
+        assertFalse(initial.campaignStarted)
         assertEquals(listOf(1), initial.levels.filter { it.unlocked }.map { it.index })
         val before = store.data.first()
         withContext(Dispatchers.Main) { model.onSelectLevel("трактор") }
@@ -70,6 +71,25 @@ class LevelsViewModelTest {
         assertEquals(1, model.uiState.value.openLevel)
         assertEquals(before, store.data.first())
         assertNull(store.data.first()[com.example.sostavslova.data.jsonstore.stringPreferencesKey("currentGame")])
+    }
+
+    @Test fun hintWithoutStarsStartsCampaignAndResetReturnsToStart() = runTest {
+        val source = LevelsRepository(readCampaign = { miniCampaignJson })
+        val campaign = requireNotNull(source.getCampaign())
+        val model = model(source = source)
+        assertFalse(model.ready().campaignStarted)
+        progress.submitCampaignAnswer(campaign, 1, "рот", words.requireIndex())
+        val found = model.await { (it.summary?.foundWords ?: 0) > 0 }
+        assertEquals(0, found.summary?.stars)
+        assertTrue(found.campaignStarted)
+        progress.resetCampaignProgress()
+        assertFalse(model.await { !it.campaignStarted }.campaignStarted)
+        progress.requestCampaignHint(campaign, 1, 0, words.requireIndex())
+        val started = model.await { it.campaignStarted }
+        assertEquals(0, started.summary?.stars)
+        assertTrue((started.summary?.shownHintSteps ?: 0) > 0)
+        progress.resetCampaignProgress()
+        assertFalse(model.await { !it.campaignStarted }.campaignStarted)
     }
 
     @Test fun v2UsesCampaignSnapshotAndNeverReadsV1Levels() = runTest {
@@ -133,6 +153,7 @@ class LevelsViewModelTest {
         withContext(Dispatchers.Main) { model.onSelectLevel("картотека"); model.onGameOpened() }
         progress.submitCampaignAnswer(campaign, 2, "крот", index)
         val finale = model.await { it.finaleReached }
+        assertTrue(finale.campaignStarted)
         assertEquals(1, finale.recommendedLevel)
         assertTrue(finale.levels.last().crowned)
         assertFalse(requireNotNull(finale.summary).isMaster)

@@ -248,6 +248,7 @@ class CampaignMapUiTest {
         compose.onAllNodesWithText("Для прохождения", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("Можно добрать", substring = true).assertCountEquals(0)
         compose.onNodeWithTag("levels_continue").performClick()
+        compose.onNodeWithTag("levels_continue").assertTextEquals("Начать игру")
         compose.runOnIdle { assertEquals("слово1", selected) }
         compose.onNodeWithTag("levels_grid").performScrollToKey("слово2")
         compose.onNodeWithTag("level_card_2").performClick()
@@ -259,7 +260,8 @@ class CampaignMapUiTest {
         compose.onNodeWithText("Закрыть").performClick()
         compose.runOnIdle { state.value = state.value.copy(
             levels = listOf(level(1, 2), level(2, recommended = true)), recommendedLevel = 2,
-            summary = CampaignSummary(2, 10, 1, 2, 0)) }
+            campaignStarted = true, summary = CampaignSummary(2, 10, 1, 2, 0)) }
+        compose.onNodeWithTag("levels_continue").assertTextEquals("Продолжить")
         compose.onNodeWithTag("levels_grid").performScrollToKey("levels.header")
         compose.onNodeWithTag("levels_continue").performClick()
         compose.runOnIdle { assertEquals("слово2", selected) }
@@ -269,9 +271,10 @@ class CampaignMapUiTest {
                 "Получено 2 из 5 звёзд. Уровень пройден"))
         compose.onNodeWithTag("level_card_1").performClick()
         compose.runOnIdle { assertEquals("слово1", selected) }
-        compose.runOnIdle { state.value = state.value.copy(finaleReached = true,
+        compose.runOnIdle { state.value = state.value.copy(finaleReached = true, campaignStarted = true,
             levels = listOf(level(1, 5), level(2, 2, true).copy(crowned = true)), recommendedLevel = 2,
             summary = CampaignSummary(7, 10, 2, 2, 0)) }
+        compose.onNodeWithTag("levels_continue").assertTextEquals("Продолжить поиск слов")
         compose.onNodeWithTag("levels_grid").performScrollToKey("levels.header")
         compose.onNodeWithTag("levels_finale_banner").assertTextContains("Финал", substring = true)
         compose.onNodeWithTag("levels_grid").performScrollToKey("слово2")

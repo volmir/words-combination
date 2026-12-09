@@ -202,7 +202,11 @@ fun LevelsScreen(
                         OutlinedButton(onClick = {
                             state.levels.firstOrNull { it.index == state.recommendedLevel }?.let { onSelectLevel(it.word) }
                         }, enabled = state.canSelect, modifier = Modifier.testTag("levels_continue").heightIn(min = 48.dp)) {
-                            Text(stringResource(R.string.levels_continue))
+                            Text(stringResource(when {
+                                state.finaleReached -> R.string.levels_continue_search
+                                state.campaignStarted -> R.string.levels_continue
+                                else -> R.string.levels_start
+                            }))
                         }
                     }
                     if (state.finaleReached) {

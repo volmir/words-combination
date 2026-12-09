@@ -146,6 +146,8 @@
     <string name="campaign_history_level_passed">%1$s · уровень пройден</string>
     <string name="campaign_history_master">«Мастер» в прежней редакции</string>
     <string name="levels_continue">Продолжить</string>
+    <string name="levels_start">Начать игру</string>
+    <string name="levels_continue_search">Продолжить поиск слов</string>
     <string name="levels_stage">%1$s · уровни %2$d–%3$d</string>
     <string name="stage_warmup">Разминка</string>
     <string name="stage_initial">Первая буква</string>

@@ -42,6 +42,7 @@ data class LevelUiState(
 data class LevelsUiState(
     val loading: Boolean = true,
     val summary: CampaignSummary? = null,
+    val campaignStarted: Boolean = false,
     val stages: List<Stage> = emptyList(),
     val recommendedLevel: Int? = null,
     val finaleReached: Boolean = false,
@@ -123,6 +124,10 @@ class LevelsViewModel internal constructor(
                     }
                     mutableState.update { it.copy(loading = false, levels = items, stages = campaign.stages,
                         summary = CampaignRules.summary(campaign, saved), recommendedLevel = recommended,
+                        campaignStarted = CampaignRules.summary(campaign, saved).let { summary ->
+                            summary.foundWords > 0 || summary.stars > 0 || summary.shownHintSteps > 0
+                        } || items.any { it.achievements.isNotEmpty() } ||
+                            (revision?.history?.let { it.stars > 0 || it.finaleReached } == true),
                         finaleReached = saved.finaleReached,
                         history = revision?.history,
                         migrationFinale = CampaignVictory.migration(campaign, saved, revision),
