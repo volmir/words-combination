@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.example.sostavslova.core.Alphabet
 import com.example.sostavslova.ui.theme.LocalWordsPalette
@@ -52,6 +53,7 @@ fun WordInputRow(
     submitModifier: Modifier = Modifier,
     forceStacked: Boolean = false,
     showLabel: Boolean = true,
+    textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
 ) {
     val submit = { if (enabled) onSubmit() }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -73,7 +75,7 @@ fun WordInputRow(
                         .semantics { contentDescription = label },
                     enabled = inputEnabled,
                     singleLine = true,
-                    textStyle = MaterialTheme.typography.bodyLarge,
+                    textStyle = textStyle,
                     shape = WordsControlShape,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = LocalWordsPalette.current.inputFocusBorder,

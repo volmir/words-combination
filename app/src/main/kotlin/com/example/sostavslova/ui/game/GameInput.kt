@@ -38,8 +38,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.sostavslova.R
 import com.example.sostavslova.data.InputMode
 import com.example.sostavslova.ui.components.WordInputRow
@@ -86,6 +89,12 @@ internal fun GameInput(
     val shuffleDescription = stringResource(R.string.game_shuffle_description)
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
+    val inputTextStyle = MaterialTheme.typography.bodyLarge.copy(
+        fontSize = 20.sp,
+        fontWeight = FontWeight.SemiBold,
+        lineHeight = 24.sp,
+        textAlign = TextAlign.Start,
+    )
     val actionButtonPadding = 4.dp
     val backspacePadding = 8.dp
     val actionGap = 2.dp
@@ -102,7 +111,8 @@ internal fun GameInput(
                 inputModifier = Modifier.testTag("game_input").onGloballyPositioned { inputLaidOut = true }.semantics {
                     liveRegion = LiveRegionMode.Polite
                     stateDescription = entered
-                }, submitModifier = Modifier.testTag("game_submit"), forceStacked = true, showLabel = false)
+                }, submitModifier = Modifier.testTag("game_submit"), forceStacked = true, showLabel = false,
+                textStyle = inputTextStyle)
         } else {
             Box(Modifier.fillMaxWidth().heightIn(min = 56.dp)
                 .border(1.dp, LocalWordsPalette.current.defaultButtonBorder, WordsControlShape)
@@ -110,7 +120,7 @@ internal fun GameInput(
                     contentDescription = entered
                     liveRegion = LiveRegionMode.Polite
                 }.padding(12.dp), contentAlignment = Alignment.CenterStart) {
-                Text(state.input, style = MaterialTheme.typography.bodyLarge)
+                Text(state.input, style = inputTextStyle)
             }
             Button(onSubmit, enabled = state.canPlay,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("game_submit")) {
