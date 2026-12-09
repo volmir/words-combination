@@ -64,6 +64,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -357,7 +358,7 @@ fun GameScreen(
                             Modifier.testTag("game_found_counted").semantics { contentDescription = countedDescription },
                             style = MaterialTheme.typography.bodyMedium)
                         val lastFound = game.found.lastOrNull()
-                        val emptyGroupColor = LocalWordsPalette.current.starEmpty
+                        val groupHeaderStyle = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium)
                         for (row in state.statistics.rows) {
                             val found = game.found.filter { it.length == row.length }.sorted()
                             val expanded = found.isNotEmpty() && row.length !in state.collapsedFoundLengths
@@ -378,9 +379,9 @@ fun GameScreen(
                                             stateDescription = groupState
                                         }, verticalAlignment = Alignment.CenterVertically) {
                                         Text("${row.length} $rowLetterForm", Modifier.weight(1f),
-                                            style = MaterialTheme.typography.bodyLarge)
+                                            style = groupHeaderStyle)
                                         Box(Modifier.widthIn(min = 64.dp), contentAlignment = Alignment.CenterEnd) {
-                                            Text(groupCount, style = MaterialTheme.typography.bodyLarge)
+                                            Text(groupCount, style = groupHeaderStyle)
                                         }
                                         Box(Modifier.width(32.dp), contentAlignment = Alignment.CenterEnd) {
                                             Text(if (expanded) "⌃" else "⌄", style = MaterialTheme.typography.titleSmall,
@@ -391,11 +392,9 @@ fun GameScreen(
                                     Row(headerModifier.semantics(mergeDescendants = true) { stateDescription = groupState },
                                         verticalAlignment = Alignment.CenterVertically) {
                                         Text("${row.length} $rowLetterForm", Modifier.weight(1f),
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = emptyGroupColor)
+                                            style = groupHeaderStyle)
                                         Box(Modifier.widthIn(min = 64.dp), contentAlignment = Alignment.CenterEnd) {
-                                            Text(groupCount, style = MaterialTheme.typography.bodyLarge,
-                                                color = emptyGroupColor)
+                                            Text(groupCount, style = groupHeaderStyle)
                                         }
                                         Spacer(Modifier.width(32.dp))
                                     }
