@@ -171,7 +171,7 @@ class CampaignGameUiTest {
         compose.onNodeWithText("Найдите 2 слова от 3 букв с разными первыми буквами").assertIsDisplayed()
         compose.onNodeWithTag("game_task_progress_${task.id}").assertTextEquals("1/2")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Выполнено: 1 из 2")))
-        compose.onNodeWithTag("game_hint_task").performScrollTo()
+        compose.onNodeWithTag("game_hint_task_change").performScrollTo()
             .assertTextContains("Слова с разными первыми буквами", substring = true)
         compose.onNodeWithTag("game_hint_task_change").performScrollTo().assertIsEnabled()
         compose.onNodeWithTag("game_hint_pattern").performScrollTo().assertIsDisplayed()
@@ -303,13 +303,13 @@ class CampaignGameUiTest {
             .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).performClick()
         assertEquals(1, transitions)
         compose.onNodeWithTag("game_hint").performScrollTo().assertHasNoClickAction()
-        compose.onNodeWithTag("game_hint_caption").assertTextEquals("Подсказка ещё не открыта")
+        compose.onNodeWithTag("game_hint_caption").assertDoesNotExist()
         compose.onNodeWithTag("game_hint_pattern").assertDoesNotExist()
-        compose.onNodeWithTag("game_hint_remaining").assertTextEquals("Осталось подсказок: 0")
+        compose.onNodeWithTag("game_hint_remaining").assertTextEquals("Запас: 0")
         compose.onNodeWithTag("game_hint_button").performScrollTo()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Button))
             .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
-            .assertTextContains("Подсказка · бесплатно").performClick()
+            .assertTextContains("Открыть букву бесплатно").performClick()
         assertEquals(1, hints)
         compose.runOnIdle { state.value = state.value.copy(navigatingNext = true) }
         compose.onNodeWithTag("game_next_level_button").performScrollTo().assertIsNotEnabled()
@@ -354,11 +354,11 @@ class CampaignGameUiTest {
         compose.setContent { WordsTheme { GameScreen(state.value.withHintPanel(), {}, {}, { clicks++ }, {}) } }
         compose.onNodeWithTag("game_hint")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
-        compose.onNodeWithTag("game_hint_caption").performScrollTo().assertTextEquals("Подсказка ещё не открыта")
+        compose.onNodeWithTag("game_hint_caption").assertDoesNotExist()
         compose.onNodeWithTag("game_hint_pattern").assertDoesNotExist()
         compose.onNodeWithTag("game_hint_part_1").assertDoesNotExist()
         compose.onNodeWithTag("game_hint_button").performScrollTo().assertIsEnabled()
-            .assertTextContains("Подсказка · бесплатно").performClick()
+            .assertTextContains("Открыть букву бесплатно").performClick()
         assertEquals(1, clicks)
         compose.runOnIdle { state.value = state.value.copy(hintCost = 1,
             campaignLevel = state.value.campaignLevel?.let { current -> current.copy(hints = current.hints.copy(
@@ -378,8 +378,8 @@ class CampaignGameUiTest {
         compose.onAllNodesWithText("кро_", useUnmergedTree = true).assertCountEquals(0)
         compose.onAllNodesWithText("крот", useUnmergedTree = true).assertCountEquals(0)
         compose.onNodeWithTag("game_hint_button").performScrollTo().assertIsNotEnabled()
-            .assertTextContains("Подсказка (−1, останется 0)")
-        compose.onNodeWithTag("game_hint_remaining").assertTextEquals("Осталось подсказок: 0")
+            .assertTextContains("Открыть букву (−1)")
+        compose.onNodeWithTag("game_hint_remaining").assertTextEquals("Запас: 0")
         compose.onNodeWithTag("game_hint_budget").performScrollTo()
             .assertTextContains("Каждые 4 найденных слова", substring = true)
         assertTextFits()
@@ -428,12 +428,12 @@ class CampaignGameUiTest {
             compose.runOnIdle { state.value = snapshot(open) }
             repeat(2) { pass ->
                 if (pass == 1) restoration.emulateSavedInstanceStateRestore()
-                compose.onNodeWithTag("game_hint_caption").performScrollTo()
-                    .assertTextEquals(if (open == 0) "Подсказка ещё не открыта"
-                        else "Слово из 4 букв · открыто $open")
                 if (open == 0) {
+                    compose.onNodeWithTag("game_hint_caption").assertDoesNotExist()
                     compose.onNodeWithTag("game_hint_pattern").assertDoesNotExist()
                 } else {
+                    compose.onNodeWithTag("game_hint_caption").performScrollTo()
+                        .assertTextEquals("Слово из 4 букв · открыто $open")
                     val pattern = requireNotNull(steps[open - 1].text)
                     compose.onNodeWithTag("game_hint_pattern").assertExists()
                     repeat(4) { index ->
@@ -458,7 +458,9 @@ class CampaignGameUiTest {
                     compose.onNodeWithText("Слово показано целиком. Введите его, чтобы получить новую подсказку.")
                         .assertExists()
                 } else {
-                    button.assertIsEnabled().assertTextContains("Подсказка (−1, останется 1)")
+                    button.assertIsEnabled()
+                        .assertTextEquals(if (open == 3) "Показать ответ (−1)" else "Открыть букву (−1)")
+                        .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Останется в запасе: 1"))
                 }
                 compose.onAllNodesWithText("Викисловарь", substring = true).assertCountEquals(0)
                 assertTextFits()
@@ -481,7 +483,7 @@ class CampaignGameUiTest {
         compose.onAllNodesWithTag("game_hint_part_2").assertCountEquals(0)
         compose.runOnIdle { state.value = snapshot(3, target = "кот") }
         // Once the target has been found, its old pattern is no longer visible.
-        compose.onNodeWithTag("game_hint_caption").assertTextEquals("Подсказка ещё не открыта")
+        compose.onNodeWithTag("game_hint_caption").assertDoesNotExist()
         compose.onNodeWithTag("game_hint_pattern").assertDoesNotExist()
         compose.onNodeWithTag("game_hint_part_1").assertDoesNotExist()
         compose.onAllNodesWithText("кр__", useUnmergedTree = true).assertCountEquals(0)
@@ -490,15 +492,15 @@ class CampaignGameUiTest {
         compose.onNodeWithTag("game_hint_button").performScrollTo().assertIsNotEnabled()
             .assertTextContains("Подсказка · недоступно")
         compose.runOnIdle { state.value = initial.copy(hintCost = 0, hintRemaining = 0) }
-        compose.onNodeWithTag("game_hint_caption").assertTextEquals("Подсказка ещё не открыта")
+        compose.onNodeWithTag("game_hint_caption").assertDoesNotExist()
         compose.onNodeWithTag("game_hint_button").performScrollTo().assertIsEnabled()
-            .assertTextContains("Подсказка · бесплатно").performClick()
+            .assertTextContains("Открыть букву бесплатно").performClick()
         assertEquals(1, clicks)
         compose.runOnIdle { state.value = snapshot(1).copy(hintCost = 1, hintRemaining = 0) }
         compose.onNodeWithTag("game_hint_caption").assertTextEquals("Слово из 4 букв · открыто 1")
         assertSlot(1, 'К')
         compose.onNodeWithTag("game_hint_button").performScrollTo().assertIsNotEnabled()
-            .assertTextContains("Подсказка (−1, останется 0)")
+            .assertTextContains("Открыть букву (−1)")
         assertTextFits()
     }
 
@@ -693,7 +695,8 @@ class CampaignGameUiTest {
         fireworks.assertIsDisplayed()
         compose.onNodeWithTag("level_finale_dialog").assertDoesNotExist()
         compose.onNodeWithTag("game_submit").assertIsNotEnabled()
-        compose.onNodeWithTag("game_hint_task_change").assertIsNotEnabled()
+        compose.onNodeWithTag("game_hint_task_change").assertDoesNotExist()
+        compose.onNodeWithTag("game_hint_task").assertHasNoClickAction()
         compose.onNodeWithTag("game_banner").assertDoesNotExist()
         compose.onNodeWithTag("game_achievement_card").assertDoesNotExist()
         compose.mainClock.advanceTimeBy(1_600)
@@ -772,9 +775,9 @@ class CampaignGameUiTest {
     @Test fun paidActionShowsBalanceAfterPurchase() {
         val state = pending.copy(hintCost = 1, hintRemaining = 4).withHintPanel()
         compose.setContent { WordsTheme { GameScreen(state, {}, {}, {}, {}) } }
-        compose.onNodeWithTag("game_hint_remaining").performScrollTo().assertTextEquals("Осталось подсказок: 4")
+        compose.onNodeWithTag("game_hint_remaining").performScrollTo().assertTextEquals("Запас: 4")
         compose.onNodeWithTag("game_hint_button").performScrollTo().assertIsEnabled()
-            .assertTextContains("Подсказка (−1, останется 3)")
+            .assertTextContains("Открыть букву (−1)")
     }
 
     @Test fun hintTaskHeadingSelectedChoiceAndLockedExplanation() {
@@ -789,9 +792,11 @@ class CampaignGameUiTest {
             }
         }
         val change = compose.onNodeWithTag("game_hint_task_change")
-        change.performScrollTo().assertContentDescriptionEquals("Сменить задание для подсказки")
-        compose.onNodeWithTag("game_hint_task")
-            .assertTextEquals("Подсказка для задания: Слова на букву К")
+        change.performScrollTo().assertTextEquals("Задание: Слова на букву К")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Button))
+            .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+        assertEquals("Сменить задание для подсказки", change.fetchSemanticsNode().config[SemanticsActions.OnClick].label)
+        compose.onNodeWithTag("game_hint_task", useUnmergedTree = true).assertHasNoClickAction()
         compose.onNodeWithTag("game_hint_task_dialog").assertDoesNotExist()
         change.performClick()
         compose.onNodeWithTag("game_hint_task_dialog").assertExists()
@@ -813,22 +818,90 @@ class CampaignGameUiTest {
             state.value = state.value.copy(campaignLevel = state.value.campaignLevel?.copy(
                 hints = hintState.copy(ladder = ladder.copy(paidSteps = 1))))
         }
-        change.assertIsNotEnabled()
+        change.assertDoesNotExist()
+        compose.onNodeWithTag("game_hint_task").assertHasNoClickAction()
         compose.onNodeWithTag("game_hint_task_locked").assertTextEquals(
             "Задание фиксируется после покупки подсказки. Найдите слово, чтобы выбрать другое.")
         compose.onNodeWithTag("game_hint_task")
-            .assertTextEquals("Подсказка для задания: Слова на букву К")
+            .assertTextEquals("Задание: Слова на букву К")
 
         compose.runOnIdle {
             val foundGame = pendingGame.copy(found = listOf("крот"))
             state.value = pending.copy(game = foundGame, campaignLevel = CurrentCampaignLevel(
                 level.level, foundGame, hints = hintState.copy(ladder = ladder.copy(paidSteps = 1))))
         }
-        compose.onNodeWithTag("game_hint_task").assertTextEquals("Подсказка для задания: Авто")
+        change.assertTextEquals("Задание: Авто")
         compose.onNodeWithTag("game_hint_task_locked").assertDoesNotExist()
         change.performScrollTo().assertIsEnabled().performClick()
         compose.onNodeWithTag("game_hint_task_option_count").performScrollTo().assertIsEnabled()
         compose.onNodeWithTag("game_hint_task_option_auto").performScrollTo().assertIsEnabled().assertIsSelected()
+    }
+
+    @Test fun hintPurchaseUpdatesStockAndCampaignSwitchClearsTheChooser() {
+        val level = checkNotNull(pending.campaignLevel)
+        val state = mutableStateOf(pending.copy(hintCost = 1, hintRemaining = 5))
+        compose.setContent {
+            WordsTheme {
+                GameScreen(state.value.withHintPanel(), {}, {}, {
+                    state.value = state.value.copy(hintLoading = true)
+                }, {})
+            }
+        }
+        compose.onNodeWithTag("game_hint_title").performScrollTo().assertTextEquals("Подсказки")
+        compose.onNodeWithTag("game_hint_remaining").assertTextEquals("Запас: 5")
+        val change = compose.onNodeWithTag("game_hint_task_change")
+        change.assertTextEquals("Задание: Авто")
+        val button = compose.onNodeWithTag("game_hint_button")
+        button.performScrollTo().assertTextEquals("Открыть букву (−1)")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Останется в запасе: 4"))
+            .performClick()
+        compose.onNodeWithTag("game_hint_loading").performScrollTo().assertTextEquals("Готовим подсказку…")
+        button.assertIsNotEnabled()
+        change.assertDoesNotExist()
+        val target = HintTarget("крот", "count", TaskType.T1)
+        val steps = listOf(
+            HintStep(HintStage.FIRST_LETTER, "к___", revealedPositions = setOf(0)),
+            HintStep(HintStage.PATTERN, "кр__", revealedPositions = setOf(0, 1)),
+        )
+        compose.runOnIdle {
+            val ladder = HintLadder(target, steps, nextStepIndex = 1, letterLadderVersion = 1, paidSteps = 1)
+            state.value = state.value.copy(hintLoading = false, hintRemaining = 4,
+                campaignLevel = level.copy(hints = HintState(ladder = ladder)))
+        }
+        compose.onNodeWithTag("game_hint_remaining").performScrollTo().assertTextEquals("Запас: 4")
+        compose.onNodeWithTag("game_hint_task").assertTextEquals("Задание: Слова от 4 букв").assertHasNoClickAction()
+        compose.onNodeWithTag("game_hint_caption").assertTextEquals("Слово из 4 букв · открыто 1")
+        compose.onNodeWithTag("game_hint_pattern").assertContentDescriptionEquals("Слово из 4 букв. Открыто: 1-я К.")
+        compose.runOnIdle { state.value = pending.copy(hintCost = 1, hintRemaining = 4) }
+        change.performScrollTo().performClick()
+        compose.onNodeWithTag("game_hint_task_dialog").assertIsDisplayed()
+        compose.runOnIdle {
+            state.value = pending.copy(hintCost = 1, hintRemaining = 3,
+                campaignSlot = com.example.sostavslova.data.CampaignProgressSlot.SHORT)
+        }
+        compose.onNodeWithTag("game_hint_task_dialog").assertDoesNotExist()
+        compose.onNodeWithTag("game_hint_remaining").performScrollTo().assertTextEquals("Запас: 3")
+        change.assertTextEquals("Задание: Авто")
+        compose.onNodeWithTag("game_hint_pattern").assertDoesNotExist()
+    }
+
+    @Test fun taskPickerAndAchievementsOpenAsSeparateDialogs() {
+        val state = pending.copy(visibleAchievements = setOf(LevelAchievement.NO_HINTS)).withHintPanel()
+        compose.setContent { WordsTheme { GameScreen(state, {}, {}, {}, {}) } }
+        val achievements = compose.onNodeWithTag("game_achievements")
+        val achievementDialog = compose.onNodeWithTag("level_achievements_dialog")
+        val taskDialog = compose.onNodeWithTag("game_hint_task_dialog")
+        achievements.performScrollTo().performClick()
+        achievementDialog.assertIsDisplayed()
+        taskDialog.assertDoesNotExist()
+        compose.onNodeWithText("Закрыть").performClick()
+        compose.onNodeWithTag("game_hint_task_change").performScrollTo().performTouchInput { click() }
+        taskDialog.assertIsDisplayed()
+        achievementDialog.assertDoesNotExist()
+        compose.onNodeWithTag("game_hint_task_option_auto").performScrollTo().performClick()
+        taskDialog.assertDoesNotExist()
+        achievements.performScrollTo().performClick()
+        achievementDialog.assertIsDisplayed()
     }
 
     @Test fun hintTargetWithoutTaskUsesAutoHeadingAndKeepsTheChooser() {
@@ -837,8 +910,8 @@ class CampaignGameUiTest {
             HintLadder(target = HintTarget("чемпион")))))
         compose.setContent { WordsTheme { GameScreen(state.withHintPanel(), {}, {}, {}, {}) } }
         compose.onNodeWithTag("game_hint").performScrollTo()
-        compose.onNodeWithTag("game_hint_task").assertTextEquals("Подсказка для задания: Авто")
-        compose.onNodeWithTag("game_hint_task_change").performScrollTo().performClick()
+        compose.onNodeWithTag("game_hint_task_change").performScrollTo()
+            .assertTextEquals("Задание: Авто").performClick()
         compose.onNodeWithTag("game_hint_task_option_auto").assertIsSelected()
     }
 
@@ -851,7 +924,7 @@ class CampaignGameUiTest {
             statistics = game.statistics())
         compose.setContent { WordsTheme { GameScreen(state.withHintPanel(), {}, {}, {}, {}) } }
         compose.onNodeWithTag("game_hint").performScrollTo()
-        compose.onNodeWithTag("game_hint_task").assertTextEquals("Подсказка для задания: Авто")
+        compose.onNodeWithTag("game_hint_task").assertTextEquals("Задание: Авто")
         compose.onNodeWithTag("game_hint_task_change").assertDoesNotExist()
         compose.onNodeWithTag("game_hint_task_dialog").assertDoesNotExist()
     }
@@ -890,7 +963,8 @@ class CampaignGameUiTest {
             assertTrue("$context: прокрутка внутри панели",
                 compose.onAllNodes(hasScrollAction() and hasAnyAncestor(hasTestTag("game_hint")),
                     useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
-            for (tag in listOf("game_hint_task", "game_hint_task_change", "game_hint_caption")) {
+            compose.onNodeWithTag("game_hint_caption").assertDoesNotExist()
+            for (tag in listOf("game_hint_title", "game_hint_remaining", "game_hint_task_change")) {
                 val element = compose.onNodeWithTag(tag).performScrollTo()
                 val bounds = element.fetchSemanticsNode().boundsInRoot
                 val well = compose.onNodeWithTag("game_hint").fetchSemanticsNode().boundsInRoot

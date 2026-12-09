@@ -108,9 +108,11 @@ class GameLayoutTest {
     }
 
     @Test fun compactHintCaptionAndControlsFitNarrowScreensAtDoubleFontScale() {
-        data class Case(val width: Int, val scale: Float, val open: Int)
+        data class Case(val width: Int, val scale: Float, val open: Int, val dark: Boolean)
         val cases = listOf(320, 360, 411).flatMap { width ->
-            listOf(1f, 2f).flatMap { scale -> listOf(0, 1, 2, 4).map { Case(width, scale, it) } }
+            listOf(1f, 2f).flatMap { scale -> listOf(false, true).flatMap { dark ->
+                listOf(0, 1, 2, 4).map { Case(width, scale, it, dark) }
+            } }
         }
         fun snapshot(case: Case): GameUiState {
             val game = GameState.start("картотека", WordIndex(listOf("крот", "торт")))
@@ -124,7 +126,12 @@ class GameLayoutTest {
         compose.setContent {
             val (case, state) = current.value
             val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, case.scale)) {
+            val config = Configuration(LocalConfiguration.current).apply {
+                val nightMode = if (case.dark) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+                uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or nightMode
+            }
+            CompositionLocalProvider(LocalDensity provides Density(density.density, case.scale),
+                LocalConfiguration provides config) {
                 WordsTheme {
                     Box(Modifier.width(case.width.dp)) { GameScreen(state, {}, {}, {}, {}) }
                 }
@@ -132,15 +139,30 @@ class GameLayoutTest {
         }
         for (case in cases) {
             compose.runOnIdle { current.value = case to snapshot(case) }
-            compose.onNodeWithTag("game_hint_caption").performScrollTo()
-                .assertTextEquals(if (case.open == 0) "Подсказка ещё не открыта"
-                    else "Слово из 4 букв · открыто ${case.open}")
-            val change = compose.onNodeWithTag("game_hint_task_change").performScrollTo()
-            if (case.open >= 2) change.assertIsNotEnabled() else change.assertIsEnabled()
-            val changeNode = change.fetchSemanticsNode()
-            val heading = compose.onNodeWithTag("game_hint_task").fetchSemanticsNode()
-            assertTrue("$case: кнопка должна быть под заголовком",
-                changeNode.positionInRoot.y >= heading.positionInRoot.y + heading.size.height - 1f)
+            val caption = compose.onNodeWithTag("game_hint_caption")
+            if (case.open == 0) {
+                caption.assertDoesNotExist()
+                compose.onNodeWithTag("game_hint_pattern").assertDoesNotExist()
+            } else {
+                caption.performScrollTo().assertTextEquals("Слово из 4 букв · открыто ${case.open}")
+            }
+            val change = compose.onNodeWithTag("game_hint_task_change")
+            if (case.open >= 2) {
+                change.assertDoesNotExist()
+                compose.onNodeWithTag("game_hint_task").assertHasNoClickAction()
+            } else {
+                change.performScrollTo().assertIsEnabled().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+            }
+            val heading = compose.onNodeWithTag("game_hint_title").performScrollTo().assertTextEquals("Подсказки")
+            val title = heading.fetchSemanticsNode()
+            val stock = compose.onNodeWithTag("game_hint_remaining")
+                .assertTextEquals("Запас: ${requireNotNull(current.value.second.hintPanel).remaining}").fetchSemanticsNode()
+            val sameRow = stock.positionInRoot.y < title.positionInRoot.y + title.size.height - 1f
+            if (case.scale == 1f) assertTrue("$case: заголовок и запас должны быть рядом", sameRow)
+            if (sameRow) {
+                assertTrue("$case: заголовок перекрывает запас",
+                    stock.positionInRoot.x >= title.positionInRoot.x + title.size.width - 1f)
+            }
             compose.onNodeWithTag("game_hint_button").performScrollTo()
             checkLayout()
             assertTrue("$case: прокрутка внутри панели",

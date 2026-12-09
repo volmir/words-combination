@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -52,6 +53,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.heading
@@ -77,6 +79,7 @@ import com.example.sostavslova.core.CampaignTask
 import com.example.sostavslova.core.HintPanelLabel
 import com.example.sostavslova.core.HintPanelModel
 import com.example.sostavslova.core.HintPanelTask
+import com.example.sostavslova.core.HintStage
 import com.example.sostavslova.core.LevelAchievement
 import com.example.sostavslova.core.LevelThresholdKind
 import com.example.sostavslova.core.RussianPlural
@@ -195,7 +198,9 @@ fun GameScreen(
     val showFinale = finaleActive && state.finaleSummary != null
     var finaleReady by remember(showFinale) { mutableStateOf(false) }
     val celebrating = showFinale && !finaleReady && !state.finaleClosing
-    var choosingHintTask by rememberSaveable(state.game?.word) { mutableStateOf(false) }
+    var choosingHintTask by rememberSaveable(state.campaignSlot, state.campaignIdentity, state.game?.word) {
+        mutableStateOf(false)
+    }
     val taskPickerPanel = state.hintPanel?.takeIf {
         state.finaleSummary == null && choosingHintTask && it.options.isNotEmpty() && !it.selectionLocked
     }
@@ -448,48 +453,51 @@ internal fun LevelCompleteDialog(summary: LevelCompleteSummary, onStay: () -> Un
 private fun CampaignHint(state: GameUiState, onHint: () -> Unit, onChooseTask: () -> Unit) {
     val panel = state.hintPanel ?: return
     val cost = panel.cost
-    val changeEnabled = !panel.selectionLocked && !state.hintLoading && state.finaleSummary == null
+    val canChooseTask = panel.options.isNotEmpty() && !panel.selectionLocked && state.canPlay
     Well(Modifier.testTag("game_hint").semantics { liveRegion = LiveRegionMode.Polite }) {
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val heading: @Composable () -> Unit = {
-                Text(stringResource(R.string.hint_task_heading, hintTaskLabel(panel.target)),
-                    Modifier.testTag("game_hint_task").semantics { heading() },
-                    style = MaterialTheme.typography.titleSmall)
-            }
-            val change: @Composable () -> Unit = {
-                if (panel.options.isNotEmpty()) {
-                    val description = stringResource(R.string.hint_task_change_description)
-                    TextButton(onClick = onChooseTask, enabled = changeEnabled,
-                        modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp)
-                            .testTag("game_hint_task_change").semantics { contentDescription = description }) {
-                        Text(stringResource(R.string.hint_task_change))
-                    }
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(stringResource(R.string.hint_panel_title),
+                Modifier.align(Alignment.CenterVertically).padding(end = 8.dp).testTag("game_hint_title").semantics { heading() },
+                style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.hint_remaining, panel.remaining),
+                Modifier.align(Alignment.CenterVertically).testTag("game_hint_remaining"), style = MaterialTheme.typography.bodyMedium)
+        }
+        val taskAction = if (canChooseTask) {
+            Modifier.heightIn(min = 48.dp).testTag("game_hint_task_change")
+                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.hint_task_change_description),
+                    onClick = onChooseTask)
+        } else Modifier
+        Row(Modifier.fillMaxWidth().then(taskAction),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.hint_task_heading, hintTaskLabel(panel.target)),
+                Modifier.weight(1f).testTag("game_hint_task"),
+                style = MaterialTheme.typography.titleSmall)
+            if (canChooseTask) {
+                Box(Modifier.clearAndSetSemantics {}) {
+                    Text(stringResource(R.string.hint_task_chevron), style = MaterialTheme.typography.titleSmall)
                 }
-            }
-            // На узком экране и при крупном шрифте кнопка переносится под заголовок.
-            if (maxWidth >= 480.dp * LocalDensity.current.fontScale) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { heading() }
-                    change()
-                }
-            } else {
-                Column { heading(); change() }
             }
         }
         if (panel.selectionLocked) {
             Text(stringResource(R.string.hint_task_locked), Modifier.testTag("game_hint_task_locked"),
                 style = MaterialTheme.typography.bodyMedium)
         }
-        Text(if (panel.pattern == null) stringResource(R.string.hint_unopened)
-            else stringResource(R.string.hint_caption, panel.wordLength, letterForm(panel.wordLength), panel.openedLetters),
-            Modifier.testTag("game_hint_caption"), style = MaterialTheme.typography.bodyLarge)
-        panel.pattern?.let { LetterSlots(it, Modifier.testTag("game_hint_pattern")) }
+        panel.pattern?.let {
+            Text(stringResource(R.string.hint_caption, panel.wordLength, letterForm(panel.wordLength), panel.openedLetters),
+                Modifier.testTag("game_hint_caption"), style = MaterialTheme.typography.bodyLarge)
+            LetterSlots(it, Modifier.testTag("game_hint_pattern"))
+        }
         if (panel.targetNeedsReplacement && panel.pattern != null) {
             Text(stringResource(R.string.hint_t9_target_covered),
                 Modifier.testTag("game_hint_target_covered"), style = MaterialTheme.typography.bodyMedium)
         }
-        if (state.hintLoading) Text(stringResource(R.string.hint_loading), style = MaterialTheme.typography.bodyMedium)
+        if (state.hintLoading) Text(stringResource(R.string.hint_loading),
+            Modifier.testTag("game_hint_loading"), style = MaterialTheme.typography.bodyMedium)
         val explanation = when {
             panel.ladderComplete -> R.string.hint_ladder_complete
             cost == null -> R.string.hint_all_found
@@ -498,17 +506,25 @@ private fun CampaignHint(state: GameUiState, onHint: () -> Unit, onChooseTask: (
         }
         explanation?.let { Text(stringResource(it), Modifier.testTag("game_hint_budget"),
             style = MaterialTheme.typography.bodyMedium) }
-        Text(stringResource(R.string.hint_remaining, panel.remaining),
-            Modifier.testTag("game_hint_remaining"), style = MaterialTheme.typography.bodyMedium)
+        val showsAnswer = if (panel.wordLength > 0 && !panel.targetNeedsReplacement) {
+            state.campaignLevel?.hints?.ladder?.let { it.steps.getOrNull(it.nextStepIndex)?.stage == HintStage.ANSWER }
+                ?: false
+        } else false
         val action = when {
             cost == null -> stringResource(R.string.hint_action_unavailable)
             cost == 0 -> stringResource(R.string.hint_action_free)
-            else -> stringResource(R.string.hint_action_paid, cost, (panel.remaining - cost).coerceAtLeast(0))
+            showsAnswer -> stringResource(R.string.hint_action_answer, cost)
+            else -> stringResource(R.string.hint_action_paid, cost)
         }
+        val canBuy = state.canPlay && explanation == null
+        val actionDetails = if (canBuy && cost != null) {
+            stringResource(R.string.hint_after_action, panel.remaining - cost)
+        } else null
         OutlinedButton(
             onClick = onHint,
-            enabled = state.canPlay && !panel.ladderComplete && cost != null && cost <= panel.remaining,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("game_hint_button"),
+            enabled = canBuy,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("game_hint_button")
+                .semantics { actionDetails?.let { stateDescription = it } },
             shape = WordsControlShape,
             border = BorderStroke(1.dp, LocalWordsPalette.current.defaultButtonBorder),
             colors = ButtonDefaults.outlinedButtonColors(

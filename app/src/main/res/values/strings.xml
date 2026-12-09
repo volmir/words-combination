@@ -253,8 +253,9 @@
     <string name="game_letter_one">буква</string>
     <string name="game_letter_few">буквы</string>
     <string name="hint_caption">Слово из %1$d %2$s · открыто %3$d</string>
-    <string name="hint_unopened">Подсказка ещё не открыта</string>
-    <string name="hint_task_heading">Подсказка для задания: %1$s</string>
+    <string name="hint_panel_title">Подсказки</string>
+    <string name="hint_task_chevron" translatable="false">›</string>
+    <string name="hint_task_heading">Задание: %1$s</string>
     <string name="hint_task_change">Сменить задание</string>
     <string name="hint_task_change_description">Сменить задание для подсказки</string>
     <string name="hint_task_auto">Авто</string>
@@ -268,10 +269,12 @@
     <string name="hint_task_t6">Слова по теме «%1$s»</string>
     <string name="hint_task_t9">Слова с разными первыми буквами</string>
     <string name="hint_task_t7">Слова с буквой «%1$s»</string>
-    <string name="hint_remaining">Осталось подсказок: %1$d</string>
+    <string name="hint_remaining">Запас: %1$d</string>
     <string name="hint_action_unavailable">Подсказка · недоступно</string>
-    <string name="hint_action_free">Подсказка · бесплатно</string>
-    <string name="hint_action_paid">Подсказка (−%1$d, останется %2$d)</string>
+    <string name="hint_action_free">Открыть букву бесплатно</string>
+    <string name="hint_action_paid">Открыть букву (−%1$d)</string>
+    <string name="hint_action_answer">Показать ответ (−%1$d)</string>
+    <string name="hint_after_action">Останется в запасе: %1$d</string>
     <string name="game_next_level_title">Следующий уровень открыт!</string>
     <string name="game_next_level_message">Вы можете перейти дальше или остаться здесь, чтобы находить новые слова.</string>
     <string name="game_next_level_action">Перейти на уровень %1$d →</string>
