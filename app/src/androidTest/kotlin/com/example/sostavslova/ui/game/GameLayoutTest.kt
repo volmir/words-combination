@@ -429,8 +429,9 @@ class GameLayoutTest {
         compose.onNodeWithTag("level_difficulty").assertDoesNotExist()
         checkLayout()
         val counted = game.countedFoundCount(campaign.countMinLength)
+        val countedLetters = RussianPlural.form(campaign.countMinLength, "буквы", "букв", "букв")
         compose.onNodeWithTag("game_found_counted").performScrollTo()
-            .assertTextEquals("Слов от ${campaign.countMinLength} ${RussianPlural.letters(campaign.countMinLength)}: $counted")
+            .assertTextEquals("Слов от ${campaign.countMinLength} $countedLetters: $counted")
         compose.onNodeWithTag("game_found_counted_note").assertDoesNotExist()
         compose.onNodeWithTag("game_found_share_goal").assertDoesNotExist()
         checkLayout()
@@ -441,9 +442,18 @@ class GameLayoutTest {
                 group.performClick()
             }
             compose.onNodeWithTag("game_found_words_${row.length}").assertExists()
-            val expectedTitle = "${row.length} ${RussianPlural.letters(row.length)} · ${row.found} из ${row.total}"
-            compose.onNodeWithTag("level_found_group_${row.length}")
-                .assertTextEquals(expectedTitle, "Свернуть")
+            val title = "${row.length} ${RussianPlural.letters(row.length)}"
+            val count = "${row.found}/${row.total}"
+            group.assertTextEquals(title, count)
+            for (text in listOf(title, count)) {
+                val node = compose.onNode(
+                    hasText(text) and hasAnyAncestor(hasTestTag("level_found_group_${row.length}")),
+                    useUnmergedTree = true,
+                ).fetchSemanticsNode()
+                val layouts = mutableListOf<TextLayoutResult>()
+                assertTrue(node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts) == true)
+                assertEquals("Заголовок группы ${row.length}: $text", 1, layouts.single().lineCount)
+            }
             checkLayout()
         }
         checkLayout()

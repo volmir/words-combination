@@ -53,6 +53,7 @@ class FoundWordsSectionTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit))
         compose.onNodeWithTag("game_found_counted").performScrollTo()
             .assertTextEquals("Слов от 4 букв: 0")
+            .assertContentDescriptionEquals("Для заданий на число слов и на первую букву учитываются слова от 4 букв. Найдено: 0.")
         assertRulesDialog(state.value.countMinLength)
         compose.onNodeWithTag("game_found_rules_button").assertContentDescriptionEquals("Правила зачёта слов")
         for (row in state.value.statistics.rows) {
@@ -223,11 +224,10 @@ class FoundWordsSectionTest {
             }
         }
         val counted = game.countedFoundCount(campaign.countMinLength)
+        val countedLetters = RussianPlural.form(campaign.countMinLength, "буквы", "букв", "букв")
         compose.onNodeWithTag("game_found_counted").performScrollTo()
-            .assertTextEquals("Слов от ${campaign.countMinLength} ${RussianPlural.letters(campaign.countMinLength)}: $counted")
-        compose.onNodeWithTag("game_found_rules_button").performScrollTo().performClick()
+            .assertTextEquals("Слов от ${campaign.countMinLength} $countedLetters: $counted")
         assertRulesDialog(campaign.countMinLength)
-        compose.onNodeWithTag("game_found_rules_close").performClick()
         for (row in snapshot.statistics.rows) {
             val group = compose.onNodeWithTag("level_found_group_${row.length}")
             group.performScrollTo()
@@ -237,9 +237,9 @@ class FoundWordsSectionTest {
             compose.onNodeWithTag("game_found_words_${row.length}").assertExists()
             val lastWord = game.found.filter { it.length == row.length }.max()
             compose.onNodeWithText(lastWord).performScrollTo().assertIsDisplayed().assertHasNoClickAction()
-            val expectedTitle = "${row.length} ${RussianPlural.letters(row.length)} · ${row.found} из ${row.total}"
-            compose.onNodeWithTag("level_found_group_${row.length}")
-                .assertTextContains(expectedTitle)
+            val title = "${row.length} ${RussianPlural.letters(row.length)}"
+            group.assertTextEquals(title, "${row.found}/${row.total}")
+                .assertContentDescriptionEquals("$title, найдено ${row.found} из ${row.total}, Раскрыта, Действие: свернуть")
         }
         compose.onNodeWithTag("game_word_statistics").assertDoesNotExist()
         compose.onNodeWithText("Значение слова").assertDoesNotExist()

@@ -122,7 +122,7 @@ class GameNavigationTest {
             .single { it.length == valid.length }.total
         compose.onNodeWithTag("level_found_group_${valid.length}").performScrollTo()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Раскрыта"))
-            .assertTextContains("1 из $total", substring = true)
+            .assertTextContains("1/$total")
         compose.onNodeWithText(valid).performScrollTo().assertIsDisplayed().assertHasNoClickAction()
         compose.onNodeWithText(valid).performTouchInput { click() }
         compose.onNodeWithText("Значение слова").assertDoesNotExist()
@@ -193,7 +193,7 @@ class GameNavigationTest {
         val total = container.wordRepository.startGame(source).statistics().rows
             .single { it.length == valid.length }.total
         compose.onNodeWithTag("level_found_group_${valid.length}").performScrollTo()
-            .assertTextContains("1 из $total", substring = true)
+            .assertTextContains("1/$total")
         compose.onNodeWithText(valid).performScrollTo().assertIsDisplayed()
         container.campaignRegistry.context(NORMAL.campaignKey).campaign?.levels?.first()?.let { level ->
             val saved = container.progressRepository.observeCampaignProgress().first().levels[source]

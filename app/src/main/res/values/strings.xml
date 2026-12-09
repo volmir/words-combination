@@ -55,6 +55,7 @@
     <string name="game_found_summary">Найденные слова · %1$d/%2$d</string>
     <string name="game_found_counted_note">Слова короче %1$d %2$s записываются в найденные, но в заданиях на число слов и на первую букву не учитываются.</string>
     <string name="game_found_counted">Слов от %1$d %2$s: %3$d</string>
+    <string name="game_found_counted_accessibility">Для заданий на число слов и на первую букву учитываются слова от %1$d %2$s. Найдено: %3$d.</string>
     <string name="game_found_rules_title">Правила зачёта слов</string>
     <string name="answer_already_found">Вы уже нашли слово %1$s</string>
     <string name="answer_unknown">Слово «%1$s» не распознано словарём</string>

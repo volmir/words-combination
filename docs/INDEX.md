@@ -21,14 +21,15 @@
 | `release_preparation/REL2-UI03.md` | достижения на игровом экране и проверка на Android | — |
 | `release_preparation/REL2-DOC01.md` | сверка справки, документации и Fastlane с BAL-P02 | — |
 | `release_preparation/REL2-VER01.md` | проверка версии 1.2.0 и релизных текстов | — |
-| `release_preparation/REL2-QA03.md` | текущая приёмка 1.2.0 (8), SHA дерева, APK и кадра Fastlane 2 (RU/EN), тесты и ограничения выпуска | — |
+| `release_preparation/REL2-QA04.md` | текущая приёмка 1.2.0 (8) после REL2-UI05–UI10, кадры Fastlane 1–2, проверки и ограничения выпуска | — |
+| `release_preparation/REL2-QA03.md` | история приёмки компактных задач и подписанной репетиции обновления на API 36 | `release_preparation/REL2-QA04.md` |
 | `release_preparation/REL2-UI05.md` | удаление дублирующей строки звёзд на игровом экране и проверки сохранённых элементов уровня | — |
 | `release_preparation/REL2-UI06.md` | удаление видимой подписи поля ответа в обоих игровых режимах ввода | — |
 | `release_preparation/REL2-UI07.md` | компактная панель подсказок и проверки её состояний | — |
 | `release_preparation/REL2-UI08.md` | заголовок найденных слов, счётчик по порогу и диалог правил зачёта | — |
 | `release_preparation/REL2-UI09.md` | однострочные адаптивные заголовки групп найденных слов и доступность управления | — |
-| `release_preparation/REL2-QA02.md` | история приёмки достижений и репетиции обновления на API 36, действующий кадр карты Fastlane 1 | `release_preparation/REL2-QA03.md` (кадр 2 и текущая приёмка) |
-| `release_preparation/REL2-MEDIA01.md` | история (первая съёмка Fastlane для 1.2.0, кадры 3–5 действуют) | `release_preparation/REL2-QA02.md` (кадр 1), `release_preparation/REL2-QA03.md` (кадр 2) |
+| `release_preparation/REL2-QA02.md` | история приёмки достижений и репетиции обновления на API 36 | `release_preparation/REL2-QA04.md` (текущая приёмка и кадры 1–2) |
+| `release_preparation/REL2-MEDIA01.md` | история (первая съёмка Fastlane для 1.2.0, кадры 3–5 действуют) | `release_preparation/REL2-QA04.md` (кадры 1–2) |
 | `release_preparation/FDROID_UPDATE_1_2_0.md` | проверка MR !58000 и черновик обновления до 1.2.0 | — |
 | `release_preparation/RELEASE_NOTES_1_2_0.md` | заметки для будущего выпуска GitHub | — |
 | `release_preparation/RELEASE_READINESS_1_2_0.md` | итоговая регрессия и условия публикации 1.2.0 | — |

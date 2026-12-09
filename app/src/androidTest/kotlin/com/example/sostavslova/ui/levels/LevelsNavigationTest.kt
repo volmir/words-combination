@@ -44,7 +44,7 @@ class LevelsNavigationTest {
         compose.onNodeWithTag("levels_grid").performScrollToKey(campaign.levels.first().word)
         compose.onNodeWithTag("level_achievements_1", useUnmergedTree = true)
             .assertHasNoClickAction().performTouchInput { click() }
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Найденные слова · 0 из", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Найденные слова · 0/", substring = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("level_achievements_dialog").assertDoesNotExist()
         compose.onNodeWithTag("game_screen").assertIsDisplayed()
         val close = compose.activity.getString(R.string.close_dialog)
@@ -61,7 +61,7 @@ class LevelsNavigationTest {
             compose.onNodeWithTag("game_back").performClick()
             compose.onNodeWithTag("levels_screen").assertIsDisplayed()
             compose.onNodeWithTag("level_card_1").performClick()
-            compose.waitUntil(10_000) { compose.onAllNodesWithText("Найденные слова · 0 из", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(10_000) { compose.onAllNodesWithText("Найденные слова · 0/", substring = true).fetchSemanticsNodes().isNotEmpty() }
         }
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithTag("levels_screen").assertIsDisplayed()

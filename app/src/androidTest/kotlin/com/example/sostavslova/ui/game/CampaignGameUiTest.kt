@@ -92,7 +92,7 @@ class CampaignGameUiTest {
     }
 
     @Test fun historyAndPartialFinalThresholdRemainWithoutEmptyStarsContainer() {
-        val level = CampaignLevel(10, game.word, 1, 2, tasks.take(2))
+        val level = CampaignLevel(10, game.word, stage = 1, requiredStars = 1, tasks = tasks.take(2))
         val current = CurrentCampaignLevel(level, game)
         compose.setContent { WordsTheme {
             GameScreen(initial.copy(campaignLevel = current, totalLevels = 10, stageTitleKey = "stage_warmup",
@@ -234,18 +234,19 @@ class CampaignGameUiTest {
         assertFalse(text.contains("https://"))
         compose.onNodeWithTag("level_found_group_3").performScrollTo()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Раскрыта"))
-            .assertTextContains("1 из 1", substring = true)
+            .assertTextEquals("3 буквы", "1/1")
+            .assertContentDescriptionEquals("3 буквы, найдено 1 из 1, Раскрыта, Действие: свернуть")
         compose.onNodeWithText("кот").performScrollTo().assertIsDisplayed().assertHasNoClickAction()
         compose.onNodeWithText("кот").performTouchInput { click() }
         compose.onNodeWithText("Значение слова").assertDoesNotExist()
         compose.onNodeWithTag("level_found_group_3").performScrollTo().performClick()
         compose.onNodeWithText("кот").assertDoesNotExist()
         compose.onNodeWithTag("level_found_group_4").performScrollTo()
-            .assertIsNotEnabled()
-            .assertTextContains("0 из 1", substring = true)
+            .assertHasNoClickAction()
+            .assertTextEquals("4 буквы", "0/1")
         compose.onNodeWithTag("level_found_group_5").performScrollTo()
-            .assertIsNotEnabled()
-            .assertTextContains("0 из 1", substring = true)
+            .assertHasNoClickAction()
+            .assertTextEquals("5 букв", "0/1")
         compose.onNodeWithTag("game_word_statistics").assertDoesNotExist()
         compose.onAllNodesWithText("Статистика слов").assertCountEquals(0)
         assertTextFits()

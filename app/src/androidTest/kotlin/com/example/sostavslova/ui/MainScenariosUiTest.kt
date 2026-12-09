@@ -88,13 +88,13 @@ class MainScenariosUiTest {
         startLevel()
         val source = source()
         val game = container.wordRepository.startGame(source)
-        awaitText("Найденные слова · 0 из", substring = true)
+        awaitText("Найденные слова · 0/", substring = true)
         val valid = validAnswer(source)
         assertTrue(valid in game.allWords)
 
         answerWord(valid)
         awaitString(R.string.correct_answer)
-        awaitText("Найденные слова · 1 из", substring = true)
+        awaitText("Найденные слова · 1/", substring = true)
         assertEquals(listOf(valid), foundAnswers(source))
     }
 
@@ -105,7 +105,7 @@ class MainScenariosUiTest {
         val answer = container.wordRepository.startGame(source).allWords.first { it.length == 3 }
         answerWord(answer)
         awaitString(R.string.correct_three_letter_answer, 4, "букв")
-        awaitText("Найденные слова · 1 из", substring = true)
+        awaitText("Найденные слова · 1/", substring = true)
         compose.gameKeyboardInput().assertTextEquals("").assertIsEnabled()
         assertEquals(listOf(answer), foundAnswers(source))
         val saved = container.progressRepository.observeCampaignProgress().first()
@@ -113,12 +113,12 @@ class MainScenariosUiTest {
 
         answerWord(answer.uppercase())
         awaitText("Вы уже нашли слово $answer")
-        awaitText("Найденные слова · 1 из", substring = true)
+        awaitText("Найденные слова · 1/", substring = true)
         compose.gameKeyboardInput().assertTextEquals("").assertIsEnabled()
         assertEquals(saved, container.progressRepository.observeCampaignProgress().first())
         compose.onNodeWithTag("game_back").performClick()
         startLevel()
-        awaitText("Найденные слова · 1 из", substring = true)
+        awaitText("Найденные слова · 1/", substring = true)
         assertEquals(saved, container.progressRepository.observeCampaignProgress().first())
     }
 
@@ -140,7 +140,7 @@ class MainScenariosUiTest {
 
         answerWord(valid)
         awaitText("Вы уже нашли слово $valid")
-        awaitText("Найденные слова · 1 из", substring = true)
+        awaitText("Найденные слова · 1/", substring = true)
         compose.gameKeyboardInput().assertTextEquals("").assertIsEnabled()
         assertEquals(listOf(valid), foundAnswers(source))
     }
@@ -202,7 +202,7 @@ class MainScenariosUiTest {
         compose.onNodeWithTag("game_back").performClick()
         compose.onNodeWithTag("levels_screen").assertIsDisplayed()
         startLevel()
-        awaitText("Найденные слова · 1 из", substring = true)
+        awaitText("Найденные слова · 1/", substring = true)
         assertEquals(listOf(valid), foundAnswers(source))
     }
 

@@ -210,12 +210,13 @@ fun GameScreen(
     var showAchievements by remember(state.campaignSlot, state.campaignIdentity, state.campaignLevel?.level?.number) {
         mutableStateOf(false)
     }
-    val achievementsBlocked = state.finaleSummary != null || state.levelComplete != null ||
+    val levelDialogsBlocked = state.finaleSummary != null || state.levelComplete != null ||
         taskPickerPanel != null || state.explanations.isNotEmpty() || state.returnLevels ||
-        state.navigatingNext || achievementObscured || !levelAchievementsActive ||
-        state.loading || state.loadError || state.visibleAchievements.isEmpty()
+        state.navigatingNext || achievementObscured || state.loading || state.loadError
+    val achievementsBlocked = levelDialogsBlocked || !levelAchievementsActive || state.visibleAchievements.isEmpty()
     var showFoundWordRules by rememberSaveable(state.campaignSlot, state.campaignIdentity, state.campaignLevel?.level?.number) { mutableStateOf(false) }
-    LaunchedEffect(achievementsBlocked) { if (achievementsBlocked) { showAchievements = false; showFoundWordRules = false } }
+    LaunchedEffect(achievementsBlocked) { if (achievementsBlocked) showAchievements = false }
+    LaunchedEffect(levelDialogsBlocked) { if (levelDialogsBlocked) showFoundWordRules = false }
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().testTag("game_screen")
@@ -324,16 +325,22 @@ fun GameScreen(
                             Text(stringResource(R.string.game_found_summary, game.foundCount, game.total),
                                 Modifier.weight(1f).testTag("game_found_summary").semantics { heading() },
                                 style = MaterialTheme.typography.titleMedium)
-                            IconButton(onClick = { showFoundWordRules = true },
-                                Modifier.size(48.dp).testTag("game_found_rules_button")
-                                    .semantics { contentDescription = "Правила зачёта слов" }) {
-                                Icon(painterResource(R.drawable.ic_help), contentDescription = null)
+                            IconButton(
+                                onClick = { showFoundWordRules = true },
+                                modifier = Modifier.size(48.dp).testTag("game_found_rules_button"),
+                                enabled = !levelDialogsBlocked,
+                            ) {
+                                Icon(painterResource(R.drawable.ic_help),
+                                    contentDescription = stringResource(R.string.game_found_rules_title))
                             }
                         }
                         val countedFound = game.countedFoundCount(state.countMinLength)
-                        Text(stringResource(R.string.game_found_counted,
-                            state.countMinLength, letterForm(state.countMinLength), countedFound),
-                            Modifier.testTag("game_found_counted"), style = MaterialTheme.typography.bodyMedium)
+                        val countedLetters = letterForm(state.countMinLength)
+                        val countedDescription = stringResource(R.string.game_found_counted_accessibility,
+                            state.countMinLength, countedLetters, countedFound)
+                        Text(stringResource(R.string.game_found_counted, state.countMinLength, countedLetters, countedFound),
+                            Modifier.testTag("game_found_counted").semantics { contentDescription = countedDescription },
+                            style = MaterialTheme.typography.bodyMedium)
                         val lastFound = game.found.lastOrNull()
                         for (row in state.statistics.rows) {
                             val found = game.found.filter { it.length == row.length }.sorted()
@@ -365,22 +372,24 @@ fun GameScreen(
                                         }, verticalAlignment = Alignment.CenterVertically) {
                                         Text("${row.length} $rowLetterForm", Modifier.weight(1f),
                                             style = MaterialTheme.typography.titleSmall)
-                                        Text(groupCount, Modifier.width(64.dp), style = MaterialTheme.typography.titleSmall,
-                                            textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                                        Box(Modifier.widthIn(min = 64.dp), contentAlignment = Alignment.CenterEnd) {
+                                            Text(groupCount, style = MaterialTheme.typography.titleSmall)
+                                        }
                                         Box(Modifier.width(32.dp), contentAlignment = Alignment.CenterEnd) {
                                             Text(if (expanded) "⌃" else "⌄", style = MaterialTheme.typography.titleSmall,
                                                 modifier = Modifier.clearAndSetSemantics {})
                                         }
                                     }
                                 } else {
-                                    Row(headerModifier.semantics { stateDescription = groupState },
+                                    Row(headerModifier.semantics(mergeDescendants = true) { stateDescription = groupState },
                                         verticalAlignment = Alignment.CenterVertically) {
                                         Text("${row.length} $rowLetterForm", Modifier.weight(1f),
                                             style = MaterialTheme.typography.titleSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text(groupCount, Modifier.width(64.dp), style = MaterialTheme.typography.titleSmall,
-                                            textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Box(Modifier.widthIn(min = 64.dp), contentAlignment = Alignment.CenterEnd) {
+                                            Text(groupCount, style = MaterialTheme.typography.titleSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
                                         Spacer(Modifier.width(32.dp))
                                     }
                                 }
@@ -405,7 +414,7 @@ fun GameScreen(
                 state.visibleAchievements, state.admissibleWordCount) { showAchievements = false }
         }
     }
-    if (showFoundWordRules && !achievementsBlocked) {
+    if (showFoundWordRules && !levelDialogsBlocked) {
         WordsDialog(stringResource(R.string.game_found_rules_title), { showFoundWordRules = false },
             Modifier.testTag("game_found_rules_dialog")) {
             Text(stringResource(R.string.game_found_counted_note,
