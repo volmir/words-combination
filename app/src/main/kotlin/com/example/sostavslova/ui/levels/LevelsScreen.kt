@@ -1,7 +1,6 @@
 package com.example.sostavslova.ui.levels
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -43,7 +41,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
@@ -63,12 +60,9 @@ import com.example.sostavslova.data.StageNames
 import com.example.sostavslova.ui.CampaignScreenContext
 import com.example.sostavslova.ui.components.AlertBanner
 import com.example.sostavslova.ui.components.AlertType
-import com.example.sostavslova.ui.components.AchievementDetails
-import com.example.sostavslova.ui.components.AchievementIcon
 import com.example.sostavslova.ui.components.CampaignFinaleStatistics
 import com.example.sostavslova.ui.components.CampaignHistoryText
 import com.example.sostavslova.ui.components.LevelHistoryText
-import com.example.sostavslova.ui.components.achievementName
 import com.example.sostavslova.ui.components.StarsRow
 import com.example.sostavslova.ui.components.Well
 import com.example.sostavslova.ui.components.WordsDialog
@@ -246,7 +240,6 @@ fun LevelsScreen(
 
 @Composable
 private fun LevelButton(item: LevelUiState, enabled: Boolean, onClick: () -> Unit) {
-    var showAchievements by rememberSaveable(item.index) { mutableStateOf(false) }
     val stars = starsStateDescription(item.stars, item.maxStars)
     val visibleAchievements = AchievementRules.visible(item.achievementsAvailable, item.achievements)
     val achievements = if (item.unlocked && visibleAchievements.isNotEmpty()) {
@@ -282,9 +275,6 @@ private fun LevelButton(item: LevelUiState, enabled: Boolean, onClick: () -> Uni
             }
             if (achievements != null) {
                 val countModifier = Modifier.testTag("level_achievements_${item.index}")
-                    .clickable(enabled = enabled, role = Role.Button) { showAchievements = true }
-                    .heightIn(min = 48.dp)
-                    .wrapContentHeight()
                 val compactAchievements = stringResource(R.string.level_achievements_compact,
                     item.achievements.count { achievement -> achievement in visibleAchievements },
                     visibleAchievements.size)
@@ -319,26 +309,6 @@ private fun LevelButton(item: LevelUiState, enabled: Boolean, onClick: () -> Uni
                 starsRow()
             }
             LevelHistoryText(item.history, Modifier.testTag("levels_history_${item.index}"))
-        }
-    }
-    if (showAchievements && achievements != null) {
-        val dismiss = { showAchievements = false }
-        WordsDialog(stringResource(R.string.level_achievements_dialog_title, item.index), dismiss,
-            Modifier.testTag("level_achievements_dialog")) {
-            visibleAchievements.forEach { achievement ->
-                val earned = achievement in item.achievements
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    AchievementIcon(achievement, earned, size = 28.dp, interactive = false,
-                        testTag = "level_achievement_${item.index}_${achievement.name.lowercase(Locale.ROOT)}")
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(achievementName(achievement), style = MaterialTheme.typography.titleSmall)
-                        AchievementDetails(achievement, earned, item.admissibleWordCount)
-                    }
-                }
-            }
-            TextButton(dismiss, Modifier.align(Alignment.End).heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.close_dialog))
-            }
         }
     }
 }

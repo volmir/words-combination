@@ -135,7 +135,7 @@ class CampaignMapUiTest {
         }
     }
 
-    @Test fun levelAchievementCounterOpensDialogWithCoreThresholdAndDeclension() {
+    @Test fun levelAchievementCounterIsInformationalAndWholeCardOpensLevel() {
         val item = level(1).copy(
             achievementsAvailable = setOf(LevelAchievement.NO_HINTS, LevelAchievement.EXPERT),
             achievements = setOf(LevelAchievement.NO_HINTS, LevelAchievement.STRAIGHT_A),
@@ -144,17 +144,14 @@ class CampaignMapUiTest {
         compose.setContent { WordsTheme {
             LevelsScreen(LevelsUiState(loading = false, levels = listOf(item)), { openedLevel = it }, {})
         } }
-        compose.onNodeWithTag("level_achievements_1")
-            .assertTextEquals("Достижения: 1/2").assertHasClickAction().performTouchInput { click() }
-        compose.runOnIdle { assertNull(openedLevel) }
-        compose.onNodeWithTag("level_achievements_dialog").assertIsDisplayed()
-        compose.onNodeWithText("Достижения уровня 1").assertIsDisplayed()
-        compose.onNodeWithText("Знаток").assertIsDisplayed()
-        compose.onNodeWithText("Найти 14 слов из 111").assertIsDisplayed()
-        compose.onNodeWithText("Не получено").assertExists()
-        compose.onNodeWithText("Получено").assertExists()
-        compose.onNodeWithText("Отличник").assertDoesNotExist()
-        compose.onNodeWithText("Закрыть").performClick()
+        compose.onNodeWithTag("level_achievements_1", useUnmergedTree = true)
+            .assertTextEquals("Достижения: 1/2")
+            .assert(!hasClickAction())
+        compose.onNodeWithTag("level_achievements_dialog").assertDoesNotExist()
+        // Нажатие на текст счётчика принадлежит только исходному действию карточки.
+        compose.onNodeWithTag("level_achievements_1", useUnmergedTree = true)
+            .performTouchInput { click() }
+        compose.runOnIdle { assertEquals(item.word, openedLevel) }
         compose.onNodeWithTag("level_achievements_dialog").assertDoesNotExist()
         compose.onNodeWithTag("level_card_1").performClick()
         compose.runOnIdle { assertEquals(item.word, openedLevel) }

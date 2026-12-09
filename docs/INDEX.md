@@ -18,6 +18,7 @@
 | `PROJECT_STATUS.md` | действует | — |
 | `release_preparation/REL2-UI01.md` | проверка первого запуска и восстановления кампании | — |
 | `release_preparation/REL2-UI02.md` | таблица кампаний в правилах и проверка на Android | — |
+| `release_preparation/REL2-UI03.md` | достижения на игровом экране и проверка на Android | — |
 | `release_preparation/REL2-DOC01.md` | сверка справки, документации и Fastlane с BAL-P02 | — |
 | `release_preparation/REL2-VER01.md` | проверка версии 1.2.0 и релизных текстов | — |
 | `release_preparation/REL2-MEDIA01.md` | скриншоты Fastlane для 1.2.0 и проверка на Android | — |

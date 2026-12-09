@@ -87,6 +87,8 @@ import com.example.sostavslova.ui.components.Well
 import com.example.sostavslova.ui.components.starTint
 import com.example.sostavslova.ui.components.FoundWords
 import com.example.sostavslova.ui.components.AchievementStrip
+import com.example.sostavslova.ui.components.GameAchievementsRow
+import com.example.sostavslova.ui.components.LevelAchievementsDialog
 import com.example.sostavslova.core.LevelCompleteSummary
 import com.example.sostavslova.ui.components.WordsDialog
 import com.example.sostavslova.ui.theme.LocalWordsPalette
@@ -158,7 +160,8 @@ internal fun GameRoute(
         }, onAchievementBlocked = model::onLeaveAchievementSession,
         achievementObscured = obscured || blockingDialog,
         onStartVictoryFireworks = model::takeVictoryFireworks, campaignTitle = context.titleResource,
-        finaleActive = enabled && currentDestination && context.acceptsActions)
+        finaleActive = enabled && currentDestination && context.acceptsActions,
+        levelAchievementsActive = enabled && currentDestination)
 }
 
 @Composable
@@ -187,6 +190,7 @@ fun GameScreen(
     onStartVictoryFireworks: () -> Boolean = { false },
     @androidx.annotation.StringRes campaignTitle: Int = R.string.campaign_normal15,
     finaleActive: Boolean = true,
+    levelAchievementsActive: Boolean = true,
 ) {
     val showFinale = finaleActive && state.finaleSummary != null
     var finaleReady by remember(showFinale) { mutableStateOf(false) }
@@ -195,6 +199,14 @@ fun GameScreen(
     val taskPickerPanel = state.hintPanel?.takeIf {
         state.finaleSummary == null && choosingHintTask && it.options.isNotEmpty() && !it.selectionLocked
     }
+    var showAchievements by remember(state.campaignSlot, state.campaignIdentity, state.campaignLevel?.level?.number) {
+        mutableStateOf(false)
+    }
+    val achievementsBlocked = state.finaleSummary != null || state.levelComplete != null ||
+        taskPickerPanel != null || state.explanations.isNotEmpty() || state.returnLevels ||
+        state.navigatingNext || achievementObscured || !levelAchievementsActive ||
+        state.loading || state.loadError || state.visibleAchievements.isEmpty()
+    LaunchedEffect(achievementsBlocked) { if (achievementsBlocked) showAchievements = false }
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().testTag("game_screen")
@@ -273,7 +285,7 @@ fun GameScreen(
                             val achievement = state.achievementNotice
                             if (achievement != null && state.levelComplete == null && state.finaleSummary == null &&
                                 state.explanations.isEmpty() && !state.returnLevels && !state.navigatingNext &&
-                                !achievementObscured && taskPickerPanel == null) {
+                                !achievementObscured && taskPickerPanel == null && !showAchievements) {
                                 key(achievement.id) {
                                     AchievementNoticeOverlay(achievement, Modifier.matchParentSize(),
                                         onAchievementVisible, onAchievementDismiss, onAchievementStatistics)
@@ -284,6 +296,13 @@ fun GameScreen(
                             onAchievementBlocked()
                             choosingHintTask = true
                         })
+                        GameAchievementsRow(state.earnedAchievements, state.visibleAchievements,
+                            onOpen = {
+                                if (!achievementsBlocked) {
+                                    onAchievementBlocked()
+                                    showAchievements = true
+                                }
+                            })
                         taskPickerPanel?.let { panel ->
                             HintTaskDialog(panel, enabled = !state.hintLoading,
                                 onDismiss = { choosingHintTask = false }) { taskId ->
@@ -362,6 +381,12 @@ fun GameScreen(
         }
         if (celebrating) {
             VictoryFireworks(Modifier.matchParentSize(), onStartVictoryFireworks) { finaleReady = true }
+        }
+    }
+    if (showAchievements && !achievementsBlocked) {
+        state.campaignLevel?.let { current ->
+            LevelAchievementsDialog(current.level.number, state.earnedAchievements,
+                state.visibleAchievements, state.admissibleWordCount) { showAchievements = false }
         }
     }
     state.levelComplete?.takeIf { state.finaleSummary == null }?.let { event ->

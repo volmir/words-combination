@@ -82,16 +82,18 @@ class LevelsLayoutTest {
         val all = LevelAchievement.active.toSet()
         val item = LevelUiState(1, "электростанция", 3, true, 5, 2,
             achievements = all, achievementsAvailable = all)
+        val selected = mutableListOf<String>()
         compose.setContent { WordsTheme {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
                 Box(Modifier.width(320.dp)) {
-                    LevelsScreen(LevelsUiState(loading = false, levels = listOf(item)), {}, {})
+                    LevelsScreen(LevelsUiState(loading = false, levels = listOf(item)), { selected += it }, {})
                 }
             }
         } }
-        val line = compose.onNodeWithTag("level_achievements_1", useUnmergedTree = true)
-            .assertIsDisplayed().assertTextEquals("Достижения: 7/7").fetchSemanticsNode().boundsInRoot
+        val counter = compose.onNodeWithTag("level_achievements_1", useUnmergedTree = true)
+            .assertIsDisplayed().assertTextEquals("Достижения: 7/7").assertHasNoClickAction()
+        val line = counter.fetchSemanticsNode().boundsInRoot
         val stars = compose.onNodeWithTag("level_stars_1", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val card = compose.onNodeWithTag("level_card_1").assertHeightIsAtLeast(48.dp)
             .fetchSemanticsNode().boundsInRoot
@@ -100,6 +102,9 @@ class LevelsLayoutTest {
         compose.onNodeWithTag("level_card_1").assert(SemanticsMatcher.expectValue(
             SemanticsProperties.StateDescription, "Получено 3 из 5 звёзд. Уровень пройден. Достижения: 7 из 7"))
         checkLayout()
+        counter.performTouchInput { click() }
+        compose.runOnIdle { assertEquals(listOf(item.word), selected) }
+        compose.onNodeWithTag("level_achievements_dialog").assertDoesNotExist()
     }
 
     @Test fun achievementCountStaysBesideSixStarsWhenCardHasRoom() {

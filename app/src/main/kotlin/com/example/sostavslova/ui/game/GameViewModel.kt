@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.sostavslova.R
 import com.example.sostavslova.core.Campaign
+import com.example.sostavslova.core.CampaignIdentity
 import com.example.sostavslova.core.LevelCompleteSummary
 import com.example.sostavslova.core.rewardAnimation
 import com.example.sostavslova.core.LevelAchievement
@@ -28,6 +29,7 @@ import com.example.sostavslova.core.Alphabet
 import com.example.sostavslova.core.LetterOrder
 import com.example.sostavslova.core.TileUsage
 import com.example.sostavslova.data.InputMode
+import com.example.sostavslova.data.CampaignProgressSlot
 import com.example.sostavslova.core.AnswerResult
 import com.example.sostavslova.core.Submission
 import com.example.sostavslova.core.GameState
@@ -81,6 +83,17 @@ data class AchievementNotice(
     val id: Long,
     val achievements: Set<LevelAchievement>,
     val admissibleWordCount: Int,
+)
+
+/** Единый снимок достижений текущего уровня, посчитанный вне UI-потока. */
+private data class SessionComputation(
+    val stats: Statistics,
+    val tasks: List<TaskProgress>,
+    val nextShareGoal: AchievementRules.ShareGoal?,
+    val earnedAchievements: Set<LevelAchievement>,
+    val visibleAchievements: Set<LevelAchievement>,
+    val admissibleWordCount: Int,
+    val campaignIdentity: String?,
 )
 
 private const val ACHIEVEMENT_DISPLAY_MILLIS = 5_000L
@@ -145,6 +158,11 @@ data class GameUiState(
     val busy: Boolean = false,
     val message: GameMessage? = null,
     val achievementNotice: AchievementNotice? = null,
+    val earnedAchievements: Set<LevelAchievement> = emptySet(),
+    val visibleAchievements: Set<LevelAchievement> = emptySet(),
+    val admissibleWordCount: Int = 0,
+    val campaignIdentity: String? = null,
+    val campaignSlot: CampaignProgressSlot = CampaignProgressSlot.NORMAL,
     val nextShareGoal: AchievementRules.ShareGoal? = null,
     val campaignHint: HintStep? = null,
     val campaignHints: List<HintStep> = emptyList(),
@@ -330,9 +348,17 @@ class GameViewModel internal constructor(
             shown to HintPanelModel.of(current, HintRules.nextCost(current, countMinLength),
                 HintRules.budget(current).remaining, countMinLength)
         }
-        val (stats, tasks, nextShareGoal) = withContext(computationDispatcher) {
-            Triple(game.statistics(), TaskRules.evaluate(current, campaign?.countMinLength ?: 4).progress,
-                AchievementRules.nextShareGoal(game, earnedAchievements))
+        val computed = withContext(computationDispatcher) {
+            val availability = AchievementRules.levelAvailability(game)
+            SessionComputation(
+                stats = game.statistics(),
+                tasks = TaskRules.evaluate(current, campaign?.countMinLength ?: 4).progress,
+                nextShareGoal = AchievementRules.nextShareGoal(game, earnedAchievements),
+                earnedAchievements = AchievementRules.active(earnedAchievements),
+                visibleAchievements = AchievementRules.visible(availability.achievements, earnedAchievements),
+                admissibleWordCount = availability.admissibleWordCount,
+                campaignIdentity = campaign?.let(CampaignIdentity::of),
+            )
         }
         val solved = current.level.tasks.filterIsInstance<CampaignTask.T4>().associate { task ->
             task.id to task.targets.map { it in game.found }
@@ -349,7 +375,12 @@ class GameViewModel internal constructor(
             campaignLevel = current, campaignHint = shownHints.lastOrNull(), campaignHints = shownHints,
             countMinLength = campaign?.countMinLength ?: 4,
             hintCost = panel.cost, hintRemaining = panel.remaining, hintPanel = panel,
-            statistics = stats, taskProgress = tasks, nextShareGoal = nextShareGoal,
+            statistics = computed.stats, taskProgress = computed.tasks, nextShareGoal = computed.nextShareGoal,
+            earnedAchievements = computed.earnedAchievements,
+            visibleAchievements = computed.visibleAchievements,
+            admissibleWordCount = computed.admissibleWordCount,
+            campaignIdentity = computed.campaignIdentity,
+            campaignSlot = slot,
             riddles = it.riddles.mapValues { (id, items) -> items.mapIndexed { index, riddle ->
                 riddle.copy(solved = solved[id]?.getOrNull(index) == true)
             } }) }

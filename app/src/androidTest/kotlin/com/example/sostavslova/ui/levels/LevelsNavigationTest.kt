@@ -2,8 +2,10 @@ package com.example.sostavslova.ui.levels
 
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.sostavslova.MainActivity
+import com.example.sostavslova.R
 import com.example.sostavslova.data.CampaignProgressSlot.NORMAL
 import com.example.sostavslova.ui.IsolatedGameStorageRule
 import com.example.sostavslova.ui.dismissWelcomeIfShown
@@ -40,9 +42,20 @@ class LevelsNavigationTest {
         compose.onNodeWithTag("levels_welcome").assertDoesNotExist()
         compose.onNodeWithTag("level_card_15").assertIsDisplayed()
         compose.onNodeWithTag("levels_grid").performScrollToKey(campaign.levels.first().word)
-        compose.onNodeWithTag("level_card_1").performClick()
+        compose.onNodeWithTag("level_achievements_1", useUnmergedTree = true)
+            .assertHasNoClickAction().performTouchInput { click() }
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Найденные слова · 0 из", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("level_achievements_dialog").assertDoesNotExist()
         compose.onNodeWithTag("game_screen").assertIsDisplayed()
+        val close = compose.activity.getString(R.string.close_dialog)
+        if (compose.onAllNodesWithText(close).fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithText(close).performClick()
+        }
+        compose.onNodeWithTag("game_achievements").performScrollTo().performClick()
+        compose.onNodeWithTag("level_achievements_dialog").assertIsDisplayed()
+        Espresso.pressBack()
+        compose.onNodeWithTag("level_achievements_dialog").assertDoesNotExist()
+        compose.onNodeWithTag("game_achievements").assertIsDisplayed()
         compose.onNodeWithContentDescription("К карте уровней").assertExists()
         repeat(2) {
             compose.onNodeWithTag("game_back").performClick()

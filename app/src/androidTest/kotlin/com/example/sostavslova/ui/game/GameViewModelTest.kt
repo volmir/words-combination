@@ -411,6 +411,51 @@ class GameViewModelTest {
         assertNull(withContext(Dispatchers.Default) { withTimeoutOrNull(200) { model.events.first() } })
     }
 
+    @Test fun gameStateUpdatesAchievementsAfterAnAnswerAndRestoresThemOnReopen() = runTest {
+        val model = model()
+        val initial = model.ready()
+        val availability = AchievementRules.levelAvailability(requireNotNull(initial.game))
+        assertEquals(availability.admissibleWordCount, initial.admissibleWordCount)
+        assertEquals(AchievementRules.visible(availability.achievements, emptySet()), initial.visibleAchievements)
+        assertTrue(initial.earnedAchievements.isEmpty())
+        assertTrue(requireNotNull(initial.campaignIdentity).startsWith(CampaignIdentity.PREFIX))
+
+        val answered = model.answer("рот")
+        assertTrue(LevelAchievement.EXPERT in answered.earnedAchievements)
+        assertTrue(LevelAchievement.COLLECTOR in answered.earnedAchievements)
+        assertTrue(LevelAchievement.EXPERT in answered.visibleAchievements)
+        assertFalse(LevelAchievement.STRAIGHT_A in answered.earnedAchievements)
+        assertFalse(LevelAchievement.STRAIGHT_A in answered.visibleAchievements)
+        assertEquals(2, answered.earnedAchievements.count { it in answered.visibleAchievements })
+        val reopened = model().ready()
+        assertEquals(answered.earnedAchievements, reopened.earnedAchievements)
+        assertEquals(answered.visibleAchievements, reopened.visibleAchievements)
+        assertEquals(answered.admissibleWordCount, reopened.admissibleWordCount)
+        assertNull(reopened.achievementNotice)
+    }
+
+    @Test fun previouslyEarnedActiveAwardStaysVisibleWhenAvailabilityChanged() = runTest {
+        val seeded = org.json.JSONObject().put("version", 2).put("highestUnlockedLevel", 1)
+        val savedLevels = org.json.JSONObject()
+        savedLevels.put("картотека",
+            org.json.JSONObject().put("achievements", org.json.JSONArray(listOf("STRAIGHT_A", "GIANT"))))
+        seeded.put("levels", savedLevels)
+        store.edit {
+            it[com.example.sostavslova.data.jsonstore.stringPreferencesKey("campaignProgressV2")] =
+                seeded.toString()
+        }
+
+        val ready = model().ready()
+        val availability = AchievementRules.levelAvailability(requireNotNull(ready.game))
+        assertFalse(LevelAchievement.GIANT in availability.achievements)
+        assertEquals(setOf(LevelAchievement.GIANT), ready.earnedAchievements)
+        assertEquals(5, ready.visibleAchievements.size)
+        assertTrue(LevelAchievement.GIANT in ready.visibleAchievements)
+        assertFalse(LevelAchievement.STRAIGHT_A in ready.earnedAchievements)
+        assertFalse(LevelAchievement.STRAIGHT_A in ready.visibleAchievements)
+        assertEquals(1, ready.earnedAchievements.count { it in ready.visibleAchievements })
+    }
+
     @Test fun campaignAnswerWithOneStarEmitsOnePluralNoticeAlongsideTheCard() = runTest {
         val model = model()
         model.ready()
