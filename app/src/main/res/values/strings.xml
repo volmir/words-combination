@@ -183,11 +183,12 @@
     <string name="game_riddle_number">Загадка %1$d</string>
     <string name="game_riddle_solved">Разгадана</string>
     <string name="game_riddle_pending">Ещё не разгадана</string>
-    <string name="game_found_group">%1$d %2$s · %3$d из %4$d</string>
+    <string name="game_found_group_accessibility">%1$d %2$s, найдено %3$d из %4$d, %5$s, %6$s</string>
+    <string name="game_found_group_count">%1$d/%2$d</string>
     <string name="game_group_expanded">Раскрыта</string>
     <string name="game_group_collapsed">Свёрнута</string>
-    <string name="game_group_open">Раскрыть</string>
-    <string name="game_group_close">Свернуть</string>
+    <string name="game_group_action_expand">Действие: раскрыть</string>
+    <string name="game_group_action_collapse">Действие: свернуть</string>
     <string name="game_stats_remaining">Осталось</string>
     <string name="correct_three_letter_answer">Слово записано в найденные. В заданиях на число слов и на первую букву учитываются слова от %1$d %2$s.</string>
     <string name="correct_found_only_answer">Слово записано в найденные. Двухбуквенные слова не продвигают задания и не дают звёзд.</string>

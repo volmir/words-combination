@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -348,16 +350,38 @@ fun GameScreen(
                             val groupState = stringResource(if (expanded) R.string.game_group_expanded else R.string.game_group_collapsed)
                             val rowLetterForm = RussianPlural.form(row.length, stringResource(R.string.game_letter_one),
                                 stringResource(R.string.game_letter_few), stringResource(R.string.hint_letter_genitive_many))
-                            val groupTitle = stringResource(R.string.game_found_group,
-                                row.length, rowLetterForm, row.found, row.total)
+                            val groupCount = stringResource(R.string.game_found_group_count, row.found, row.total)
+                            val groupAction = stringResource(if (expanded) R.string.game_group_action_collapse else R.string.game_group_action_expand)
+                            val groupDescription = stringResource(R.string.game_found_group_accessibility,
+                                row.length, rowLetterForm, row.found, row.total, groupState, groupAction)
                             Column(Modifier.fillMaxWidth()) {
-                                TextButton({ expanded = !expanded }, Modifier.fillMaxWidth()
+                                val headerModifier = Modifier.fillMaxWidth()
                                     .testTag("level_found_group_${row.length}").heightIn(min = 48.dp)
-                                    .semantics { stateDescription = groupState }, enabled = found.isNotEmpty()) {
-                                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(groupTitle, style = MaterialTheme.typography.titleSmall)
-                                        Text(stringResource(if (expanded) R.string.game_group_close else R.string.game_group_open),
-                                            style = MaterialTheme.typography.labelLarge)
+                                if (found.isNotEmpty()) {
+                                    Row(headerModifier.clickable(role = Role.Button) { expanded = !expanded }
+                                        .semantics(mergeDescendants = true) {
+                                            contentDescription = groupDescription
+                                            stateDescription = groupState
+                                        }, verticalAlignment = Alignment.CenterVertically) {
+                                        Text("${row.length} $rowLetterForm", Modifier.weight(1f),
+                                            style = MaterialTheme.typography.titleSmall)
+                                        Text(groupCount, Modifier.width(64.dp), style = MaterialTheme.typography.titleSmall,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                                        Box(Modifier.width(32.dp), contentAlignment = Alignment.CenterEnd) {
+                                            Text(if (expanded) "⌃" else "⌄", style = MaterialTheme.typography.titleSmall,
+                                                modifier = Modifier.clearAndSetSemantics {})
+                                        }
+                                    }
+                                } else {
+                                    Row(headerModifier.semantics { stateDescription = groupState },
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        Text("${row.length} $rowLetterForm", Modifier.weight(1f),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text(groupCount, Modifier.width(64.dp), style = MaterialTheme.typography.titleSmall,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Spacer(Modifier.width(32.dp))
                                     }
                                 }
                                 if (expanded && found.isNotEmpty()) {

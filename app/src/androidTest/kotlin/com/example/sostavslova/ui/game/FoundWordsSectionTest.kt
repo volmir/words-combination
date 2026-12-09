@@ -56,11 +56,12 @@ class FoundWordsSectionTest {
         assertRulesDialog(state.value.countMinLength)
         compose.onNodeWithTag("game_found_rules_button").assertContentDescriptionEquals("Правила зачёта слов")
         for (row in state.value.statistics.rows) {
-            val expectedTitle = "${row.length} ${RussianPlural.letters(row.length)} · 0 из ${row.total}"
+            val expectedTitle = "${row.length} ${RussianPlural.letters(row.length)}"
             compose.onNodeWithTag("level_found_group_${row.length}").performScrollTo()
-                .assertIsNotEnabled()
+                .assertHasNoClickAction()
                 .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Свёрнута"))
                 .assertTextContains(expectedTitle)
+                .assertTextContains("0/${row.total}")
             compose.onNodeWithTag("game_found_words_${row.length}").assertDoesNotExist()
         }
         compose.onNodeWithTag("game_word_statistics").assertDoesNotExist()
@@ -89,17 +90,19 @@ class FoundWordsSectionTest {
         val foundByLength = words.take(146).groupBy { it.length }.toSortedMap()
         for ((length, found) in foundByLength) {
             val expected = if (length == lastFound.length) "Раскрыта" else "Свёрнута"
-            val expectedTitle = "$length ${RussianPlural.letters(length)} · ${found.size} из ${found.size}"
+            val expectedTitle = "$length ${RussianPlural.letters(length)}"
             compose.onNodeWithTag("level_found_group_$length").performScrollTo()
                 .assertHasClickAction()
                 .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
                 .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, expected))
                 .assertTextContains(expectedTitle)
+                .assertTextContains("${found.size}/${found.size}")
         }
         val emptyGroup = state.value.statistics.rows.single { it.found == 0 }
         compose.onNodeWithTag("level_found_group_${emptyGroup.length}").performScrollTo()
-            .assertIsNotEnabled()
-            .assertTextContains("${emptyGroup.length} ${RussianPlural.letters(emptyGroup.length)} · 0 из ${emptyGroup.total}")
+            .assertHasNoClickAction()
+            .assertTextContains("${emptyGroup.length} ${RussianPlural.letters(emptyGroup.length)}")
+            .assertTextContains("0/${emptyGroup.total}")
         for (length in listOf(3, 5)) {
             compose.onNodeWithTag("game_found_words_$length").assertDoesNotExist()
         }
@@ -159,10 +162,10 @@ class FoundWordsSectionTest {
         compose.onNodeWithTag("game_found_counted").performScrollTo()
             .assertTextEquals("Слов от 4 букв: 0")
         assertRulesDialog(state.value.countMinLength)
-        compose.onNodeWithTag("level_found_group_3").performScrollTo()
-            .assertTextEquals("3 буквы · 2 из 49", "Свернуть")
-        compose.onNodeWithTag("level_found_group_4").performScrollTo()
-            .assertTextEquals("4 буквы · 0 из 49", "Раскрыть")
+        compose.onNodeWithTag("level_found_group_3").performScrollTo().assertTextContains("3 буквы")
+            .assertTextContains("2/49")
+        compose.onNodeWithTag("level_found_group_4").performScrollTo().assertTextContains("4 буквы")
+            .assertTextContains("0/49")
 
         val mixed = threeLetter + words.filter { it.length == 4 }.take(3) + words.filter { it.length == 5 }.take(1)
         compose.runOnIdle { state.value = state(mixed, countMinLength = 5) }
@@ -171,12 +174,9 @@ class FoundWordsSectionTest {
         compose.onNodeWithTag("game_found_counted").performScrollTo()
             .assertTextEquals("Слов от 5 букв: 1")
         assertRulesDialog(state.value.countMinLength)
-        compose.onNodeWithTag("level_found_group_3").performScrollTo()
-            .assertTextEquals("3 буквы · 2 из 49", "Свернуть")
-        compose.onNodeWithTag("level_found_group_4").performScrollTo()
-            .assertTextEquals("4 буквы · 3 из 49", "Раскрыть")
-        compose.onNodeWithTag("level_found_group_5").performScrollTo()
-            .assertTextEquals("5 букв · 1 из 48", "Свернуть")
+        compose.onNodeWithTag("level_found_group_3").performScrollTo().assertTextContains("2/49")
+        compose.onNodeWithTag("level_found_group_4").performScrollTo().assertTextContains("3/49")
+        compose.onNodeWithTag("level_found_group_5").performScrollTo().assertTextContains("1/48")
         compose.onNodeWithText("Наберите 150 слов от 5 букв").performScrollTo().assertExists()
         compose.onNodeWithText("Найдите 10 слов на букву «а» (слова от 5 букв)").performScrollTo().assertExists()
         assertTextFits()
