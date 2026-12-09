@@ -81,7 +81,11 @@
 
 1. Завершить релизную приёмку конкретного дерева, включая права, актуальные
    gates и QA обновления поверх подписанного 1.1.1 с непустым сохранением.
-   Сверить scope и Fastlane с [релизными заметками](RELEASE_NOTES_1_2_0.md).
+   Сверить состав выпуска с [релизными заметками](RELEASE_NOTES_1_2_0.md)
+   и актуальными кадрами карты и игры из [REL2-QA02](REL2-QA02.md).
+   На карте счётчик открывает уровень, список достижений открывается
+   из строки под подсказками в игре. Доказательства готовности сверить
+   по [текущему отчёту](RELEASE_READINESS_1_2_0.md).
    Записать фактические результаты, включая непроверенные устройства и сценарии.
    Владелец фиксирует финальный коммит, проверяет чистое дерево и повторно
    сверяет, что тег и выпуск 1.2.0 свободны локально и на GitHub.
@@ -457,7 +461,7 @@ Localized descriptions, changelogs and screenshots come from upstream Fastlane.
 - Upstream reproducibility — pending two independent unsigned builds, their SHA-256 values and signature comparison.
 - Local F-Droid checks — pending metadata, update detection, scanner, build, APK inspection and comparison with the public APK.
 - Independent F-Droid CI — pending evidence for the new fdroiddata commit, including job links, logs, Reports and independent APK comparison.
-- Upgrade from 1.1.1 and device coverage — pending release QA evidence.
+- Upgrade from 1.1.1 and device coverage — local signed rehearsal on API 36 is recorded in REL2-QA02. Upgrade to the APK from the final verified export is pending.
 
 The reviewed recipe uses the buildserver JDK 21 and upstream Fastlane. The
 dictionary provenance archive remains the only scanignore path, with

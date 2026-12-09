@@ -21,7 +21,8 @@
 | `release_preparation/REL2-UI03.md` | достижения на игровом экране и проверка на Android | — |
 | `release_preparation/REL2-DOC01.md` | сверка справки, документации и Fastlane с BAL-P02 | — |
 | `release_preparation/REL2-VER01.md` | проверка версии 1.2.0 и релизных текстов | — |
-| `release_preparation/REL2-MEDIA01.md` | скриншоты Fastlane для 1.2.0 и проверка на Android | — |
+| `release_preparation/REL2-QA02.md` | действующие кадры Fastlane 1–2 (RU/EN) и их SHA, приёмка достижений и репетиция обновления на API 36 | — |
+| `release_preparation/REL2-MEDIA01.md` | история (первая съёмка Fastlane для 1.2.0, кадры 3–5 действуют) | `release_preparation/REL2-QA02.md` (кадры 1–2) |
 | `release_preparation/FDROID_UPDATE_1_2_0.md` | проверка MR !58000 и черновик обновления до 1.2.0 | — |
 | `release_preparation/RELEASE_NOTES_1_2_0.md` | заметки для будущего выпуска GitHub | — |
 | `release_preparation/RELEASE_READINESS_1_2_0.md` | итоговая регрессия и условия публикации 1.2.0 | — |
