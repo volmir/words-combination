@@ -79,6 +79,7 @@ import com.example.sostavslova.ui.components.LevelHistoryText
 import com.example.sostavslova.data.StageNames
 import com.example.sostavslova.data.RiddlesRepository
 import com.example.sostavslova.ui.CampaignScreenContext
+import com.example.sostavslova.ui.theme.LocalWordsPalette
 import com.example.sostavslova.core.CampaignRules
 import com.example.sostavslova.core.CampaignTask
 import com.example.sostavslova.core.HintPanelLabel
@@ -354,6 +355,7 @@ fun GameScreen(
                             Modifier.testTag("game_found_counted").semantics { contentDescription = countedDescription },
                             style = MaterialTheme.typography.bodyMedium)
                         val lastFound = game.found.lastOrNull()
+                        val emptyGroupColor = LocalWordsPalette.current.starEmpty
                         for (row in state.statistics.rows) {
                             val found = game.found.filter { it.length == row.length }.sorted()
                             var handledLastFound by rememberSaveable(game.word) { mutableStateOf(lastFound) }
@@ -383,9 +385,9 @@ fun GameScreen(
                                             stateDescription = groupState
                                         }, verticalAlignment = Alignment.CenterVertically) {
                                         Text("${row.length} $rowLetterForm", Modifier.weight(1f),
-                                            style = MaterialTheme.typography.titleSmall)
+                                            style = MaterialTheme.typography.bodyLarge)
                                         Box(Modifier.widthIn(min = 64.dp), contentAlignment = Alignment.CenterEnd) {
-                                            Text(groupCount, style = MaterialTheme.typography.titleSmall)
+                                            Text(groupCount, style = MaterialTheme.typography.bodyLarge)
                                         }
                                         Box(Modifier.width(32.dp), contentAlignment = Alignment.CenterEnd) {
                                             Text(if (expanded) "⌃" else "⌄", style = MaterialTheme.typography.titleSmall,
@@ -396,11 +398,11 @@ fun GameScreen(
                                     Row(headerModifier.semantics(mergeDescendants = true) { stateDescription = groupState },
                                         verticalAlignment = Alignment.CenterVertically) {
                                         Text("${row.length} $rowLetterForm", Modifier.weight(1f),
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = emptyGroupColor)
                                         Box(Modifier.widthIn(min = 64.dp), contentAlignment = Alignment.CenterEnd) {
-                                            Text(groupCount, style = MaterialTheme.typography.titleSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(groupCount, style = MaterialTheme.typography.bodyLarge,
+                                                color = emptyGroupColor)
                                         }
                                         Spacer(Modifier.width(32.dp))
                                     }
