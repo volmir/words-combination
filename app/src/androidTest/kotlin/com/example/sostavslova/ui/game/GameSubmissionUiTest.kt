@@ -113,8 +113,6 @@ class GameSubmissionUiTest {
                     }
                 }
             }
-            val goal = compose.onNodeWithTag("game_found_share_goal")
-            fun assertGoal(text: String) = goal.performScrollTo().assertIsDisplayed().assertTextEquals(text)
             fun submitCurrentInput(foundCount: Int, message: Int?) {
                 compose.onNodeWithTag("game_submit").performScrollTo().performClick()
                 compose.waitUntil(10_000) {
@@ -128,7 +126,7 @@ class GameSubmissionUiTest {
             }
 
             val initial = levelOne.uiState.value
-            assertGoal("До «Знатока»: ещё 2 слова")
+
             compose.onNodeWithTag("source_word_tile_2").performScrollTo().performClick()
             compose.onNodeWithTag("source_word_tile_3").performScrollTo().performClick()
             compose.onNodeWithTag("game_input_display").assertContentDescriptionEquals("Введено: ар")
@@ -141,22 +139,22 @@ class GameSubmissionUiTest {
             compose.onNode(hasText("ар") and hasAnyAncestor(hasTestTag("game_found_words_2")))
                 .assertIsDisplayed()
             compose.onNodeWithTag("game_found_summary").performScrollTo()
-                .assertTextEquals("Найденные слова · 1 из 13")
+                .assertTextEquals("Найденные слова · 1/13")
             compose.onNodeWithTag("game_found_counted").performScrollTo()
-                .assertTextEquals("Для заданий на число слов и на первую букву: 0 слов (от 4 букв)")
+                .assertTextEquals("Слов от 4 букв: 0")
             val afterTouch = levelOne.uiState.value
             assertEquals(initial.taskProgress, afterTouch.taskProgress)
             assertEquals(initial.hintRemaining, afterTouch.hintRemaining)
             assertTrue(afterTouch.campaignLevel?.completedTaskIds.orEmpty().isEmpty())
-            assertGoal("До «Знатока»: ещё 2 слова")
+
             submit("АР", 1, R.string.answer_already_found)
             submit("та", 1, R.string.answer_unknown)
             submit("кот", 2)
-            assertGoal("До «Знатока»: ещё 1 слово")
+
             submit("рот", 3)
-            assertGoal("До «Эрудита»: ещё 1 слово")
+
             submit("рак", 4)
-            assertGoal("До «Энциклопедиста»: ещё 1 слово")
+
             val beforeKeyboard = levelOne.uiState.value
             submit("РЁ", 5, R.string.correct_found_only_answer)
             val afterKeyboard = levelOne.uiState.value
@@ -165,9 +163,8 @@ class GameSubmissionUiTest {
             assertEquals(initial.hintRemaining, afterKeyboard.hintRemaining)
             assertTrue(afterKeyboard.campaignHints.isEmpty())
             assertTrue(afterKeyboard.campaignLevel?.completedTaskIds.orEmpty().isEmpty())
-            assertGoal("До «Энциклопедиста»: ещё 1 слово")
+
             submit("акт", 6)
-            goal.assertDoesNotExist()
 
             submit("карта", 7, message = null)
             compose.onNodeWithTag("level_complete_stay").performScrollTo().performClick()
@@ -175,7 +172,7 @@ class GameSubmissionUiTest {
             compose.waitUntil(10_000) { levelOne.uiState.value.nextLevelNavigation == 2 }
             val levelTwo = openLevel(2)
             compose.runOnIdle { active.value = levelTwo }
-            assertGoal("До «Знатока»: ещё 1 слово")
+
 
             withContext(Dispatchers.Main) { owner.viewModelStore.clear() }
             scope.cancel()
@@ -185,14 +182,13 @@ class GameSubmissionUiTest {
             val restored = openLevel(1)
             compose.runOnIdle { active.value = restored }
             compose.onNodeWithTag("game_found_summary").performScrollTo()
-                .assertTextEquals("Найденные слова · 7 из 13")
+                .assertTextEquals("Найденные слова · 7/13")
             compose.onNodeWithTag("level_found_group_2").performScrollTo().performClick()
             compose.onNode(hasText("ре") and hasAnyAncestor(hasTestTag("game_found_words_2")))
                 .performScrollTo().assertIsDisplayed()
             assertEquals(listOf("ар", "кот", "рот", "рак", "ре", "акт", "карта"), restored.uiState.value.game?.found)
             assertEquals(initial.hintRemaining + 1, restored.uiState.value.hintRemaining)
             assertTrue(restored.uiState.value.campaignHints.isEmpty())
-            goal.assertDoesNotExist()
             val campaign = requireNotNull(levels.getCampaign())
             val restoredStats = statsUiState(campaign, CampaignStatisticsAssembler.prepare(campaign, words.requireIndex()),
                 repository.observeCampaignProgress().first())

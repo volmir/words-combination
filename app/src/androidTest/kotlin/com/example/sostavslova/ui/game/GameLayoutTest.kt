@@ -78,33 +78,22 @@ class GameLayoutTest {
         checkLayout()
     }
 
-    @Test fun shareGoalWrapsBelowTheSummaryAt320DpWithLargeTextAndKeyboardInput() {
+    @Test fun foundWordsHeaderAndInfoFitAt320DpWithLargeTextAndKeyboardInput() {
         val game = GameState("картотека", listOf("карта", "крот", "кот", "торт", "рот", "арка", "рак"))
-        val goal = AchievementRules.nextShareGoal(game, setOf(LevelAchievement.EXPERT, LevelAchievement.COLLECTOR))
-        val state = GameUiState(loading = false, game = game, inputMode = InputMode.KEYBOARD, nextShareGoal = goal)
+        val state = GameUiState(loading = false, game = game, inputMode = InputMode.KEYBOARD)
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
-                WordsTheme {
-                    Box(Modifier.width(320.dp)) { GameScreen(state, {}, {}, {}, {}) }
-                }
+                WordsTheme { Box(Modifier.width(320.dp)) { GameScreen(state, {}, {}, {}, {}) } }
             }
         }
-        val field = compose.onNodeWithTag("game_input").performScrollTo().performClick().assertIsFocused()
-            .fetchSemanticsNode()
-        val goalNode = compose.onNodeWithTag("game_found_share_goal").performScrollTo().assertIsDisplayed()
-            .assertTextEquals("До «Энциклопедиста»: ещё 3 слова").fetchSemanticsNode()
-        val summary = compose.onNodeWithTag("game_found_summary").fetchSemanticsNode()
-        val input = compose.onNodeWithTag("game_input").fetchSemanticsNode()
-        assertTrue(goalNode.positionInRoot.y >= summary.positionInRoot.y + summary.size.height - 1f)
-        assertTrue(goalNode.positionInRoot.y >= input.positionInRoot.y + input.size.height - 1f)
-        val layouts = mutableListOf<TextLayoutResult>()
-        requireNotNull(goalNode.config[SemanticsActions.GetTextLayoutResult].action).invoke(layouts)
-        val layout = layouts.single()
-        assertTrue(layout.lineCount > 1)
-        assertTextLayoutFits(layout, "Цель при 320 dp и масштабе шрифта 200%")
-        val restoredField = compose.onNodeWithTag("game_input").performScrollTo().assertIsDisplayed().fetchSemanticsNode()
-        assertEquals(field.size, restoredField.size)
+        compose.onNodeWithTag("game_found_rules_button").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("game_found_share_goal").assertDoesNotExist()
+        val header = compose.onNodeWithTag("game_found_summary").performScrollTo().assertIsDisplayed().fetchSemanticsNode()
+        val headerLayouts = mutableListOf<TextLayoutResult>()
+        requireNotNull(header.config[SemanticsActions.GetTextLayoutResult].action).invoke(headerLayouts)
+        assertTrue(headerLayouts.single().lineCount > 1)
+        assertTextLayoutFits(headerLayouts.single(), "Заголовок найденных слов при крупном шрифте")
     }
 
     @Test fun compactHintCaptionAndControlsFitNarrowScreensAtDoubleFontScale() {
@@ -441,11 +430,9 @@ class GameLayoutTest {
         checkLayout()
         val counted = game.countedFoundCount(campaign.countMinLength)
         compose.onNodeWithTag("game_found_counted").performScrollTo()
-            .assertTextEquals("Для заданий на число слов и на первую букву: $counted ${RussianPlural.words(counted)} (от ${campaign.countMinLength} букв)")
-        compose.onAllNodesWithTag("game_found_counted_note").assertCountEquals(1)
-        compose.onNodeWithTag("game_found_counted_note").performScrollTo()
-            .assertTextEquals("Слова короче ${campaign.countMinLength} букв записываются в найденные, но в заданиях на число слов и на букву не учитываются.")
-        compose.onAllNodesWithText("не учитываются", substring = true).assertCountEquals(1)
+            .assertTextEquals("Слов от ${campaign.countMinLength} ${RussianPlural.letters(campaign.countMinLength)}: $counted")
+        compose.onNodeWithTag("game_found_counted_note").assertDoesNotExist()
+        compose.onNodeWithTag("game_found_share_goal").assertDoesNotExist()
         checkLayout()
         for (row in snapshot.statistics.rows) {
             val group = compose.onNodeWithTag("level_found_group_${row.length}")

@@ -26,6 +26,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -211,7 +212,8 @@ fun GameScreen(
         taskPickerPanel != null || state.explanations.isNotEmpty() || state.returnLevels ||
         state.navigatingNext || achievementObscured || !levelAchievementsActive ||
         state.loading || state.loadError || state.visibleAchievements.isEmpty()
-    LaunchedEffect(achievementsBlocked) { if (achievementsBlocked) showAchievements = false }
+    var showFoundWordRules by rememberSaveable(state.campaignSlot, state.campaignIdentity, state.campaignLevel?.level?.number) { mutableStateOf(false) }
+    LaunchedEffect(achievementsBlocked) { if (achievementsBlocked) { showAchievements = false; showFoundWordRules = false } }
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().testTag("game_screen")
@@ -316,32 +318,20 @@ fun GameScreen(
                     Column(Modifier.fillMaxWidth().testTag("game_found_words"),
                         verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         HorizontalDivider()
-                        Text(stringResource(R.string.game_found_summary, game.foundCount, game.total),
-                            Modifier.testTag("game_found_summary").semantics { heading() },
-                            style = MaterialTheme.typography.titleMedium)
-                        state.nextShareGoal?.let { goal ->
-                            val name = when (goal.achievement) {
-                                LevelAchievement.EXPERT -> R.string.achievement_expert_genitive
-                                LevelAchievement.COLLECTOR -> R.string.achievement_collector_genitive
-                                LevelAchievement.EXPLORER -> R.string.achievement_explorer_genitive
-                                else -> error("Expected a share achievement")
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.game_found_summary, game.foundCount, game.total),
+                                Modifier.weight(1f).testTag("game_found_summary").semantics { heading() },
+                                style = MaterialTheme.typography.titleMedium)
+                            IconButton(onClick = { showFoundWordRules = true },
+                                Modifier.size(48.dp).testTag("game_found_rules_button")
+                                    .semantics { contentDescription = "Правила зачёта слов" }) {
+                                Icon(painterResource(R.drawable.ic_help), contentDescription = null)
                             }
-                            Text(stringResource(R.string.game_found_share_goal, stringResource(name),
-                                goal.remainingWords, RussianPlural.words(goal.remainingWords)),
-                                Modifier.fillMaxWidth().testTag("game_found_share_goal"),
-                                style = MaterialTheme.typography.bodyMedium)
                         }
                         val countedFound = game.countedFoundCount(state.countMinLength)
-                        Text(stringResource(R.string.game_found_counted, countedFound, RussianPlural.words(countedFound),
-                            state.countMinLength, letterForm(state.countMinLength)),
-                            Modifier.testTag("game_found_counted"),
-                            style = MaterialTheme.typography.bodyMedium)
-                        if (game.allWords.any { it.length < state.countMinLength }) {
-                            Text(stringResource(R.string.game_found_counted_note,
-                                state.countMinLength, letterForm(state.countMinLength)),
-                                Modifier.fillMaxWidth().testTag("game_found_counted_note"),
-                                style = MaterialTheme.typography.bodyMedium)
-                        }
+                        Text(stringResource(R.string.game_found_counted,
+                            state.countMinLength, letterForm(state.countMinLength), countedFound),
+                            Modifier.testTag("game_found_counted"), style = MaterialTheme.typography.bodyMedium)
                         val lastFound = game.found.lastOrNull()
                         for (row in state.statistics.rows) {
                             val found = game.found.filter { it.length == row.length }.sorted()
@@ -389,6 +379,15 @@ fun GameScreen(
         state.campaignLevel?.let { current ->
             LevelAchievementsDialog(current.level.number, state.earnedAchievements,
                 state.visibleAchievements, state.admissibleWordCount) { showAchievements = false }
+        }
+    }
+    if (showFoundWordRules && !achievementsBlocked) {
+        WordsDialog(stringResource(R.string.game_found_rules_title), { showFoundWordRules = false },
+            Modifier.testTag("game_found_rules_dialog")) {
+            Text(stringResource(R.string.game_found_counted_note,
+                state.countMinLength, letterForm(state.countMinLength)),
+                Modifier.testTag("game_found_rules_explanation"), style = MaterialTheme.typography.bodyLarge)
+            TextButton({ showFoundWordRules = false }, Modifier.heightIn(min = 48.dp).testTag("game_found_rules_close")) { Text(stringResource(R.string.close_dialog)) }
         }
     }
     state.levelComplete?.takeIf { state.finaleSummary == null }?.let { event ->

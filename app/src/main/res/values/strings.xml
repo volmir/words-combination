@@ -52,10 +52,10 @@
     <string name="about_graphics_sources">Векторные значки — Google Material Icons и Material Symbols, Apache-2.0 (Copyright Google LLC). Растровая иконка создана владельцем с Google AI Studio и передана под CC0-1.0 в пределах принадлежащих ему прав. Полные условия и сведения об изменениях включены в THIRD_PARTY_NOTICES.txt и Apache-2.0.txt в составе приложения.</string>
     <string name="about_code_heading">Программный код</string>
     <string name="about_code_sources">Программный код проекта «Составь слова» распространяется по лицензии MIT. Полный текст лицензии — в файле LICENSE в исходном репозитории и в составе APK.</string>
-    <string name="game_found_summary">Найденные слова · %1$d из %2$d</string>
-    <string name="game_found_share_goal">До «%1$s»: ещё %2$d %3$s</string>
-    <string name="game_found_counted_note">Слова короче %1$d %2$s записываются в найденные, но в заданиях на число слов и на букву не учитываются.</string>
-    <string name="game_found_counted">Для заданий на число слов и на первую букву: %1$d %2$s (от %3$d %4$s)</string>
+    <string name="game_found_summary">Найденные слова · %1$d/%2$d</string>
+    <string name="game_found_counted_note">Слова короче %1$d %2$s записываются в найденные, но в заданиях на число слов и на первую букву не учитываются.</string>
+    <string name="game_found_counted">Слов от %1$d %2$s: %3$d</string>
+    <string name="game_found_rules_title">Правила зачёта слов</string>
     <string name="answer_already_found">Вы уже нашли слово %1$s</string>
     <string name="answer_unknown">Слово «%1$s» не распознано словарём</string>
     <string name="answer_not_counted">Слово «%1$s» есть в словаре, но не входит в игровой набор</string>

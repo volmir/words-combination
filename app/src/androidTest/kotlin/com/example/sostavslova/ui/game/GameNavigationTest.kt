@@ -54,7 +54,7 @@ class GameNavigationTest {
         if (compose.onAllNodesWithText("Новые задания этапа").fetchSemanticsNodes().isNotEmpty()) {
             compose.onNodeWithText("Закрыть").performClick()
         }
-        awaitText("Найденные слова · 0 из")
+        awaitText("Найденные слова · 0/")
     }
     private fun answer(raw: String) {
         compose.gameKeyboardInput().performScrollTo().performTextReplacement(raw)
@@ -96,7 +96,7 @@ class GameNavigationTest {
         compose.gameKeyboardInput().performScrollTo().assertTextEquals("")
         compose.gameKeyboardInput().performTextReplacement("Снова без отправки")
         compose.activityRule.scenario.recreate()
-        awaitText("Найденные слова · 0 из")
+        awaitText("Найденные слова · 0/")
         compose.gameKeyboardInput().performScrollTo().assertTextEquals("")
         assertTrue(foundAnswers(source).isEmpty())
         assertEquals(saved, container.progressRepository.observeCampaignProgress().first())
@@ -109,7 +109,7 @@ class GameNavigationTest {
         answer(valid); awaitCorrectAnswer(valid)
         compose.gameKeyboardInput().assertTextEquals("").assertIsFocused()
         assertEquals(listOf(valid), foundAnswers(source))
-        awaitText("Найденные слова · 1 из")
+        awaitText("Найденные слова · 1/")
         answer(valid.uppercase()); awaitText("Вы уже нашли слово $valid")
         // Зачёт и повтор уже найденного очищают поле, отказы — нет.
         compose.gameKeyboardInput().assertTextEquals("")
@@ -179,13 +179,13 @@ class GameNavigationTest {
         val saved = container.progressRepository.observeCampaignProgress().first()
         compose.gameKeyboardInput().performScrollTo().performTextReplacement("ЧеРнОвИк")
         compose.activityRule.scenario.recreate()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Найденные слова · 1 из", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Найденные слова · 1/", substring = true).fetchSemanticsNodes().isNotEmpty() }
         compose.gameKeyboardInput().performScrollTo().assertTextEquals("")
         assertEquals(saved, container.progressRepository.observeCampaignProgress().first())
         compose.gameKeyboardInput().performTextReplacement("После пересоздания")
         back()
         compose.onNodeWithTag("level_card_1").performClick()
-        awaitText("Найденные слова · 1 из")
+        awaitText("Найденные слова · 1/")
         compose.gameKeyboardInput().performScrollTo().assertTextEquals("")
         awaitOpenedHint()
         assertEquals(listOf(valid), foundAnswers(source))
@@ -208,7 +208,7 @@ class GameNavigationTest {
         compose.gameKeyboardInput().performScrollTo().performTextReplacement("Перед выходом")
         compose.onNodeWithTag("game_back").performClick()
         compose.onNodeWithTag("level_card_1").performClick()
-        awaitText("Найденные слова · 1 из")
+        awaitText("Найденные слова · 1/")
         compose.gameKeyboardInput().performScrollTo().assertTextEquals("")
         awaitOpenedHint()
         assertEquals(beforeReturn, container.progressRepository.observeCampaignProgress().first())

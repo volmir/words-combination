@@ -84,6 +84,8 @@ class GameAchievementsUiTest {
         compose.onNodeWithTag("game_achievements_compact", useUnmergedTree = true)
             .performTouchInput { click() }
         compose.onNodeWithTag("level_achievements_dialog").assertIsDisplayed()
+        compose.onNodeWithTag("game_found_share_goal").assertDoesNotExist()
+        compose.onAllNodesWithText("До ", substring = true).assertCountEquals(0)
         compose.onNodeWithText(context.getString(R.string.level_achievements_dialog_title, 1)).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.achievement_expert)).assertIsDisplayed()
         compose.onNodeWithText("Найти 14 слов из 111").assertIsDisplayed()

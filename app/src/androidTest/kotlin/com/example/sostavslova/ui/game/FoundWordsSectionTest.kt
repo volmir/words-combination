@@ -49,11 +49,12 @@ class FoundWordsSectionTest {
         }
         compose.onAllNodesWithTag("game_found_summary").assertCountEquals(1)
         compose.onNodeWithTag("game_found_summary").performScrollTo()
-            .assertTextEquals("Найденные слова · 0 из 147")
+            .assertTextEquals("Найденные слова · 0/147")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit))
         compose.onNodeWithTag("game_found_counted").performScrollTo()
-            .assertTextEquals("Для заданий на число слов и на первую букву: 0 слов (от 4 букв)")
-        assertSingleCountedNote(state.value.countMinLength)
+            .assertTextEquals("Слов от 4 букв: 0")
+        assertRulesDialog(state.value.countMinLength)
+        compose.onNodeWithTag("game_found_rules_button").assertContentDescriptionEquals("Правила зачёта слов")
         for (row in state.value.statistics.rows) {
             val expectedTitle = "${row.length} ${RussianPlural.letters(row.length)} · 0 из ${row.total}"
             compose.onNodeWithTag("level_found_group_${row.length}").performScrollTo()
@@ -77,9 +78,9 @@ class FoundWordsSectionTest {
             }
         }
         compose.runOnIdle { state.value = state(words.take(146)) }
-        compose.onNodeWithTag("game_found_summary").performScrollTo().assertTextEquals("Найденные слова · 146 из 147")
+        compose.onNodeWithTag("game_found_summary").performScrollTo().assertTextEquals("Найденные слова · 146/147")
         compose.onNodeWithTag("game_found_counted").performScrollTo()
-            .assertTextEquals("Для заданий на число слов и на первую букву: 97 слов (от 4 букв)")
+            .assertTextEquals("Слов от 4 букв: 97")
         compose.onAllNodesWithText("Найденные слова", substring = true).assertCountEquals(1)
         compose.onAllNodesWithText("Найдено", substring = true).assertCountEquals(0)
         compose.onAllNodesWithText("Статистика слов").assertCountEquals(0)
@@ -134,7 +135,7 @@ class FoundWordsSectionTest {
         // The next found word reopens its own length group and is highlighted.
         compose.runOnIdle { state.value = state(words) }
         compose.onNodeWithTag("game_found_counted").performScrollTo()
-            .assertTextEquals("Для заданий на число слов и на первую букву: 98 слов (от 4 букв)")
+            .assertTextEquals("Слов от 4 букв: 98")
         val newest = words.last()
         compose.onNodeWithTag("level_found_group_${newest.length}").performScrollTo()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Раскрыта"))
@@ -154,10 +155,10 @@ class FoundWordsSectionTest {
             }
         }
         compose.onNodeWithTag("game_found_summary").performScrollTo()
-            .assertTextEquals("Найденные слова · 2 из 147")
+            .assertTextEquals("Найденные слова · 2/147")
         compose.onNodeWithTag("game_found_counted").performScrollTo()
-            .assertTextEquals("Для заданий на число слов и на первую букву: 0 слов (от 4 букв)")
-        assertSingleCountedNote(state.value.countMinLength)
+            .assertTextEquals("Слов от 4 букв: 0")
+        assertRulesDialog(state.value.countMinLength)
         compose.onNodeWithTag("level_found_group_3").performScrollTo()
             .assertTextEquals("3 буквы · 2 из 49", "Свернуть")
         compose.onNodeWithTag("level_found_group_4").performScrollTo()
@@ -166,10 +167,10 @@ class FoundWordsSectionTest {
         val mixed = threeLetter + words.filter { it.length == 4 }.take(3) + words.filter { it.length == 5 }.take(1)
         compose.runOnIdle { state.value = state(mixed, countMinLength = 5) }
         compose.onNodeWithTag("game_found_summary").performScrollTo()
-            .assertTextEquals("Найденные слова · 6 из 147")
+            .assertTextEquals("Найденные слова · 6/147")
         compose.onNodeWithTag("game_found_counted").performScrollTo()
-            .assertTextEquals("Для заданий на число слов и на первую букву: 1 слово (от 5 букв)")
-        assertSingleCountedNote(state.value.countMinLength)
+            .assertTextEquals("Слов от 5 букв: 1")
+        assertRulesDialog(state.value.countMinLength)
         compose.onNodeWithTag("level_found_group_3").performScrollTo()
             .assertTextEquals("3 буквы · 2 из 49", "Свернуть")
         compose.onNodeWithTag("level_found_group_4").performScrollTo()
@@ -182,9 +183,25 @@ class FoundWordsSectionTest {
 
         compose.runOnIdle { state.value = state(mixed, countMinLength = 3) }
         compose.onNodeWithTag("game_found_counted").performScrollTo()
-            .assertTextEquals("Для заданий на число слов и на первую букву: 6 слов (от 3 букв)")
+            .assertTextEquals("Слов от 3 букв: 6")
         compose.onNodeWithTag("game_found_counted_note").assertDoesNotExist()
-        compose.onAllNodesWithText("не учитываются", substring = true).assertCountEquals(0)
+    }
+
+    @Test fun twoLetterWordsStayInOverallCountAndFollowTheConfiguredThreshold() {
+        val game = GameState("карточка", listOf("ар", "рак", "карта"), listOf("ар", "рак", "карта"))
+        val snapshot = mutableStateOf(GameUiState(loading = false, game = game,
+            statistics = game.statistics(), countMinLength = 3))
+        compose.setContent { WordsTheme { GameScreen(snapshot.value, {}, {}, {}, {}) } }
+        compose.onNodeWithTag("game_found_summary").performScrollTo()
+            .assertTextEquals("Найденные слова · 3/3")
+        compose.onNodeWithTag("game_found_counted").performScrollTo()
+            .assertTextEquals("Слов от 3 букв: 2")
+
+        compose.runOnIdle { snapshot.value = snapshot.value.copy(countMinLength = 4) }
+        compose.onNodeWithTag("game_found_summary").performScrollTo()
+            .assertTextEquals("Найденные слова · 3/3")
+        compose.onNodeWithTag("game_found_counted").performScrollTo()
+            .assertTextEquals("Слов от 4 букв: 1")
     }
 
     @Test fun largestInstalledLevelShowsEveryLengthTotalWithAllGroupsExpanded() {
@@ -207,8 +224,10 @@ class FoundWordsSectionTest {
         }
         val counted = game.countedFoundCount(campaign.countMinLength)
         compose.onNodeWithTag("game_found_counted").performScrollTo()
-            .assertTextEquals("Для заданий на число слов и на первую букву: $counted ${RussianPlural.words(counted)} (от ${campaign.countMinLength} букв)")
-        assertSingleCountedNote(campaign.countMinLength, snapshot.statistics.rows.first().length)
+            .assertTextEquals("Слов от ${campaign.countMinLength} ${RussianPlural.letters(campaign.countMinLength)}: $counted")
+        compose.onNodeWithTag("game_found_rules_button").performScrollTo().performClick()
+        assertRulesDialog(campaign.countMinLength)
+        compose.onNodeWithTag("game_found_rules_close").performClick()
         for (row in snapshot.statistics.rows) {
             val group = compose.onNodeWithTag("level_found_group_${row.length}")
             group.performScrollTo()
@@ -230,16 +249,14 @@ class FoundWordsSectionTest {
         }
     }
 
-    private fun assertSingleCountedNote(countMinLength: Int, firstGroupLength: Int = 3) {
-        compose.onAllNodesWithTag("game_found_counted_note").assertCountEquals(1)
-        compose.onNodeWithTag("game_found_counted_note").performScrollTo()
-            .assertTextEquals("Слова короче $countMinLength букв записываются в найденные, но в заданиях на число слов и на букву не учитываются.")
-        compose.onAllNodesWithText("не учитываются", substring = true).assertCountEquals(1)
-        val counted = compose.onNodeWithTag("game_found_counted").fetchSemanticsNode()
-        val note = compose.onNodeWithTag("game_found_counted_note").fetchSemanticsNode()
-        val firstGroup = compose.onNodeWithTag("level_found_group_$firstGroupLength").fetchSemanticsNode()
-        assertTrue("Пояснение под счётчиком", note.positionInRoot.y >= counted.positionInRoot.y + counted.size.height)
-        assertTrue("Пояснение перед группами", firstGroup.positionInRoot.y >= note.positionInRoot.y + note.size.height)
+    private fun assertRulesDialog(countMinLength: Int) {
+        compose.onNodeWithTag("game_found_rules_button").performScrollTo()
+            .assertContentDescriptionEquals("Правила зачёта слов").performClick()
+        compose.onNodeWithTag("game_found_rules_dialog").assertExists()
+        compose.onNodeWithTag("game_found_rules_explanation").assertTextEquals(
+            "Слова короче $countMinLength букв записываются в найденные, но в заданиях на число слов и на первую букву не учитываются.")
+        compose.onAllNodesWithText("До ", substring = true).assertCountEquals(0)
+        compose.onNodeWithTag("game_found_rules_close").performClick()
     }
 
     private fun wordTexts(length: Int): List<String> = compose.onAllNodes(

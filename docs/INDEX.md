@@ -25,6 +25,7 @@
 | `release_preparation/REL2-UI05.md` | удаление дублирующей строки звёзд на игровом экране и проверки сохранённых элементов уровня | — |
 | `release_preparation/REL2-UI06.md` | удаление видимой подписи поля ответа в обоих игровых режимах ввода | — |
 | `release_preparation/REL2-UI07.md` | компактная панель подсказок и проверки её состояний | — |
+| `release_preparation/REL2-UI08.md` | заголовок найденных слов, счётчик по порогу и диалог правил зачёта | — |
 | `release_preparation/REL2-QA02.md` | история приёмки достижений и репетиции обновления на API 36, действующий кадр карты Fastlane 1 | `release_preparation/REL2-QA03.md` (кадр 2 и текущая приёмка) |
 | `release_preparation/REL2-MEDIA01.md` | история (первая съёмка Fastlane для 1.2.0, кадры 3–5 действуют) | `release_preparation/REL2-QA02.md` (кадр 1), `release_preparation/REL2-QA03.md` (кадр 2) |
 | `release_preparation/FDROID_UPDATE_1_2_0.md` | проверка MR !58000 и черновик обновления до 1.2.0 | — |
