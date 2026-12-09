@@ -180,14 +180,17 @@ class CampaignGameUiTest {
         compose.onNodeWithTag("game_riddle_preview").assertDoesNotExist()
         compose.onNodeWithText("Задания").assertDoesNotExist()
         tasks.map { it.type }.forEach { type ->
-            compose.onNodeWithTag("level_task_${type.name.lowercase()}").performScrollTo().assertExists()
+            val rowTag = "level_task_${type.name.lowercase()}"
+            compose.onNodeWithTag(rowTag).performScrollTo().assertExists()
             val task = tasks.single { it.type == type }
             val progress = evaluated.progress.single { it.id == task.id }
             compose.onNodeWithTag("game_task_progress_${task.id}").assertTextEquals("${progress.current}/${progress.target}")
                 .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription,
                     listOf("Выполнено: ${progress.current} из ${progress.target}")))
-            compose.onNodeWithContentDescription(if (task.id in evaluated.state.completedTaskIds)
-                "Задание выполнено" else "Задание ещё не выполнено").assertExists()
+            val done = hasContentDescription("Задание выполнено")
+            val pending = hasContentDescription("Задание ещё не выполнено")
+            compose.onNode(hasAnyAncestor(hasTestTag(rowTag)) and (done or pending))
+                .assert(if (task.id in evaluated.state.completedTaskIds) done else pending)
             compose.onNodeWithText("В работе").assertDoesNotExist()
             compose.onNodeWithText("Выполнено").assertDoesNotExist()
             assertTextFits()
