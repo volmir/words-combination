@@ -59,6 +59,7 @@ class ProgressRestoreTest {
                 AnswerResult.CORRECT,
                 repository.submitCampaignAnswer(campaign, 1, "карта", index).result,
             )
+            repository.toggleFoundGroup(CampaignProgressSlot.NORMAL, CampaignIdentity.of(campaign), "картотека", 5)
             repository.awaitSaved()
             repository.observeCampaignProgress().first().also {
                 assertEquals(listOf("карта"), it.levels.getValue("картотека").found)
@@ -90,6 +91,9 @@ class ProgressRestoreTest {
             val reconciled = repository.migrateCampaign(restoredCampaign, index)
             assertEquals(saved.levels.getValue("картотека"), reconciled.levels.getValue("картотека"))
             assertEquals(saved.highestUnlockedLevel, reconciled.highestUnlockedLevel)
+            assertEquals(setOf(5), repository.observeCampaignSnapshot(
+                restoredCampaign, CampaignProgressSlot.NORMAL, "картотека",
+            ).first().collapsedFoundLengths)
             assertEquals(CampaignIdentity.of(restoredCampaign), reconciled.campaignId)
             if (changedCampaign) assertNotEquals(saved.campaignId, reconciled.campaignId)
             else assertEquals(saved, reconciled)

@@ -93,7 +93,11 @@ data class CampaignVictory(val summary: CampaignSummary, val earnedAchievements:
     }
 }
 
-internal data class CampaignProgressSnapshot(val progress: CampaignProgress, val revision: CampaignRevision?)
+internal data class CampaignProgressSnapshot(
+    val progress: CampaignProgress,
+    val revision: CampaignRevision?,
+    val collapsedFoundLengths: Set<Int>,
+)
 
 class ProgressRepository(
     private val dataStore: DataStore<Preferences>,
@@ -253,12 +257,61 @@ class ProgressRepository(
             .map { readCampaign(it, slot) }
             .distinctUntilChanged().flowOn(computationDispatcher)
 
-    internal fun observeCampaignSnapshot(campaign: Campaign, slot: CampaignProgressSlot): Flow<CampaignProgressSnapshot> =
+    internal fun observeCampaignSnapshot(
+        campaign: Campaign,
+        slot: CampaignProgressSlot,
+        sourceWord: String? = null,
+    ): Flow<CampaignProgressSnapshot> =
         (if (slot == CampaignProgressSlot.NORMAL) normalPreferences() else dataStore.data)
             .map { preferences ->
                 val revision = readCampaignRevision(preferences, slot)?.takeIf { it.sha256 == campaign.contentSha256 }
-                CampaignProgressSnapshot(readCampaign(preferences, slot), revision)
+                CampaignProgressSnapshot(
+                    readCampaign(preferences, slot),
+                    revision,
+                    sourceWord?.let { preferences[slot.collapsedGroupsKey(it)] }
+                        .orEmpty().mapNotNull(String::toIntOrNull).toSet(),
+                )
             }.distinctUntilChanged().flowOn(computationDispatcher)
+
+    internal suspend fun toggleFoundGroup(
+        slot: CampaignProgressSlot, campaignId: String, sourceWord: String, length: Int,
+    ) = committedWrite(slot, retryOnFailure = false) {
+        dataStore.edit { preferences ->
+            val saved = readCampaign(preferences, slot)
+            val word = Alphabet.normalize(sourceWord)
+            if (saved.campaignId != campaignId ||
+                saved.levels[word]?.found?.any { it.length == length } != true) return@edit
+
+            val collapsed = preferences[slot.collapsedGroupsKey(word)].orEmpty()
+            val group = length.toString()
+            preferences.saveCollapsedGroups(slot, word, if (group in collapsed) collapsed - group else collapsed + group)
+        }
+        Unit
+    }
+
+    private fun MutablePreferences.saveCollapsedGroups(
+        slot: CampaignProgressSlot, word: String, lengths: Set<String>,
+    ) {
+        val key = slot.collapsedGroupsKey(word)
+        if (lengths.isEmpty()) remove(key) else this[key] = lengths
+    }
+
+    private fun pruneCollapsedGroups(
+        preferences: MutablePreferences, slot: CampaignProgressSlot,
+        levels: Map<String, CampaignLevelProgress>,
+    ) {
+        for (key in preferences.asMap().keys) {
+            if (!key.name.startsWith(slot.collapsedGroupsPrefix)) continue
+            val word = key.name.removePrefix(slot.collapsedGroupsPrefix)
+            val foundLengths = levels[word]?.found.orEmpty().map { it.length.toString() }.toSet()
+            val saved = preferences[slot.collapsedGroupsKey(word)].orEmpty()
+            val retained = saved.intersect(foundLengths)
+            if (retained != saved || retained.isEmpty()) {
+                preferences.remove(key)
+                preferences.saveCollapsedGroups(slot, word, retained)
+            }
+        }
+    }
 
     private fun readCampaignRevision(preferences: Preferences, slot: CampaignProgressSlot): CampaignRevision? =
         preferences[slot.revisionKey]?.let { json.decodeFromString<CampaignRevisionDto>(it).toCore() }
@@ -324,6 +377,10 @@ class ProgressRepository(
                     if (migratedRevision != null) {
                         preferences[slot.revisionKey] = json.encodeToString(CampaignRevisionDto.fromCore(migratedRevision.revision))
                     }
+                    val retainedLevels = if (reconciliation.isCompatible) {
+                        reconciliation.state.levels.filterKeys { it in sources }
+                    } else emptyMap()
+                    pruneCollapsedGroups(preferences, slot, retainedLevels)
                     if (reconciliation.isCompatible) {
                         val lostData = migratedRevision != null || reconciliation.resetLevels.isNotEmpty() ||
                             reconciliation.changes.any {
@@ -356,6 +413,7 @@ class ProgressRepository(
                     }
                     return@edit
                 }
+                pruneCollapsedGroups(preferences, slot, emptyMap())
                 if (revisionSha != null) {
                     preferences[slot.revisionKey] = json.encodeToString(CampaignRevisionDto(sha256 = revisionSha))
                 }
@@ -445,7 +503,16 @@ class ProgressRepository(
         index: WordIndex,
         knownWords: KnownWords? = null,
         slot: CampaignProgressSlot = CampaignProgressSlot.NORMAL,
-    ): CampaignAnswerUpdate = editCampaign(slot) { saved ->
+    ): CampaignAnswerUpdate = editCampaign<CampaignAnswerUpdate>(slot, updatePreferences = { preferences, update ->
+        if (update.submission.result == AnswerResult.CORRECT) {
+            val word = update.submission.evaluation.state.level.word
+            val key = slot.collapsedGroupsKey(word)
+            val length = Alphabet.normalize(raw).length.toString()
+            preferences[key]?.let { collapsed ->
+                if (length in collapsed) preferences.saveCollapsedGroups(slot, word, collapsed - length)
+            }
+        }
+    }) { saved ->
         val current = openCampaignLevel(campaign, saved, levelNumber, index)
         val submitted = TaskRules.submit(current, raw, campaign.countMinLength, index, knownWords)
         val next = if (submitted.result == AnswerResult.CORRECT) {
@@ -606,6 +673,7 @@ class ProgressRepository(
 
     private suspend fun <T> editCampaign(
         slot: CampaignProgressSlot,
+        updatePreferences: (MutablePreferences, T) -> Unit = { _, _ -> },
         change: (CampaignProgress) -> Pair<CampaignProgress, T>,
     ): T {
         currentCoroutineContext().ensureActive()
@@ -626,6 +694,7 @@ class ProgressRepository(
                     val raw = json.encodeToString(CampaignProgressDto.fromCore(changed.first))
                     preferences[slot.progressKey] = raw
                 }
+                updatePreferences(preferences, changed.second)
                 result = changed
             }
             checkNotNull(result)
@@ -681,7 +750,7 @@ class ProgressRepository(
 
     /**
      * Явный пользовательский сброс кампании («Начать заново»).
-     * Удаляет прогресс и архивы слота. Для Обычной очищаются также ключи v1.
+     * Удаляет прогресс, архивы и настройки групп слота. Для Обычной очищаются также ключи v1.
      * Настройки и выбор кампании общие и сохраняются.
      */
     suspend fun resetCampaignProgress(slot: CampaignProgressSlot = CampaignProgressSlot.NORMAL) =
@@ -727,7 +796,7 @@ class ProgressRepository(
         }
         preferences.remove(slot.progressKey)
         preferences.asMap().keys
-            .filter { slot.ownsArchive(it.name) }
+            .filter { slot.ownsArchive(it.name) || it.name.startsWith(slot.collapsedGroupsPrefix) }
             .forEach { preferences.remove(it) }
     }
 

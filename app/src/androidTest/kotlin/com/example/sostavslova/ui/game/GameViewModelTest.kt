@@ -1207,6 +1207,56 @@ class GameViewModelTest {
         assertEquals("", state.input)
     }
 
+    @Test fun onlyCommittedNewAnswerReopensItsGroupAndFailedToggleLeavesSavedState() = runTest {
+        val campaign = requireNotNull(levels.getCampaign())
+        val index = words.requireIndex()
+        val source = campaign.levels.first().word
+        val slot = CampaignProgressSlot.NORMAL
+        progress.migrateCampaign(campaign, index)
+        progress.submitCampaignAnswer(campaign, 1, "рот", index)
+        progress.submitCampaignAnswer(campaign, 1, "торт", index)
+        val model = model()
+        assertEquals(emptySet<Int>(), model.ready().collapsedFoundLengths)
+        withContext(Dispatchers.Main) {
+            model.onToggleFoundGroup(3)
+            model.onToggleFoundGroup(4)
+        }
+        model.await { it.collapsedFoundLengths == setOf(3, 4) }
+        val reopened = model()
+        assertEquals(setOf(3, 4), reopened.ready().collapsedFoundLengths)
+        assertEquals(R.string.answer_already_found, reopened.answer("торт").message?.text)
+        assertEquals(R.string.answer_unknown, reopened.answer("щщщ").message?.text)
+        withContext(Dispatchers.Main) { reopened.onHint() }
+        val hinted = reopened.await { !it.hintLoading }
+        assertTrue(hinted.campaignHints.isNotEmpty())
+        assertEquals(setOf(3, 4), hinted.collapsedFoundLengths)
+        val accepted = reopened.answer("крот")
+        assertEquals(listOf("рот", "торт", "крот"), accepted.game?.found?.toList())
+        assertEquals(setOf(3), accepted.collapsedFoundLengths)
+        assertEquals(setOf(3), progress.observeCampaignSnapshot(campaign, slot, source).first().collapsedFoundLengths)
+
+        val fail = AtomicBoolean(false)
+        val wrapped = object : DataStore<Preferences> {
+            override val data = store.data
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
+                if (fail.get()) throw IOException("Synthetic group preference write failure")
+                return store.updateData(transform)
+            }
+        }
+        val repository = ProgressRepository(wrapped)
+        val failingModel = model(repository = repository)
+        failingModel.ready()
+        val before = store.data.first()
+        fail.set(true)
+        withContext(Dispatchers.Main) { failingModel.onToggleFoundGroup(3) }
+        val failure = failingModel.await { it.message?.text == R.string.game_save_error }
+        assertTrue(failure.canPlay)
+        assertEquals(setOf(3), failure.collapsedFoundLengths)
+        fail.set(false)
+        repository.awaitSaved()
+        assertEquals(before, store.data.first())
+    }
+
     @Test fun repeatedOpenDuringLoadAndRetainedOwnerDoNotSearchAgain() = runTest {
         val campaignLevels = LevelsRepository(readCampaign = { miniCampaignJson })
         val campaign = requireNotNull(campaignLevels.getCampaign())

@@ -29,6 +29,9 @@ internal class CampaignScreenContext private constructor(
 
     val titleResource = session?.context?.descriptor?.titleResource() ?: R.string.campaign_normal15
     val slot = session?.context?.progressSlot ?: CampaignProgressSlot.NORMAL
+    // Игровой маршрут может открыться снова до окончания записи с предыдущего экрана.
+    var pendingFoundGroupWrite: Job? = null
+
     val isCurrent: Boolean get() = session == null || selection?.isCurrent(session) == true
     val acceptsActions: Boolean get() = session == null || selection?.acceptsActions(session) == true
 

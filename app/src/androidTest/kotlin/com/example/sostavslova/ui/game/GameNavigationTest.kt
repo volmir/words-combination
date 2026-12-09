@@ -4,6 +4,7 @@ import com.example.sostavslova.ui.gameKeyboardInput
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -128,8 +129,23 @@ class GameNavigationTest {
         compose.onNodeWithText("Значение слова").assertDoesNotExist()
         compose.onNodeWithTag("game_screen").assertExists()
         assertEquals(listOf(valid), foundAnswers(source))
-        compose.onNodeWithTag("level_found_group_${valid.length}").performScrollTo().performClick()
-        compose.onNodeWithText(valid).assertDoesNotExist()
+        val group = compose.onNodeWithTag("level_found_group_${valid.length}")
+        group.performScrollTo()
+        val toggle = requireNotNull(group.fetchSemanticsNode().config[SemanticsActions.OnClick].action)
+        compose.runOnIdle {
+            repeat(3) { toggle() }
+            compose.activity.onBackPressedDispatcher.onBackPressed()
+        }
+        compose.onNodeWithTag("level_card_1").performClick()
+        awaitText("Найденные слова · 1/")
+        val collapsed = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Свёрнута")
+        group.performScrollTo().assert(collapsed)
+        compose.onNodeWithTag("game_found_words_${valid.length}").assertDoesNotExist()
+        compose.activityRule.scenario.recreate()
+        awaitText("Найденные слова · 1/")
+        group.performScrollTo().assert(collapsed).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("game_found_words_${valid.length}").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(listOf(valid), foundAnswers(source))
     }
 
     @Test fun earnedCardSurvivesRecreationAndOpensStatisticsWithoutRepeatingOnReturn() = runTest {

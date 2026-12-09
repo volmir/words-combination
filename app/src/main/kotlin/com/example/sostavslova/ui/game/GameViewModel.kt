@@ -29,6 +29,7 @@ import com.example.sostavslova.core.Alphabet
 import com.example.sostavslova.core.LetterOrder
 import com.example.sostavslova.core.TileUsage
 import com.example.sostavslova.data.InputMode
+import com.example.sostavslova.data.CampaignProgressSnapshot
 import com.example.sostavslova.data.CampaignProgressSlot
 import com.example.sostavslova.core.AnswerResult
 import com.example.sostavslova.core.Submission
@@ -46,6 +47,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -151,6 +153,7 @@ data class GameUiState(
     val riddles: Map<String, List<RiddleUiState>> = emptyMap(),
     val explanations: List<TaskType> = emptyList(),
     val statistics: Statistics = Statistics(emptyList()),
+    val collapsedFoundLengths: Set<Int> = emptySet(),
     val input: String = "",
     val inputMode: InputMode = InputMode.TOUCH,
     val tileOrder: List<Int> = game?.word?.let(LetterOrder::natural).orEmpty(),
@@ -212,6 +215,7 @@ class GameViewModel internal constructor(
     private var sessionJob: Job? = null
     private var observation: Job? = null
     private var hintJob: Job? = null
+    private var foundWordsWrite: Job? = null
     private var screenVisit = 0L
     private var victoryFireworksPending = false
 
@@ -260,6 +264,7 @@ class GameViewModel internal constructor(
         mutableState.update { it.copy(loading = true, loadError = false) }
         sessionJob = context.start(viewModelScope) {
             try {
+                context.pendingFoundGroupWrite?.join()
                 val number = levelNumber
                 val loadedCampaign = requireNotNull(context.loadCampaign()) { "Campaign asset is required" }
                 if (!LevelRouteRules.exists(number, loadedCampaign)) {
@@ -314,7 +319,15 @@ class GameViewModel internal constructor(
         // публикуется отдельно: он мог уже уступить место более свежей транзакции.
         observation = viewModelScope.launch {
             try {
-                progress.observeCampaignSnapshot(loadedCampaign, slot).collect { (savedCampaign, revision) ->
+                var previous: CampaignProgressSnapshot? = null
+                progress.observeCampaignSnapshot(loadedCampaign, slot, game.word).collect { committed ->
+                    val (savedCampaign, revision, collapsedFoundLengths) = committed
+                    val last = previous
+                    previous = committed
+                    if (last != null && last.progress == savedCampaign && last.revision == revision) {
+                        mutableState.update { it.copy(collapsedFoundLengths = collapsedFoundLengths) }
+                        return@collect
+                    }
                     val snapshot = savedCampaign.levels[game.word] ?: CampaignLevelProgress()
                     val restored = withContext(computationDispatcher) {
                         current.copy(game = game.restoreFound(snapshot.found.map(Alphabet::normalize)),
@@ -323,6 +336,7 @@ class GameViewModel internal constructor(
                     }
                     publishSession(restored.game, restored,
                         earnedAchievements = snapshot.achievements,
+                        collapsedFoundLengths = collapsedFoundLengths,
                         history = revision?.history?.levels?.get(game.word),
                         migrationFinale = CampaignVictory.migration(loadedCampaign, savedCampaign, revision),
                         nextLevelNumber = (current.level.number + 1).takeIf {
@@ -339,6 +353,7 @@ class GameViewModel internal constructor(
 
     private suspend fun publishSession(game: GameState, current: CurrentCampaignLevel,
         earnedAchievements: Set<LevelAchievement>,
+        collapsedFoundLengths: Set<Int>,
         history: HistoricalLevelResult?,
         migrationFinale: CampaignVictory?,
         nextLevelNumber: Int? = null) {
@@ -375,7 +390,8 @@ class GameViewModel internal constructor(
             campaignLevel = current, campaignHint = shownHints.lastOrNull(), campaignHints = shownHints,
             countMinLength = campaign?.countMinLength ?: 4,
             hintCost = panel.cost, hintRemaining = panel.remaining, hintPanel = panel,
-            statistics = computed.stats, taskProgress = computed.tasks, nextShareGoal = computed.nextShareGoal,
+            statistics = computed.stats, collapsedFoundLengths = collapsedFoundLengths,
+            taskProgress = computed.tasks, nextShareGoal = computed.nextShareGoal,
             earnedAchievements = computed.earnedAchievements,
             visibleAchievements = computed.visibleAchievements,
             admissibleWordCount = computed.admissibleWordCount,
@@ -488,6 +504,34 @@ class GameViewModel internal constructor(
         if (job == null) mutableState.update { it.copy(inputModeSaving = false) }
     }
 
+    fun onToggleFoundGroup(length: Int) {
+        val state = uiState.value
+        val source = state.campaignLevel?.level?.word ?: return
+        val campaignId = state.campaignIdentity ?: return
+        if (!context.acceptsActions || state.loading || state.loadError || state.returnLevels ||
+            state.navigatingNext || state.statistics.rows.none { it.length == length && it.found > 0 }) return
+
+        val previous = foundWordsWrite
+        val job = context.start(viewModelScope) {
+            try {
+                // Уже принятое нажатие переживает удаление BackStackEntry,
+                // включая очередь быстрых нажатий перед выходом на карту.
+                withContext(NonCancellable) {
+                    previous?.join()
+                    progress.toggleFoundGroup(slot, campaignId, source, length)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                mutableState.update { it.copy(message = GameMessage(R.string.game_save_error, type = AlertType.Danger)) }
+            }
+        }
+        if (job != null) {
+            foundWordsWrite = job
+            context.pendingFoundGroupWrite = job
+        }
+    }
+
     fun onSubmit() {
         val before = uiState.value
         val game = before.game ?: return
@@ -506,9 +550,11 @@ class GameViewModel internal constructor(
         }
         val noticeSession = achievementSession
         val visit = screenVisit
+        val previous = foundWordsWrite
         mutableState.update { it.copy(busy = true) }
         val job = context.start(viewModelScope) {
             try {
+                previous?.join()
                 val activeCampaign = requireNotNull(campaign)
                 val submitted = progress.submitCampaignAnswerWithTransitions(
                     activeCampaign, requireNotNull(before.campaignLevel).level.number, raw, words.requireIndex(),
@@ -573,6 +619,7 @@ class GameViewModel internal constructor(
             }
         }
         if (job == null) mutableState.update { it.copy(busy = false) }
+        else foundWordsWrite = job
     }
 
     fun onHint() {

@@ -186,7 +186,9 @@ class CampaignGameUiTest {
         val state = mutableStateOf(initial)
         compose.setContent {
             WordsTheme {
-                GameScreen(state.value.withHintPanel(), {}, {}, {}, {})
+                GameScreen(state.value.withHintPanel(), {}, {}, {}, {}, onToggleFoundGroup = { length ->
+                    state.value = state.value.copy(collapsedFoundLengths = setOf(length))
+                })
             }
         }
         compose.onNodeWithTag("level_header").assertTextEquals("Эксперт · уровень 30 из 30")

@@ -1,5 +1,6 @@
 package com.example.sostavslova.ui.game
 
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -78,7 +79,7 @@ class FoundWordsSectionTest {
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
             WordsTheme {
-                GameScreen(state.value, {}, {}, {}, {})
+                GameScreen(state.value, {}, {}, {}, {}, onToggleFoundGroup = { state.toggleGroup(it) })
             }
         }
         compose.runOnIdle { state.value = state(words.take(146)) }
@@ -92,12 +93,11 @@ class FoundWordsSectionTest {
         val lastFound = words[145]
         val foundByLength = words.take(146).groupBy { it.length }.toSortedMap()
         for ((length, found) in foundByLength) {
-            val expected = if (length == lastFound.length) "Раскрыта" else "Свёрнута"
             val expectedTitle = "$length ${RussianPlural.letters(length)}"
             compose.onNodeWithTag("level_found_group_$length").performScrollTo()
                 .assertHasClickAction()
                 .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
-                .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, expected))
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Раскрыта"))
                 .assertTextContains(expectedTitle)
                 .assertTextContains("${found.size}/${found.size}")
         }
@@ -106,19 +106,10 @@ class FoundWordsSectionTest {
             .assertHasNoClickAction()
             .assertTextContains("${emptyGroup.length} ${RussianPlural.letters(emptyGroup.length)}")
             .assertTextContains("0/${emptyGroup.total}")
-        for (length in listOf(3, 5)) {
-            compose.onNodeWithTag("game_found_words_$length").assertDoesNotExist()
-        }
 
         assertEquals(foundByLength.getValue(lastFound.length).sorted(), wordTexts(lastFound.length))
         assertBold(lastFound, true)
         assertBold(foundByLength.getValue(lastFound.length).first { it != lastFound }, false)
-        for (word in foundByLength.getValue(3)) {
-            compose.onNodeWithText(word).assertDoesNotExist()
-        }
-
-        compose.onNodeWithTag("level_found_group_3").performScrollTo().performClick()
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Раскрыта"))
         compose.onNodeWithTag("game_found_words_3").assertExists()
         assertEquals(foundByLength.getValue(3).sorted(), wordTexts(3))
         for (word in foundByLength.getValue(3)) {
@@ -138,8 +129,10 @@ class FoundWordsSectionTest {
         compose.onNodeWithTag("level_found_group_3")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Раскрыта"))
 
-        // The next found word reopens its own length group and is highlighted.
-        compose.runOnIdle { state.value = state(words) }
+        // A new snapshot keeps the passed-in setting and still highlights the newest word.
+        compose.runOnIdle {
+            state.value = state(words).copy(collapsedFoundLengths = state.value.collapsedFoundLengths)
+        }
         compose.onNodeWithTag("game_found_counted").performScrollTo()
             .assertTextEquals("Слов от 4 букв: 98")
         val newest = words.last()
@@ -220,9 +213,10 @@ class FoundWordsSectionTest {
         val snapshot = GameUiState(loading = false, game = game, statistics = game.statistics(),
             countMinLength = campaign.countMinLength,
             totalLevels = campaign.levels.size, campaignLevel = CurrentCampaignLevel(level, game))
+        val screenState = mutableStateOf(snapshot)
         compose.setContent {
             WordsTheme {
-                GameScreen(snapshot, {}, {}, {}, {})
+                GameScreen(screenState.value, {}, {}, {}, {}, onToggleFoundGroup = { screenState.toggleGroup(it) })
             }
         }
         val counted = game.countedFoundCount(campaign.countMinLength)
@@ -233,9 +227,7 @@ class FoundWordsSectionTest {
         for (row in snapshot.statistics.rows) {
             val group = compose.onNodeWithTag("level_found_group_${row.length}")
             group.performScrollTo()
-            if (group.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription) != "Раскрыта") {
-                group.performClick()
-            }
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Раскрыта"))
             compose.onNodeWithTag("game_found_words_${row.length}").assertExists()
             val lastWord = game.found.filter { it.length == row.length }.max()
             compose.onNodeWithText(lastWord).performScrollTo().assertIsDisplayed().assertHasNoClickAction()
@@ -249,6 +241,11 @@ class FoundWordsSectionTest {
             compose.onNodeWithTag("level_found_group_${row.length}").performScrollTo().performClick()
             compose.onNodeWithTag("game_found_words_${row.length}").assertDoesNotExist()
         }
+    }
+
+    private fun MutableState<GameUiState>.toggleGroup(length: Int) {
+        val collapsed = value.collapsedFoundLengths
+        value = value.copy(collapsedFoundLengths = if (length in collapsed) collapsed - length else collapsed + length)
     }
 
     private fun assertRulesDialog() {

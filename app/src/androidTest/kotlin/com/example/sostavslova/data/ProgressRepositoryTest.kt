@@ -35,6 +35,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -105,6 +107,83 @@ class ProgressRepositoryTest {
         assertEquals(setOf("станция", "крот"), repository.observeCampaignProgress().first().hintedWords)
         repository.resetCampaignProgress()
         assertTrue(repository.observeCampaignProgress().first().hintedWords.isEmpty())
+    }
+
+    @Test
+    fun foundGroupPreferencesSurviveReopenAndReconciliationAndRespectSlotResets() = runTest {
+        val first = CampaignLevel(1, "картотека", 1, 1, listOf(CampaignTask.T1("count", 1)))
+        val second = CampaignLevel(2, "электростанция", 1, 1, listOf(CampaignTask.T1("count2", 1)))
+        val campaign = Campaign(listOf(Stage(1, 1, 2)), listOf(first, second))
+        val index = WordIndex(listOf("крот", "кот"))
+        val normal = CampaignProgressSlot.NORMAL
+        val short = CampaignProgressSlot.SHORT
+        val long = CampaignProgressSlot.LONG
+        suspend fun collapsed(slot: CampaignProgressSlot, word: String, edition: Campaign = campaign) =
+            repository.observeCampaignSnapshot(edition, slot, word).first().collapsedFoundLengths
+
+        for (slot in CampaignProgressSlot.entries) {
+            val identity = CampaignIdentity.of(campaign)
+            repository.migrateCampaign(campaign, index, slot)
+            repository.submitCampaignAnswer(campaign, 1, "крот", index, slot = slot)
+            repository.submitCampaignAnswer(campaign, 1, "кот", index, slot = slot)
+            repository.submitCampaignAnswer(campaign, 2, "крот", index, slot = slot)
+            val before = repository.observeCampaignProgress(slot).first()
+            assertTrue(collapsed(slot, first.word).isEmpty())
+            assertTrue(collapsed(slot, second.word).isEmpty())
+
+            val length = if (slot == short) 3 else 4
+            repository.toggleFoundGroup(slot, identity, first.word, length)
+            repository.toggleFoundGroup(slot, identity, first.word, 6)
+            if (slot == long) repository.toggleFoundGroup(slot, identity, second.word, 4)
+            assertEquals(before, repository.observeCampaignProgress(slot).first())
+            assertEquals(setOf(length), collapsed(slot, first.word))
+            assertEquals(if (slot == long) setOf(4) else emptySet<Int>(), collapsed(slot, second.word))
+        }
+
+        repository.setInputMode(InputMode.KEYBOARD)
+        repository.setActiveCampaignSlot(short)
+        scope.cancel()
+        scope.coroutineContext.job.join()
+        openStore()
+        assertEquals(setOf(4), collapsed(normal, first.word))
+        assertEquals(setOf(3), collapsed(short, first.word))
+        assertEquals(setOf(4), collapsed(long, second.word))
+
+        val reordered = campaign.copy(levels = listOf(second.copy(number = 1), first.copy(number = 2)))
+        assertEquals(CampaignIdentity.of(campaign), CampaignIdentity.of(reordered))
+        repository.migrateCampaign(reordered, index, long)
+        assertEquals(setOf(4), collapsed(long, first.word, reordered))
+        assertEquals(setOf(4), collapsed(long, second.word, reordered))
+        val replaced = reordered.copy(levels = listOf(reordered.levels.first(), first.copy(number = 2, word = "трактор")))
+        val reconciled = repository.migrateCampaign(replaced, index, long)
+        assertEquals(listOf("крот"), reconciled.levels[second.word]?.found)
+        assertTrue(collapsed(long, first.word, replaced).isEmpty())
+        assertTrue(collapsed(long, "трактор", replaced).isEmpty())
+        assertEquals(setOf(4), collapsed(long, second.word, replaced))
+
+        // Исторический снимок без наград не оставляет переносимых записей при полной замене слов.
+        val beforeMismatch = repository.observeCampaignProgress(normal).first()
+        store.edit {
+            it[normal.progressKey] = Json.encodeToString(CampaignProgressDto.fromCore(beforeMismatch.copy(
+                levels = beforeMismatch.levels.mapValues { (_, level) -> level.copy(achievements = emptySet()) },
+            )))
+        }
+        val incompatible = campaign.copy(levels = listOf(first.copy(word = "трактор"), second.copy(word = "картотекар")))
+        val reset = repository.migrateCampaign(incompatible, index, normal)
+        assertTrue(reset.levels.isEmpty())
+        assertTrue(reset.resetReason?.startsWith("campaign-mismatch:") == true)
+        assertTrue(collapsed(normal, first.word, incompatible).isEmpty())
+        repository.resetCampaignProgress(short)
+        repository.toggleFoundGroup(short, CampaignIdentity.of(campaign), first.word, 3)
+        assertTrue(collapsed(short, first.word).isEmpty())
+        assertEquals(setOf(4), collapsed(long, second.word, replaced))
+        assertEquals(InputMode.KEYBOARD, repository.observeInputMode().first())
+        assertEquals(short.campaignKey, repository.observeActiveCampaignKey(normal.campaignKey).first())
+
+        repository.clearAll()
+        assertTrue(store.data.first().asMap().keys.none { key ->
+            CampaignProgressSlot.entries.any { key.name.startsWith(it.collapsedGroupsPrefix) }
+        })
     }
 
     @Test

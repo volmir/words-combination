@@ -170,7 +170,8 @@ internal fun GameRoute(
         achievementObscured = obscured || blockingDialog,
         onStartVictoryFireworks = model::takeVictoryFireworks, campaignTitle = context.titleResource,
         finaleActive = enabled && currentDestination && context.acceptsActions,
-        levelAchievementsActive = enabled && currentDestination)
+        levelAchievementsActive = enabled && currentDestination,
+        onToggleFoundGroup = model::onToggleFoundGroup)
 }
 
 @Composable
@@ -200,6 +201,7 @@ fun GameScreen(
     @androidx.annotation.StringRes campaignTitle: Int = R.string.campaign_normal15,
     finaleActive: Boolean = true,
     levelAchievementsActive: Boolean = true,
+    onToggleFoundGroup: (Int) -> Unit = {},
 ) {
     val showFinale = finaleActive && state.finaleSummary != null
     var finaleReady by remember(showFinale) { mutableStateOf(false) }
@@ -358,16 +360,7 @@ fun GameScreen(
                         val emptyGroupColor = LocalWordsPalette.current.starEmpty
                         for (row in state.statistics.rows) {
                             val found = game.found.filter { it.length == row.length }.sorted()
-                            var handledLastFound by rememberSaveable(game.word) { mutableStateOf(lastFound) }
-                            var expanded by rememberSaveable(game.word, row.length) {
-                                mutableStateOf(row.length == lastFound?.length)
-                            }
-                            LaunchedEffect(lastFound) {
-                                if (lastFound != handledLastFound) {
-                                    if (row.length == lastFound?.length) expanded = true
-                                    handledLastFound = lastFound
-                                }
-                            }
+                            val expanded = found.isNotEmpty() && row.length !in state.collapsedFoundLengths
                             val groupState = stringResource(if (expanded) R.string.game_group_expanded else R.string.game_group_collapsed)
                             val rowLetterForm = RussianPlural.form(row.length, stringResource(R.string.game_letter_one),
                                 stringResource(R.string.game_letter_few), stringResource(R.string.hint_letter_genitive_many))
@@ -379,7 +372,7 @@ fun GameScreen(
                                 val headerModifier = Modifier.fillMaxWidth()
                                     .testTag("level_found_group_${row.length}").heightIn(min = 48.dp)
                                 if (found.isNotEmpty()) {
-                                    Row(headerModifier.clickable(role = Role.Button) { expanded = !expanded }
+                                    Row(headerModifier.clickable(role = Role.Button) { onToggleFoundGroup(row.length) }
                                         .semantics(mergeDescendants = true) {
                                             contentDescription = groupDescription
                                             stateDescription = groupState
