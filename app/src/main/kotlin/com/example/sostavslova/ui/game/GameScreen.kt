@@ -630,12 +630,36 @@ private fun gameMessageLine(message: GameMessage, countMinLength: Int? = null): 
 }
 
 @Composable
-internal fun TaskRow(text: String, done: Boolean) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-        Icon(painterResource(if (done) R.drawable.ic_star_filled else R.drawable.ic_star_outline),
-            stringResource(if (done) R.string.task_done else R.string.task_pending), Modifier.size(24.dp),
-            tint = starTint(LocalWordsPalette.current, done))
-        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+internal fun TaskRow(text: String, done: Boolean, current: Int, target: Int, taskId: String) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val compactOnNextLine = maxWidth < 360.dp || LocalDensity.current.fontScale >= 1.25f || text.length >= 38
+        val accessibleProgress = stringResource(R.string.game_task_progress, current, target)
+        val star = @Composable {
+            Icon(painterResource(if (done) R.drawable.ic_star_filled else R.drawable.ic_star_outline),
+                stringResource(if (done) R.string.task_done else R.string.task_pending), Modifier.size(24.dp),
+                tint = starTint(LocalWordsPalette.current, done))
+        }
+        val counter = @Composable {
+            Text(stringResource(R.string.game_task_progress_compact, current, target),
+                Modifier.testTag("game_task_progress_${taskId}")
+                    .semantics { contentDescription = accessibleProgress },
+                style = MaterialTheme.typography.bodyMedium)
+        }
+        if (compactOnNextLine) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+                    star()
+                    Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                }
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { counter() }
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                star()
+                Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                counter()
+            }
+        }
     }
 }
 

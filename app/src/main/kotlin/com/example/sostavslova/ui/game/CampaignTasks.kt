@@ -34,15 +34,12 @@ internal fun CampaignTasks(state: GameUiState) {
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)
                 .testTag("level_task_${task.type.name.lowercase()}"),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TaskRow(taskTitle(task, state.countMinLength), done)
+                TaskRow(taskTitle(task, state.countMinLength), done,
+                    progress?.current ?: 0, progress?.target ?: 1, task.id)
                 if (task is CampaignTask.T3 && task.excludedWords.isNotEmpty()) {
                     Text(stringResource(R.string.game_task_t3_exclusions),
                         style = MaterialTheme.typography.bodyMedium)
                 }
-                Text(stringResource(R.string.game_task_progress, progress?.current ?: 0, progress?.target ?: 1),
-                    style = MaterialTheme.typography.bodyMedium)
-                Text(stringResource(if (done) R.string.game_task_done else R.string.game_task_pending),
-                    style = MaterialTheme.typography.bodyMedium)
                 if (task is CampaignTask.T4) {
                     state.riddles[task.id].orEmpty().forEachIndexed { index, riddle ->
                         Column(Modifier.fillMaxWidth().padding(start = 12.dp)

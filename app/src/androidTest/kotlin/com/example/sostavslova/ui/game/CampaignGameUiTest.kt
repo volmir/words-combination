@@ -98,11 +98,21 @@ class CampaignGameUiTest {
 
         compose.onNodeWithTag("level_task_t5").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Найдите 2 слова с окончанием «ка» длиной от 4 букв").assertIsDisplayed()
-        compose.onNode(hasText("Выполнено: 1 из 2") and hasAnyAncestor(hasTestTag("level_task_t5"))).assertExists()
+        compose.onNodeWithTag("game_task_progress_${task.id}").assertTextEquals("1/2")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Выполнено: 1 из 2")))
+        compose.onNodeWithContentDescription("Задание ещё не выполнено").assertExists()
+        compose.onNodeWithText("В работе").assertDoesNotExist()
 
         compose.runOnIdle { state.value = state.value.copy(explanations = listOf(TaskType.T5)) }
         compose.onNodeWithText("Найдите указанное количество разных слов с заданным окончанием и не короче указанной длины.")
             .assertIsDisplayed()
+        val completed = TaskRules.submit(evaluation.state, "леска", 4).evaluation
+        compose.runOnIdle {
+            state.value = state.value.copy(game = completed.state.game, campaignLevel = completed.state,
+                taskProgress = completed.progress)
+        }
+        compose.onNodeWithTag("game_task_progress_${task.id}").assertTextEquals("2/2")
+        compose.onNodeWithContentDescription("Задание выполнено").assertExists()
     }
 
     @Test fun t8ShowsItsCounterHintLabelAndExplanation() {
@@ -118,7 +128,8 @@ class CampaignGameUiTest {
 
         compose.onNodeWithTag("level_task_t8").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Наберите 2 слова от 6 букв").assertIsDisplayed()
-        compose.onNode(hasText("Выполнено: 1 из 2") and hasAnyAncestor(hasTestTag("level_task_t8"))).assertExists()
+        compose.onNodeWithTag("game_task_progress_${task.id}").assertTextEquals("1/2")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Выполнено: 1 из 2")))
         compose.onNodeWithTag("game_hint_task").performScrollTo().assertTextContains("Слова от 6 букв", substring = true)
 
         compose.runOnIdle { state.value = state.value.copy(explanations = listOf(TaskType.T8)) }
@@ -141,7 +152,8 @@ class CampaignGameUiTest {
 
         compose.onNodeWithTag("level_task_t9").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Найдите 2 слова от 3 букв с разными первыми буквами").assertIsDisplayed()
-        compose.onNode(hasText("Выполнено: 1 из 2") and hasAnyAncestor(hasTestTag("level_task_t9"))).assertExists()
+        compose.onNodeWithTag("game_task_progress_${task.id}").assertTextEquals("1/2")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Выполнено: 1 из 2")))
         compose.onNodeWithTag("game_hint_task").performScrollTo()
             .assertTextContains("Слова с разными первыми буквами", substring = true)
         compose.onNodeWithTag("game_hint_task_change").performScrollTo().assertIsEnabled()
@@ -171,11 +183,13 @@ class CampaignGameUiTest {
             compose.onNodeWithTag("level_task_${type.name.lowercase()}").performScrollTo().assertExists()
             val task = tasks.single { it.type == type }
             val progress = evaluated.progress.single { it.id == task.id }
-            compose.onNode(hasText("Выполнено: ${progress.current} из ${progress.target}") and
-                hasAnyAncestor(hasTestTag("level_task_${type.name.lowercase()}"))).assertExists()
-            compose.onNodeWithTag("level_task_${type.name.lowercase()}").onChildren()
-                .filter(hasText(if (task.id in evaluated.state.completedTaskIds) "Выполнено" else "В работе"))
-                .assertCountEquals(1)
+            compose.onNodeWithTag("game_task_progress_${task.id}").assertTextEquals("${progress.current}/${progress.target}")
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription,
+                    listOf("Выполнено: ${progress.current} из ${progress.target}")))
+            compose.onNodeWithContentDescription(if (task.id in evaluated.state.completedTaskIds)
+                "Задание выполнено" else "Задание ещё не выполнено").assertExists()
+            compose.onNodeWithText("В работе").assertDoesNotExist()
+            compose.onNodeWithText("Выполнено").assertDoesNotExist()
             assertTextFits()
         }
         compose.onNodeWithTag("game_tasks_summary").assert(SemanticsMatcher.expectValue(SemanticsProperties.Heading, Unit))
@@ -215,6 +229,38 @@ class CampaignGameUiTest {
         compose.onNodeWithTag("game_word_statistics").assertDoesNotExist()
         compose.onAllNodesWithText("Статистика слов").assertCountEquals(0)
         assertTextFits()
+    }
+
+    @Test fun taskCountersStayRightAlignedAtCompactWidthsAndLargeFont() {
+        val state = initial.withHintPanel()
+        val cases = listOf(320, 400).flatMap { width -> listOf(1f, 2f).map { width to it } }
+        val current = mutableStateOf(cases.first())
+        compose.setContent {
+            val base = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(base.density, current.value.second)) {
+                WordsTheme {
+                    Box(Modifier.width(current.value.first.dp)) { GameScreen(state, {}, {}, {}, {}) }
+                }
+            }
+        }
+        for (case in cases) {
+            compose.runOnIdle { current.value = case }
+            compose.waitForIdle()
+            val context = "${case.first}dp, fontScale=${case.second}"
+            val counters = state.taskProgress.map { progress ->
+                val task = state.campaignLevel!!.level.tasks.single { it.id == progress.id }
+                compose.onNodeWithTag("game_task_progress_${task.id}").performScrollTo()
+                val counter = compose.onNodeWithTag("game_task_progress_${task.id}").fetchSemanticsNode().boundsInRoot
+                val row = compose.onNodeWithTag("level_task_${task.type.name.lowercase()}").fetchSemanticsNode().boundsInRoot
+                assertTrue("$context: счётчик вышел за строку", counter.left >= row.left && counter.right <= row.right)
+                counter
+            }
+            assertTrue("$context: счётчики не выровнены вправо",
+                counters.maxOf { it.right } - counters.minOf { it.right } <= 1f)
+            compose.onNodeWithText("В работе").assertDoesNotExist()
+            compose.onNodeWithText("Выполнено").assertDoesNotExist()
+            assertTextFits()
+        }
     }
 
     @Test fun nextLevelOfferAndHintHaveSeparateAccessibleActions() {
