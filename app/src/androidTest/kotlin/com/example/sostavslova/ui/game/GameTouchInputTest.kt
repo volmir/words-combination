@@ -72,6 +72,8 @@ class GameTouchInputTest {
                 }
             }
             compose.onNodeWithTag("game_input_display").assertExists()
+            compose.onNodeWithText("Ваш ответ:").assertDoesNotExist()
+            compose.onNodeWithTag("game_input_display").assertContentDescriptionEquals("Введено: ")
             compose.onNode(hasSetTextAction()).assertDoesNotExist()
             compose.runOnIdle {
                 assertFalse(ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true)
@@ -117,6 +119,8 @@ class GameTouchInputTest {
             }
             assertCardClearsInput("game_input_display")
             compose.gameKeyboardInput().assertIsFocused().performTextReplacement("ко")
+            compose.onNodeWithText("Ваш ответ:").assertDoesNotExist()
+            compose.onNodeWithTag("game_input").assertContentDescriptionEquals("Ваш ответ:")
             compose.waitUntil(10_000) {
                 var shown = false
                 compose.runOnIdle { shown = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true }
@@ -129,6 +133,7 @@ class GameTouchInputTest {
             compose.onNodeWithTag("game_input_mode_toggle").performScrollTo().performClick()
             compose.waitUntil(10_000) { model.uiState.value.inputMode == InputMode.TOUCH }
             compose.onNodeWithTag("game_input_display").assertTextEquals("кот")
+                .assertContentDescriptionEquals("Введено: кот")
             compose.waitUntil(10_000) {
                 var hidden = false
                 compose.runOnIdle { hidden = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) != true }

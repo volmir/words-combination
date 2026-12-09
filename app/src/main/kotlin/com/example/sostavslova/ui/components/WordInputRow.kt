@@ -51,10 +51,11 @@ fun WordInputRow(
     inputModifier: Modifier = Modifier,
     submitModifier: Modifier = Modifier,
     forceStacked: Boolean = false,
+    showLabel: Boolean = true,
 ) {
     val submit = { if (enabled) onSubmit() }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
+        if (showLabel) Text(label, style = MaterialTheme.typography.bodyLarge)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val stacked = forceStacked || maxWidth < 280.dp || LocalDensity.current.fontScale > 1.3f
             val field: @Composable (Modifier) -> Unit = { fieldModifier ->

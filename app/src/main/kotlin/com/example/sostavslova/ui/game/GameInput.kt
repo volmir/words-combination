@@ -102,9 +102,8 @@ internal fun GameInput(
                 inputModifier = Modifier.testTag("game_input").onGloballyPositioned { inputLaidOut = true }.semantics {
                     liveRegion = LiveRegionMode.Polite
                     stateDescription = entered
-                }, submitModifier = Modifier.testTag("game_submit"), forceStacked = true)
+                }, submitModifier = Modifier.testTag("game_submit"), forceStacked = true, showLabel = false)
         } else {
-            Text(stringResource(R.string.your_answer), style = MaterialTheme.typography.bodyLarge)
             Box(Modifier.fillMaxWidth().heightIn(min = 56.dp)
                 .border(1.dp, LocalWordsPalette.current.defaultButtonBorder, WordsControlShape)
                 .testTag("game_input_display").semantics(mergeDescendants = true) {
