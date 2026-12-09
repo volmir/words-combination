@@ -70,21 +70,38 @@ class CampaignGameUiTest {
         compose.onNodeWithTag("level_header").assertTextEquals("Уровень 30 из 30")
     }
 
-    @Test fun strictLevelShowsStarProgressAndOnlyPromptsBeforeCompletion() {
+    @Test fun strictLevelKeepsTasksHeaderThresholdAndFullLevelHeaderWithoutDuplicateStars() {
         val level = CampaignLevel(1, game.word, 1, 2, tasks.take(2))
         val progress = mutableStateOf(emptySet<String>())
         compose.setContent { WordsTheme {
             GameScreen(initial.copy(campaignLevel = CurrentCampaignLevel(level, game, progress.value),
-                taskProgress = emptyList()), {}, {}, {}, {})
+                taskProgress = emptyList(), stageTitleKey = "stage_warmup", totalLevels = 10), {}, {}, {}, {})
         } }
-        compose.onNodeWithTag("game_stars_progress").assertTextEquals("Получено 0 из 2 звёзд")
+        compose.onNodeWithTag("game_stars_progress").assertDoesNotExist()
+        compose.onNodeWithTag("level_header").assertTextEquals("Разминка · уровень 1 из 10")
+        compose.onNodeWithTag("game_tasks_summary").assertTextEquals("Задания · 0 из 2")
         compose.onNodeWithTag("level_difficulty").assertTextEquals("Чтобы открыть следующий уровень, выполните все задания")
         compose.runOnIdle { progress.value = setOf("count") }
-        compose.onNodeWithTag("game_stars_progress").assertTextEquals("Получено 1 из 2 звёзд")
+        compose.onNodeWithTag("game_tasks_summary").assertTextEquals("Задания · 1 из 2")
         compose.onNodeWithTag("level_difficulty").assertExists()
         compose.runOnIdle { progress.value = setOf("count", "initial") }
-        compose.onNodeWithTag("game_stars_progress").assertTextEquals("Получено 2 из 2 звёзд")
+        compose.onNodeWithTag("game_tasks_summary").assertTextEquals("Задания · 2 из 2")
         compose.onNodeWithTag("level_difficulty").assertDoesNotExist()
+        compose.onNodeWithTag("level_task_t1").assertExists()
+        compose.onNodeWithTag("level_task_t2").assertExists()
+    }
+
+    @Test fun historyAndPartialFinalThresholdRemainWithoutEmptyStarsContainer() {
+        val level = CampaignLevel(10, game.word, 1, 2, tasks.take(2))
+        val current = CurrentCampaignLevel(level, game)
+        compose.setContent { WordsTheme {
+            GameScreen(initial.copy(campaignLevel = current, totalLevels = 10, stageTitleKey = "stage_warmup",
+                history = HistoricalLevelResult(setOf("old"), 2, passed = false)), {}, {}, {}, {})
+        } }
+        compose.onNodeWithTag("game_stars_progress").assertDoesNotExist()
+        compose.onNodeWithTag("game_history").assertTextEquals("В прежней редакции · звёзд 1 из 2")
+        compose.onNodeWithTag("level_difficulty").assertTextEquals("Чтобы завершить игру, выполните 1 из 2 заданий")
+        compose.onNodeWithTag("level_header").assertTextEquals("Разминка · уровень 10 из 10")
     }
 
     @Test fun t5ShowsPluralTitlePartialProgressAndExplanation() {

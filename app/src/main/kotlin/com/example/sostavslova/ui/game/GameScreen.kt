@@ -235,14 +235,11 @@ fun GameScreen(
                     LetterTiles(game.word, order = state.tileOrder, input = state.input,
                         enabled = state.canPlay, onTileTap = onTileTap)
                     if (current != null) {
-                        val stars = current.completedTaskIds.size
                         val required = current.level.requiredStars
                         val maxStars = current.level.maxStars
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(pluralStringResource(R.plurals.level_stars_progress, maxStars, stars, maxStars),
-                                Modifier.testTag("game_stars_progress"), style = MaterialTheme.typography.bodyMedium)
                             LevelHistoryText(state.history, Modifier.testTag("game_history"))
-                            if (stars < required) {
+                            if (current.completedTaskIds.size < required) {
                                 val thresholdText = when (CampaignRules.thresholdKind(current.level, state.totalLevels)) {
                                     LevelThresholdKind.ALL_FOR_NEXT -> stringResource(R.string.game_level_threshold_all)
                                     LevelThresholdKind.PARTIAL_FOR_NEXT -> stringResource(R.string.game_level_threshold, required, maxStars)

@@ -57,6 +57,27 @@ class GameLayoutTest {
         override fun toString() = "${width}dp, fontScale=$fontScale, $mode, ${if (dark) "dark" else "light"}"
     }
 
+    @Test fun noDuplicateStarLineAtNarrowWidthAndDoubleFontScale() {
+        val game = GameState("картотека", listOf("кот", "крот"))
+        val level = CampaignLevel(2, game.word, 1, 2,
+            listOf(CampaignTask.T1("count", 2), CampaignTask.T2("initial", 'к', 1)))
+        val state = GameUiState(loading = false, game = game,
+            campaignLevel = CurrentCampaignLevel(level, game), totalLevels = 10,
+            stageTitleKey = "stage_warmup", taskProgress = TaskRules.evaluate(CurrentCampaignLevel(level, game), 3).progress)
+        compose.setContent {
+            val base = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(base.density, 2f)) {
+                WordsTheme { Box(Modifier.width(320.dp)) { GameScreen(state, {}, {}, {}, {}) } }
+            }
+        }
+        compose.onNodeWithTag("game_stars_progress").assertDoesNotExist()
+        compose.onNodeWithTag("level_header").performScrollTo().assertTextEquals("Разминка · уровень 2 из 10")
+        compose.onNodeWithTag("game_tasks_summary").performScrollTo().assertTextEquals("Задания · 0 из 2")
+        compose.onNodeWithTag("level_difficulty").performScrollTo()
+            .assertTextEquals("Чтобы открыть следующий уровень, выполните все задания")
+        checkLayout()
+    }
+
     @Test fun shareGoalWrapsBelowTheSummaryAt320DpWithLargeTextAndKeyboardInput() {
         val game = GameState("картотека", listOf("карта", "крот", "кот", "торт", "рот", "арка", "рак"))
         val goal = AchievementRules.nextShareGoal(game, setOf(LevelAchievement.EXPERT, LevelAchievement.COLLECTOR))
@@ -391,7 +412,9 @@ class GameLayoutTest {
                 }
             }
         }
-        compose.onNodeWithTag("game_stars_progress").performScrollTo().assertTextEquals("Получено 5 из 5 звёзд")
+        compose.onNodeWithTag("game_stars_progress").assertDoesNotExist()
+        compose.onNodeWithTag("game_tasks_summary").performScrollTo().assertTextEquals("Задания · 5 из 5")
+        compose.onNodeWithTag("level_header").assertExists()
         compose.onNodeWithTag("level_difficulty").assertDoesNotExist()
         checkLayout()
         val counted = game.countedFoundCount(campaign.countMinLength)
