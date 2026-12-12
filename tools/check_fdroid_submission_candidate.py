@@ -17,6 +17,10 @@ QA_ARCHIVES = (
     'docs/qa/pre04-17/remote-manual-witness.zip',
     'docs/qa/pre04-17/verification-logs.zip',
 )
+TEST_FIXTURE_ARCHIVES = (
+    'tools/tests/fixtures/short15-all-stars-v1.tar.gz',
+    'tools/tests/fixtures/short15-release-v1.tar.gz',
+)
 
 
 def scalar(contents, key):
@@ -84,7 +88,9 @@ def verify_recipe(contents):
         raise ValueError('Scanner bypass / disabled build is not allowed')
     deletes = re.findall(r'^    scandelete:\n((?:      - .*\n)+)', body, re.MULTILINE)
     removed = [line.removeprefix('      - ') for block in deletes for line in block.splitlines()]
-    if any(file not in QA_ARCHIVES for file in removed):
+    if len(deletes) != 1 or len(removed) != len(set(removed)):
+        raise ValueError('Expected a single scandelete list with unique paths')
+    if any(file not in QA_ARCHIVES + TEST_FIXTURE_ARCHIVES for file in removed):
         raise ValueError('Unexpected scandelete path; provenance must be retained')
     for file in QA_ARCHIVES:
         if file not in removed:
@@ -96,7 +102,8 @@ def verify_recipe(contents):
     for field in ('MaintainerNotes', 'sudo', 'prebuild', 'Name', 'Summary', 'Description'):
         if re.search(rf'^\s*{field}:', contents, re.MULTILINE):
             raise ValueError('Field contradicts the reviewed project recipe: ' + field)
-    return {'version': version, 'code': int(code), 'commit': commits[0]}
+    return {'version': version, 'code': int(code), 'commit': commits[0],
+            'removed_fixtures': sorted(set(removed).intersection(TEST_FIXTURE_ARCHIVES))}
 
 
 def verify_metadata(metadata):
@@ -120,6 +127,12 @@ def verify_tag(repository, recipe):
     ).strip()
     if commit != expected_commit:
         raise ValueError('Release tag resolves to a different commit')
+    tagged_fixtures = subprocess.check_output(
+        ['git', 'ls-tree', '-r', '--name-only', commit, '--', *TEST_FIXTURE_ARCHIVES],
+        cwd=repository, text=True,
+    ).splitlines()
+    if sorted(tagged_fixtures) != recipe['removed_fixtures']:
+        raise ValueError('scandelete must match the test fixture archives in the release tag')
     build = git_at_tag(repository, version, 'app/build.gradle.kts')
     for field, expected in (
         ('applicationId', APP_ID),

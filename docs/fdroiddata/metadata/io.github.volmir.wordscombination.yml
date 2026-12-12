@@ -14,9 +14,9 @@ Binaries:
   https://github.com/volmir/words-combination/releases/download/%v/WordsCombination-v%v.apk
 
 Builds:
-  - versionName: 1.1.1
-    versionCode: 7
-    commit: bfeec0e6d67a2972622416d75abb3cd066562318
+  - versionName: 1.2.0
+    versionCode: 8
+    commit: c2fd1e61e7e930956b1245837314b5f91d4aaaca
     subdir: app
     gradle:
       - yes
@@ -27,10 +27,12 @@ Builds:
       - docs/qa/pre04-17/manual-witness.zip
       - docs/qa/pre04-17/remote-manual-witness.zip
       - docs/qa/pre04-17/verification-logs.zip
+      - tools/tests/fixtures/short15-all-stars-v1.tar.gz
+      - tools/tests/fixtures/short15-release-v1.tar.gz
 
 AllowedAPKSigningKeys: a10cdd4ff4000673f14db9fe4a814f8bbd63b6e2007f5f38b1fe5cfb7310f353
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 1.1.1
-CurrentVersionCode: 7
+CurrentVersion: 1.2.0
+CurrentVersionCode: 8
