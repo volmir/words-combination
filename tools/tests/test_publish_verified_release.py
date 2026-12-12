@@ -90,7 +90,15 @@ class VerifiedPublicationTest(unittest.TestCase):
         verifier.assert_not_called()
 
     def test_publication_checks_download_and_records_failure_without_replacement(self):
+        notes_file = self.root / 'release-notes.md'
+        notes = '## Русский\n\nТри кампании.\n\n## English\n\nThree campaigns.'
+        notes_file.write_text(notes + '\n', encoding='utf-8')
+        published_notes = []
+
         def gh(command, **kwargs):
+            if command[1:3] == ['release', 'create']:
+                path = Path(command[command.index('--notes-file') + 1])
+                published_notes.append(path.read_text(encoding='utf-8'))
             return subprocess.CompletedProcess(command, 1 if command[1] == 'api' else 0,
                                                stdout='', stderr='HTTP 404: Not Found')
         with patch.object(publication, 'find_apksigner', return_value='apksigner'), \
@@ -101,11 +109,14 @@ class VerifiedPublicationTest(unittest.TestCase):
              patch.object(publication.subprocess, 'run', side_effect=gh) as runner, \
              patch.object(publication.urllib.request, 'urlopen', return_value=io.BytesIO(b'wrong public bytes')):
             with self.assertRaisesRegex(ValueError, 'Downloaded public APK differs'):
-                publication.publish_release(self.export, self.repo, 'test/project', publish=True)
+                publication.publish_release(self.export, self.repo, 'test/project', publish=True,
+                                            notes_file=notes_file)
         self.assertEqual('FAIL', json.loads((self.export / 'publication-verification.json').read_text())['status'])
         creates = [call for call in runner.call_args_list if call.args[0][1:3] == ['release', 'create']]
         self.assertEqual(1, len(creates))
         self.assertNotIn('--clobber', creates[0].args[0])
+        self.assertTrue(published_notes[0].startswith(notes + '\n\n'))
+        self.assertIn(f'- Source commit: `{self.commit}`', published_notes[0])
 
 
 if __name__ == '__main__':

@@ -64,9 +64,11 @@ def verify_download(downloaded, directory, evidence, apksigner, apksigcopier):
                 commit=evidence['commit'], tag=evidence['tag'])
 
 
-def publish_release(directory, repository, github_repo, *, publish=False):
+def publish_release(directory, repository, github_repo, *, publish=False, notes_file=None):
     if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', github_repo):
         raise ValueError('Expected GitHub owner/repository')
+    release_notes = ('Technical update. Gameplay, interface and dictionary are unchanged.'
+                     if notes_file is None else Path(notes_file).read_text(encoding='utf-8').rstrip())
     directory = Path(directory).resolve(strict=True)
     ordinary_output = Path(repository).resolve() / 'app/build/outputs/apk'
     if directory == ordinary_output or ordinary_output in directory.parents:
@@ -95,7 +97,7 @@ def publish_release(directory, repository, github_repo, *, publish=False):
             raise ValueError('Cannot establish that the release does not exist')
         notes = stage / 'release-notes.txt'
         notes.write_text(
-            f'Technical update. Gameplay, interface and dictionary are unchanged.\n\n'
+            f'{release_notes}\n\n'
             f'- versionName: `{tag}`\n- versionCode: `{evidence["version_code"]}`\n'
             f'- Source commit: `{evidence["commit"]}`\n'
             f'- APK SHA-256: `{evidence["signed_sha256"]}`\n'
@@ -132,11 +134,12 @@ def main():
     parser.add_argument('--verified-dir', type=Path, required=True)
     parser.add_argument('--repo', type=Path, default=Path(__file__).resolve().parent.parent)
     parser.add_argument('--github-repo', required=True)
+    parser.add_argument('--notes-file', type=Path, help='UTF-8 release notes to precede verification details')
     parser.add_argument('--publish', action='store_true')
     args = parser.parse_args()
     try:
         result = publish_release(args.verified_dir, args.repo, args.github_repo,
-                                 publish=args.publish)
+                                 publish=args.publish, notes_file=args.notes_file)
     except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as error:
         parser.error(str(error))
     print(json.dumps(result, indent=2))
