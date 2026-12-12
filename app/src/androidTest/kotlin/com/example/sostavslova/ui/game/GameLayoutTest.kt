@@ -32,6 +32,7 @@ import com.example.sostavslova.ui.assertTextLayoutFits
 import com.example.sostavslova.ui.components.AlertType
 import com.example.sostavslova.ui.components.LetterSlots
 import com.example.sostavslova.ui.components.Well
+import com.example.sostavslova.ui.components.letterSlotsLayout
 import com.example.sostavslova.ui.theme.DarkWordsPalette
 import com.example.sostavslova.ui.theme.LightWordsPalette
 import com.example.sostavslova.ui.theme.LocalWordsPalette
@@ -467,6 +468,15 @@ class GameLayoutTest {
             }
     }
 
+    @Test fun hintSlotsFitWhenCellAndGapRoundUp() = with(Density(420f / 160f)) {
+        val availableWidth = 256.dp.roundToPx()
+        val layout = letterSlotsLayout(availableWidth, count = 8)
+        assertEquals(listOf(8), layout.rows)
+        val cellWidth = layout.cell.roundToPx()
+        assertTrue(cellWidth >= 28.dp.roundToPx())
+        assertTrue(8 * cellWidth + 7 * layout.spacing.roundToPx() <= availableWidth)
+    }
+
     @Test fun letterSlotsStayVisibleAtNarrowWidthsAndLargeFontScale() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val campaign = CampaignJson.decode(
@@ -514,7 +524,10 @@ class GameLayoutTest {
         assertEquals(context, case.pattern.length, slots.size)
         val minimum = 28f * density - 1f
         val maximum = 36f * density + 1f
+        val cell = slots.first().size
         slots.forEachIndexed { index, node ->
+            assertEquals("$context: слот ${index + 1} не квадратный", node.size.height, node.size.width)
+            assertEquals("$context: слот ${index + 1} другого размера", cell, node.size)
             assertTrue("$context: слот ${index + 1} слишком мал: ${node.size}",
                 node.size.width >= minimum && node.size.height >= minimum)
             assertTrue("$context: слот ${index + 1} шире 36 dp: ${node.size}",

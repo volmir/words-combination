@@ -51,8 +51,10 @@ fun LetterTiles(
     ) {
         // 20 sp растут с системным шрифтом. При 200% буква помещается в 48 dp;
         // при большем масштабе увеличивается сама плитка, а не обрезается текст.
-        val cell = maxOf(48.dp, with(LocalDensity.current) { 20.sp.toDp() } + 8.dp)
-        val layout = letterSlotsLayout(maxWidth, order.size, spacing = 2.5.dp, minCell = cell, maxCell = cell)
+        val layout = with(LocalDensity.current) {
+            val cell = maxOf(48.dp, 20.sp.toDp() + 8.dp)
+            letterSlotsLayout(constraints.maxWidth, order.size, spacing = 2.5.dp, minCell = cell, maxCell = cell)
+        }
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(layout.spacing)) {
             var position = 0
             for (rowCount in layout.rows) {

@@ -2,11 +2,12 @@ package com.example.sostavslova.ui.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -52,20 +53,18 @@ class WordsTopBarLayoutTest {
 
     @Test
     fun barKeepsOriginalSingleLineHeight() {
-        var statusBarTop = 0
         compose.setContent {
             WordsTheme {
-                val density = LocalDensity.current
-                statusBarTop = WindowInsets.statusBars.getTop(density)
-                Box(Modifier.width(360.dp)) {
+                Box(Modifier.width(360.dp).consumeWindowInsets(WindowInsets.statusBars)
+                    .testTag("top_bar_container")) {
                     WordsTopBar(campaignTitle = R.string.campaign_normal15, onOpenMenu = {})
                 }
             }
         }
         compose.waitForIdle()
-        val height = compose.onNodeWithTag("top_bar").fetchSemanticsNode().boundsInRoot.height
-        val expected = with(compose.density) { 64.dp.toPx() } + statusBarTop
-        assertEquals("Прежняя высота однострочной панели", expected, height, 1f)
+        val height = compose.onNodeWithTag("top_bar_container").fetchSemanticsNode().size.height
+        val expected = with(compose.density) { 64.dp.roundToPx() }
+        assertEquals("Высота однострочной панели без системного отступа", expected, height)
     }
 
     private fun render(@androidx.annotation.StringRes campaignTitle: Int, width: Int = 360) {

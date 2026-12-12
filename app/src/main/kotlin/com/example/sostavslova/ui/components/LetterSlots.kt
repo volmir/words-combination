@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.sostavslova.R
@@ -32,20 +33,25 @@ import com.example.sostavslova.ui.theme.LocalWordsPalette
 /** Геометрия ряда слотов; переиспользуется плитками исходного слова в UX-13. */
 internal data class LetterSlotsLayout(val rows: List<Int>, val cell: Dp, val spacing: Dp)
 
-internal fun letterSlotsLayout(
-    maxWidth: Dp,
+internal fun Density.letterSlotsLayout(
+    maxWidthPx: Int,
     count: Int,
     spacing: Dp = 4.dp,
     minCell: Dp = 28.dp,
     maxCell: Dp = 36.dp,
 ): LetterSlotsLayout {
     require(count > 0) { "count must be positive" }
-    val maxPerRow = ((maxWidth + spacing) / (minCell + spacing)).toInt().coerceAtLeast(1)
+    // Row measures each gap and cell in whole pixels, so budget that same width here.
+    val spacingPx = spacing.roundToPx()
+    val minCellPx = minCell.roundToPx()
+    val maxCellPx = maxCell.roundToPx()
+    val maxPerRow = ((maxWidthPx.toLong() + spacingPx) / (minCellPx + spacingPx))
+        .coerceIn(1L, count.toLong()).toInt()
     val rows = balancedRows(count, maxPerRow)
-    val widestRow = rows.maxOrNull() ?: 1
-    val cell = ((maxWidth - spacing * (widestRow - 1).toFloat()) / widestRow.toFloat())
-        .coerceIn(minCell, maxCell)
-    return LetterSlotsLayout(rows, cell, spacing)
+    val widestRow = rows.max()
+    val cellPx = ((maxWidthPx - spacingPx * (widestRow - 1)) / widestRow)
+        .coerceIn(minCellPx, maxCellPx)
+    return LetterSlotsLayout(rows, cellPx.toDp(), spacing)
 }
 
 /**
@@ -79,7 +85,7 @@ fun LetterSlots(
     BoxWithConstraints(
         modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = description },
     ) {
-        val layout = letterSlotsLayout(maxWidth, pattern.length)
+        val layout = with(LocalDensity.current) { letterSlotsLayout(constraints.maxWidth, pattern.length) }
         val cell = layout.cell
         // Клетка ограничена 28–36 dp, поэтому буква растёт вместе с ней, но не
         // выходит за рамку даже при системном fontScale 2.0.
