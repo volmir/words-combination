@@ -1,0 +1,614 @@
+{
+  "dictionary_words": 19856,
+  "reserved_words": 322,
+  "variants": {
+    "main": {
+      "assigned_count": 134,
+      "campaigns": {
+        "themes10": [
+          {
+            "number": 1,
+            "source": "хлебопечка",
+            "task": "themes10-t6-body",
+            "needed": 2,
+            "dictionary": 65,
+            "coverage": 9,
+            "familiar": 6,
+            "first_hint_words": [
+              "белок",
+              "плечо",
+              "почка"
+            ]
+          },
+          {
+            "number": 2,
+            "source": "кинофестиваль",
+            "task": "themes10-t6-drinks",
+            "needed": 3,
+            "dictionary": 463,
+            "coverage": 11,
+            "familiar": 8,
+            "first_hint_words": [
+              "текила"
+            ]
+          },
+          {
+            "number": 3,
+            "source": "благородство",
+            "task": "themes10-t6-places",
+            "needed": 3,
+            "dictionary": 198,
+            "coverage": 13,
+            "familiar": 8,
+            "first_hint_words": [
+              "дорога",
+              "логово",
+              "остров"
+            ]
+          },
+          {
+            "number": 4,
+            "source": "полуфабрикат",
+            "task": "themes10-t6-utensils",
+            "needed": 2,
+            "dictionary": 389,
+            "coverage": 6,
+            "familiar": 1,
+            "first_hint_words": [
+              "бокал"
+            ]
+          },
+          {
+            "number": 5,
+            "source": "марионетка",
+            "task": "themes10-t6-nature",
+            "needed": 3,
+            "dictionary": 264,
+            "coverage": 7,
+            "familiar": 4,
+            "first_hint_words": [
+              "океан"
+            ]
+          },
+          {
+            "number": 6,
+            "source": "саундтрек",
+            "task": "themes10-t6-transport",
+            "needed": 3,
+            "dictionary": 141,
+            "coverage": 7,
+            "familiar": 5,
+            "first_hint_words": [
+              "скутер"
+            ]
+          },
+          {
+            "number": 7,
+            "source": "мультсериал",
+            "task": "themes10-t6-materials",
+            "needed": 3,
+            "dictionary": 156,
+            "coverage": 8,
+            "familiar": 4,
+            "first_hint_words": [
+              "металл"
+            ]
+          },
+          {
+            "number": 8,
+            "source": "сопротивление",
+            "task": "themes10-t6-tools",
+            "needed": 3,
+            "dictionary": 278,
+            "coverage": 13,
+            "familiar": 3,
+            "first_hint_words": [
+              "ворот",
+              "топор"
+            ]
+          },
+          {
+            "number": 9,
+            "source": "республика",
+            "task": "themes10-t6-plants",
+            "needed": 3,
+            "dictionary": 203,
+            "coverage": 10,
+            "familiar": 3,
+            "first_hint_words": [
+              "персик"
+            ]
+          },
+          {
+            "number": 10,
+            "source": "опрокидывание",
+            "task": "themes10-t6-technology",
+            "needed": 4,
+            "dictionary": 287,
+            "coverage": 15,
+            "familiar": 5,
+            "first_hint_words": [
+              "привод",
+              "провод"
+            ]
+          }
+        ],
+        "trials9": [
+          {
+            "number": 1,
+            "source": "пространство",
+            "task": "trials9-t1",
+            "needed": 22,
+            "dictionary": 150,
+            "coverage": 122,
+            "familiar": 58,
+            "first_hint_words": [
+              "вопрос",
+              "ворона",
+              "ворота",
+              "основа",
+              "остров",
+              "пастор",
+              "патрон",
+              "повтор",
+              "рапорт",
+              "раствор",
+              "сопрано",
+              "состав",
+              "спонсор",
+              "сторона"
+            ]
+          },
+          {
+            "number": 2,
+            "source": "специальность",
+            "task": "trials9-t2",
+            "needed": 6,
+            "dictionary": 272,
+            "coverage": 27,
+            "familiar": 9,
+            "first_hint_words": [
+              "лестница"
+            ]
+          },
+          {
+            "number": 3,
+            "source": "празднование",
+            "task": "trials9-t4",
+            "needed": 3,
+            "dictionary": 209,
+            "coverage": 3,
+            "familiar": 3,
+            "first_hint_words": [
+              "вода",
+              "народ",
+              "роза"
+            ]
+          },
+          {
+            "number": 4,
+            "source": "неисправность",
+            "task": "trials9-t7",
+            "needed": 10,
+            "dictionary": 349,
+            "coverage": 61,
+            "familiar": 24,
+            "first_hint_words": [
+              "верность",
+              "вранье",
+              "парень",
+              "портье",
+              "ревность",
+              "сеньор",
+              "сеньора",
+              "синьор",
+              "синьора"
+            ]
+          },
+          {
+            "number": 5,
+            "source": "агрессивность",
+            "task": "trials9-t6",
+            "needed": 4,
+            "dictionary": 271,
+            "coverage": 12,
+            "familiar": 9,
+            "first_hint_words": [
+              "ревность",
+              "стресс",
+              "тревога"
+            ]
+          },
+          {
+            "number": 6,
+            "source": "расположение",
+            "task": "trials9-t5",
+            "needed": 2,
+            "dictionary": 195,
+            "coverage": 8,
+            "familiar": 5,
+            "first_hint_words": [
+              "послание",
+              "сражение"
+            ]
+          },
+          {
+            "number": 7,
+            "source": "прослушивание",
+            "task": "trials9-t9",
+            "needed": 8,
+            "dictionary": 302,
+            "coverage": 12,
+            "familiar": 11,
+            "first_hint_words": [
+              "аспирин",
+              "вершина",
+              "насилие",
+              "описание",
+              "персона",
+              "персонал",
+              "послание",
+              "правило",
+              "прилив",
+              "провал",
+              "сериал",
+              "сирена",
+              "слушание",
+              "сувенир",
+              "усилие",
+              "условие"
+            ]
+          },
+          {
+            "number": 8,
+            "source": "преследование",
+            "task": "trials9-t3",
+            "needed": 1,
+            "dictionary": 359,
+            "coverage": 12,
+            "familiar": 5,
+            "first_hint_words": [
+              "велосипед",
+              "поведение",
+              "поселение",
+              "правление"
+            ]
+          },
+          {
+            "number": 9,
+            "source": "предательство",
+            "task": "trials9-t8",
+            "needed": 12,
+            "dictionary": 360,
+            "coverage": 107,
+            "familiar": 36,
+            "first_hint_words": [
+              "апрель",
+              "вальтер",
+              "власть",
+              "дельта",
+              "дерево",
+              "десерт",
+              "деталь",
+              "детство",
+              "пальто",
+              "пароль",
+              "пастор",
+              "педаль",
+              "первое",
+              "перевод",
+              "платье",
+              "подать",
+              "подвал",
+              "портал",
+              "портье",
+              "постель",
+              "постер",
+              "предел",
+              "прелесть",
+              "престол",
+              "провал",
+              "протест",
+              "радость",
+              "севера",
+              "словарь",
+              "солдат",
+              "стрела",
+              "терапевт",
+              "тетрадь",
+              "тостер",
+              "трость"
+            ]
+          }
+        ]
+      }
+    },
+    "all_replacements": {
+      "assigned_count": 126,
+      "campaigns": {
+        "themes10": [
+          {
+            "number": 1,
+            "source": "хлебопечка",
+            "task": "themes10-t6-body",
+            "needed": 2,
+            "dictionary": 65,
+            "coverage": 9,
+            "familiar": 6,
+            "first_hint_words": [
+              "белок",
+              "плечо",
+              "почка"
+            ]
+          },
+          {
+            "number": 2,
+            "source": "кинофестиваль",
+            "task": "themes10-t6-drinks",
+            "needed": 3,
+            "dictionary": 463,
+            "coverage": 11,
+            "familiar": 8,
+            "first_hint_words": [
+              "текила"
+            ]
+          },
+          {
+            "number": 3,
+            "source": "подмостки",
+            "task": "themes10-t6-buildings",
+            "needed": 3,
+            "dictionary": 76,
+            "coverage": 8,
+            "familiar": 4,
+            "first_hint_words": [
+              "мостик"
+            ]
+          },
+          {
+            "number": 4,
+            "source": "полустанок",
+            "task": "themes10-t6-home",
+            "needed": 3,
+            "dictionary": 199,
+            "coverage": 11,
+            "familiar": 5,
+            "first_hint_words": [
+              "полка"
+            ]
+          },
+          {
+            "number": 5,
+            "source": "долговечность",
+            "task": "themes10-t6-time",
+            "needed": 3,
+            "dictionary": 151,
+            "coverage": 7,
+            "familiar": 7,
+            "first_hint_words": [
+              "вечность"
+            ]
+          },
+          {
+            "number": 6,
+            "source": "саундтрек",
+            "task": "themes10-t6-transport",
+            "needed": 3,
+            "dictionary": 141,
+            "coverage": 7,
+            "familiar": 5,
+            "first_hint_words": [
+              "скутер"
+            ]
+          },
+          {
+            "number": 7,
+            "source": "мультсериал",
+            "task": "themes10-t6-materials",
+            "needed": 3,
+            "dictionary": 156,
+            "coverage": 8,
+            "familiar": 4,
+            "first_hint_words": [
+              "металл"
+            ]
+          },
+          {
+            "number": 8,
+            "source": "нетерпимость",
+            "task": "themes10-t6-language",
+            "needed": 3,
+            "dictionary": 203,
+            "coverage": 11,
+            "familiar": 8,
+            "first_hint_words": [
+              "письмо",
+              "степень",
+              "термин"
+            ]
+          },
+          {
+            "number": 9,
+            "source": "республика",
+            "task": "themes10-t6-plants",
+            "needed": 3,
+            "dictionary": 203,
+            "coverage": 10,
+            "familiar": 3,
+            "first_hint_words": [
+              "персик"
+            ]
+          },
+          {
+            "number": 10,
+            "source": "опрокидывание",
+            "task": "themes10-t6-technology",
+            "needed": 4,
+            "dictionary": 287,
+            "coverage": 15,
+            "familiar": 5,
+            "first_hint_words": [
+              "привод",
+              "провод"
+            ]
+          }
+        ],
+        "trials9": [
+          {
+            "number": 1,
+            "source": "производство",
+            "task": "trials9-t1",
+            "needed": 20,
+            "dictionary": 87,
+            "coverage": 62,
+            "familiar": 30,
+            "first_hint_words": [
+              "вопрос",
+              "допрос",
+              "остров",
+              "поворот",
+              "повтор",
+              "привод",
+              "провод"
+            ]
+          },
+          {
+            "number": 2,
+            "source": "консультация",
+            "task": "trials9-t2",
+            "needed": 5,
+            "dictionary": 281,
+            "coverage": 23,
+            "familiar": 7,
+            "first_hint_words": [
+              "листок"
+            ]
+          },
+          {
+            "number": 3,
+            "source": "празднество",
+            "task": "trials9-t4",
+            "needed": 3,
+            "dictionary": 277,
+            "coverage": 3,
+            "familiar": 3,
+            "first_hint_words": [
+              "вода",
+              "народ",
+              "роза"
+            ]
+          },
+          {
+            "number": 4,
+            "source": "независимость",
+            "task": "trials9-t7",
+            "needed": 10,
+            "dictionary": 206,
+            "coverage": 34,
+            "familiar": 17,
+            "first_hint_words": [
+              "зависть"
+            ]
+          },
+          {
+            "number": 5,
+            "source": "разновидность",
+            "task": "trials9-t6",
+            "needed": 3,
+            "dictionary": 239,
+            "coverage": 6,
+            "familiar": 5,
+            "first_hint_words": [
+              "зависть",
+              "радость"
+            ]
+          },
+          {
+            "number": 6,
+            "source": "постановление",
+            "task": "trials9-t5",
+            "needed": 2,
+            "dictionary": 292,
+            "coverage": 11,
+            "familiar": 4,
+            "first_hint_words": [
+              "волнение",
+              "послание"
+            ]
+          },
+          {
+            "number": 7,
+            "source": "электричество",
+            "task": "trials9-t9",
+            "needed": 8,
+            "dictionary": 258,
+            "coverage": 11,
+            "familiar": 11,
+            "first_hint_words": [
+              "великое",
+              "кливер",
+              "костер",
+              "кресло",
+              "листок",
+              "ответчик",
+              "отсчет",
+              "сверчок",
+              "свитер",
+              "свиток",
+              "секрет",
+              "сектор",
+              "скелет",
+              "стекло",
+              "стрелок",
+              "тостер",
+              "человек",
+              "эскорт"
+            ]
+          },
+          {
+            "number": 8,
+            "source": "переодевание",
+            "task": "trials9-t3",
+            "needed": 1,
+            "dictionary": 133,
+            "coverage": 4,
+            "familiar": 2,
+            "first_hint_words": [
+              "поведение"
+            ]
+          },
+          {
+            "number": 9,
+            "source": "представитель",
+            "task": "trials9-t8",
+            "needed": 10,
+            "dictionary": 280,
+            "coverage": 76,
+            "familiar": 22,
+            "first_hint_words": [
+              "апрель",
+              "артист",
+              "вальтер",
+              "власть",
+              "дельта",
+              "десерт",
+              "деталь",
+              "педаль",
+              "писатель",
+              "платье",
+              "предел",
+              "прелесть",
+              "привет",
+              "свитер",
+              "севера",
+              "сериал",
+              "стрела",
+              "терапевт",
+              "тетрадь"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
