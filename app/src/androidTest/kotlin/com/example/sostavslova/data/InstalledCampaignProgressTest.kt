@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.sostavslova.core.AnswerResult
 import com.example.sostavslova.core.CampaignIdentity
+import com.example.sostavslova.core.CampaignProgress
 import com.example.sostavslova.core.CampaignRules
 import com.example.sostavslova.core.CampaignStatisticsAssembler
 import com.example.sostavslova.core.CampaignTask
@@ -12,12 +13,23 @@ import com.example.sostavslova.core.HintRules
 import com.example.sostavslova.core.HintStatus
 import com.example.sostavslova.core.LevelAchievement
 import com.example.sostavslova.core.TaskRules
+import com.example.sostavslova.core.TaskType
+import com.example.sostavslova.data.CampaignProgressSlot.LONG
+import com.example.sostavslova.data.CampaignProgressSlot.NORMAL
+import com.example.sostavslova.data.CampaignProgressSlot.SHORT
+import com.example.sostavslova.data.CampaignProgressSlot.THEMES
+import com.example.sostavslova.data.CampaignProgressSlot.TRIALS
+import com.example.sostavslova.data.jsonstore.PreferencesSerializer
+import com.example.sostavslova.data.jsonstore.stringPreferencesKey
 import com.example.sostavslova.di.AppContainer
+import java.io.File
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -27,6 +39,246 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class InstalledCampaignProgressTest {
     @get:Rule val temporaryFolder = TemporaryFolder()
+
+    @Test fun bothSingleTaskCampaignsReachMasterAndKeepAcceptingWordsAfterRestart() = runTest {
+        withInstalledProgress { current, restart, _ ->
+            val index = current().wordRepository.requireIndex()
+            val finished = mutableMapOf<CampaignProgressSlot, CampaignProgress>()
+            assertEquals(SHORT, current().selectedSlot())
+            for (slot in listOf(THEMES, TRIALS)) {
+                current().campaignSelection.select(slot.campaignKey)
+                assertEquals(slot, current().selectedSlot())
+                val context = current().campaignRegistry.context(slot.campaignKey)
+                val campaign = context.campaign
+                val expectedTypes = if (slot == THEMES) List(10) { TaskType.T6 } else listOf(
+                    TaskType.T1, TaskType.T2, TaskType.T4, TaskType.T7, TaskType.T6,
+                    TaskType.T5, TaskType.T9, TaskType.T3, TaskType.T8,
+                )
+                assertEquals(expectedTypes, campaign.levels.map { it.tasks.single().type })
+                assertTrue(campaign.stages.isEmpty())
+                val witnesses = installedWitnesses(slot)
+                assertEquals(expectedTypes.size, witnesses.length())
+                val progress = current().progressRepository
+                val extras = linkedMapOf<Int, String>()
+
+                for (level in campaign.levels) {
+                    val number = level.number
+                    val label = "${slot.campaignKey} L$number"
+                    val task = level.tasks.single()
+                    assertEquals(1, level.requiredStars)
+                    assertEquals(1, level.maxStars)
+                    val before = progress.observeCampaignProgress(slot).first()
+                    assertEquals(number, CampaignRules.frontier(campaign, before))
+                    assertFalse(CampaignRules.isUnlocked(campaign, before, number + 1))
+                    assertFalse(CampaignRules.summary(campaign, before).isMaster)
+                    val start = requireNotNull(CampaignRules.openLevel(campaign, before, number, index))
+                    val witness = witnesses.getJSONObject(number - 1)
+                    assertEquals(number, witness.getInt("number"))
+                    assertEquals(level.word, witness.getString("source"))
+                    val words = witness.getJSONArray("words").strings()
+                    extras[number] = start.game.allWords.first { it !in words && it != level.word }
+
+                    val hint = requireNotNull(progress.requestCampaignHint(
+                        campaign, number, 0, index, context.wordRepository.hintWordData(start.game.allWords), slot,
+                    ))
+                    assertEquals(label, HintStatus.SHOWN, hint.status)
+                    assertEquals(level.initialHintBudget, HintRules.budget(start).remaining)
+                    val target = requireNotNull(hint.state.hints.ladder.target)
+                    assertEquals(task.id, target.taskId)
+                    assertEquals(task.type, target.taskType)
+                    assertTrue(label, target.word in start.game.allWords)
+                    assertTrue(target.word !in level.excludedHintTargets)
+                    val hintedAnswer = TaskRules.submit(start, target.word, campaign.countMinLength, index)
+                    assertEquals(AnswerResult.CORRECT, hintedAnswer.result)
+                    assertEquals(1, hintedAnswer.evaluation.progress.single().current)
+                    assertTrue(hint.state.hints.ladder.revealedPositions.isNotEmpty())
+                    val cost = if (task is CampaignTask.T4) 0 else 1
+                    assertEquals(cost, HintRules.budget(hint.state).spent)
+                    if (task is CampaignTask.T4) {
+                        assertTrue(target.word in task.targets)
+                        assertTrue(task.targets.all { context.riddlesRepository.textFor(it).isNotBlank() })
+                        val second = requireNotNull(progress.requestCampaignHint(campaign, number, 1, index, slot = slot))
+                        assertEquals(HintStatus.SHOWN, second.status)
+                        assertEquals(1, HintRules.budget(second.state).spent)
+                    }
+                    assertEquals(before.highestUnlockedLevel, progress.observeCampaignProgress(slot).first().highestUnlockedLevel)
+                    val source = progress.submitCampaignAnswerWithTransitions(campaign, number, level.word, index, slot = slot)
+                    assertEquals(label, AnswerResult.SAME_AS_SOURCE, source.submission.result)
+
+                    for ((position, word) in words.withIndex()) {
+                        val update = progress.submitCampaignAnswerWithTransitions(campaign, number, word, index, slot = slot)
+                        val passed = position == words.lastIndex
+                        assertEquals("$label: $word", AnswerResult.CORRECT, update.submission.result)
+                        assertEquals(label, passed, update.levelPassedNow)
+                        assertEquals(label, passed && number < campaign.levels.size, update.openedNextLevel)
+                        assertEquals(label, passed && number == campaign.levels.size, update.reachedFinale)
+                        assertEquals(if (passed) setOf(task.id) else emptySet<String>(), update.levelProgress.completedTaskIds)
+                    }
+                    val saved = progress.observeCampaignProgress(slot).first()
+                    assertEquals(1, CampaignRules.stars(level, saved))
+                    val levelProgress = saved.levels.getValue(level.word)
+                    assertEquals(words, levelProgress.found)
+                    assertTrue(levelProgress.hasPaidHints)
+                    assertFalse(LevelAchievement.NO_HINTS in levelProgress.achievements)
+                }
+
+                val pending = progress.observeCampaignProgress(slot).first()
+                val summary = CampaignRules.summary(campaign, pending)
+                assertEquals(expectedTypes.size, summary.stars)
+                assertEquals(expectedTypes.size, summary.passedLevels)
+                assertTrue(summary.isMaster)
+                assertTrue(pending.finaleReached)
+                assertFalse(pending.finaleShown)
+                restart()
+                assertEquals(slot, current().selectedSlot())
+                val reopened = current().progressRepository
+                assertEquals(pending, reopened.observeCampaignProgress(slot).first())
+                assertTrue(reopened.consumeCampaignFinaleDialog(slot))
+                assertFalse(reopened.consumeCampaignFinaleDialog(slot))
+                for ((number, word) in extras) {
+                    val extra = reopened.submitCampaignAnswerWithTransitions(campaign, number, word, index, slot = slot)
+                    assertEquals(AnswerResult.CORRECT, extra.submission.result)
+                    assertTrue(word in extra.levelProgress.found)
+                    assertFalse(extra.levelPassedNow)
+                    assertFalse(extra.openedNextLevel)
+                    assertFalse(extra.reachedFinale)
+                }
+                val complete = reopened.observeCampaignProgress(slot).first()
+                assertEquals(summary.copy(foundWords = summary.foundWords + extras.size),
+                    CampaignRules.summary(campaign, complete))
+                finished[slot] = complete
+                for ((other, snapshot) in finished) {
+                    assertEquals(snapshot, reopened.observeCampaignProgress(other).first())
+                }
+            }
+            current().progressRepository.resetCampaignProgress(TRIALS)
+            restart()
+            assertEquals(TRIALS, current().selectedSlot())
+            val repository = current().progressRepository
+            assertTrue(repository.observeCampaignProgress(TRIALS).first().levels.isEmpty())
+            assertEquals(finished.getValue(THEMES), repository.observeCampaignProgress(THEMES).first())
+        }
+    }
+
+    @Test fun threePreExtensionSnapshotsKeepTheirOwnWordsStarsHintsAwardsAndGroups() = runTest {
+        val originalSlots = linkedMapOf(
+            SHORT to "campaignProgressV2.short10",
+            NORMAL to "campaignProgressV2",
+            LONG to "campaignProgressV2.long20",
+        )
+        val data = JSONObject()
+        fun putPreference(key: String, type: String, value: Any) {
+            data.put(key, JSONObject().put("type", type).put("value", value))
+        }
+
+        withInstalledProgress(prepare = { app, file ->
+            for ((slot, key) in originalSlots) {
+                val campaign = app.campaignRegistry.context(slot.campaignKey).campaign
+                val level = campaign.levels.first()
+                val words = installedWitnesses(slot).getJSONObject(0).getJSONArray("words")
+                val savedLevel = JSONObject().put("found", words)
+                    .put("completedTaskIds", JSONArray(listOf(level.tasks.single().id)))
+                    .put("hints", JSONObject().put("shownSteps", 1).put("paidUnits", 1))
+                    .put("achievements", JSONArray(listOf("STRAIGHT_A", "NO_HINTS")))
+                val raw = JSONObject().put("version", 2)
+                    .put("campaignId", CampaignIdentity.of(campaign))
+                    .put("highestUnlockedLevel", 2).put("lastVisitedLevel", 2)
+                    .put("levels", JSONObject().put(level.word, savedLevel)).toString()
+                putPreference(key, "string", raw)
+                putPreference(key.replace("ProgressV2", "ProgressV2Archive"), "string", raw)
+                putPreference("collapsedFoundGroupsV1.${slot.campaignKey}.${level.word}", "stringSet",
+                    JSONArray(listOf(words.getString(0).length.toString())))
+            }
+            putPreference("activeCampaignKeyV1", "string", LONG.campaignKey)
+            file.writeText(JSONObject().put("schema", 1).put("values", data).toString())
+        }) { current, restart, file ->
+            assertEquals(LONG, current().selectedSlot())
+            val snapshots = originalSlots.keys.associateWith { slot ->
+                current().campaignSelection.select(slot.campaignKey)
+                assertEquals(slot, current().selectedSlot())
+                val campaign = current().campaignRegistry.context(slot.campaignKey).campaign
+                val level = campaign.levels.first()
+                val words = installedWitnesses(slot).getJSONObject(0).getJSONArray("words").strings()
+                val saved = current().progressRepository.observeCampaignSnapshot(campaign, slot, level.word).first()
+                assertEquals(words, saved.progress.levels.getValue(level.word).found)
+                assertEquals(1, CampaignRules.stars(level, saved.progress))
+                assertEquals(2, saved.progress.highestUnlockedLevel)
+                assertEquals(2, saved.progress.lastVisitedLevel)
+                assertEquals(setOf(words.first().length), saved.collapsedFoundLengths)
+                val savedLevel = saved.progress.levels.getValue(level.word)
+                assertEquals(1, savedLevel.hints.shownSteps)
+                assertEquals(1, savedLevel.hints.paidUnits)
+                assertTrue(savedLevel.hasPaidHints)
+                assertTrue(savedLevel.achievements.containsAll(listOf(LevelAchievement.STRAIGHT_A, LevelAchievement.NO_HINTS)))
+                val statistics = CampaignStatisticsAssembler.assemble(campaign, saved.progress, current().wordRepository.requireIndex())
+                assertTrue(LevelAchievement.NO_HINTS in statistics.levels.first().achievements)
+                assertFalse(LevelAchievement.STRAIGHT_A in statistics.levels.first().achievements)
+                saved
+            }
+            for (slot in listOf(THEMES, TRIALS)) {
+                current().campaignSelection.select(slot.campaignKey)
+                assertEquals(slot, current().selectedSlot())
+                val campaign = current().campaignRegistry.context(slot.campaignKey).campaign
+                val progress = current().progressRepository
+                assertTrue(progress.observeCampaignProgress(slot).first().levels.isEmpty())
+                val answer = installedWitnesses(slot).getJSONObject(0).getJSONArray("words").getString(0)
+                assertEquals(AnswerResult.CORRECT,
+                    progress.submitCampaignAnswer(campaign, 1, answer, current().wordRepository.requireIndex(), slot = slot).result)
+            }
+            current().progressRepository.resetCampaignProgress(TRIALS)
+            restart()
+            assertEquals(TRIALS, current().selectedSlot())
+            assertTrue(current().progressRepository.observeCampaignProgress(TRIALS).first().levels.isEmpty())
+            assertTrue(current().progressRepository.observeCampaignProgress(THEMES).first().levels.isNotEmpty())
+            for ((slot, before) in snapshots) {
+                current().campaignSelection.select(slot.campaignKey)
+                assertEquals(slot, current().selectedSlot())
+                val campaign = current().campaignRegistry.context(slot.campaignKey).campaign
+                assertEquals(before, current().progressRepository.observeCampaignSnapshot(
+                    campaign, slot, campaign.levels.first().word,
+                ).first())
+            }
+            val saved = file.inputStream().use { PreferencesSerializer.readFrom(it) }
+            for (key in originalSlots.values) {
+                val archive = key.replace("ProgressV2", "ProgressV2Archive")
+                assertEquals(data.getJSONObject(archive).getString("value"), saved[stringPreferencesKey(archive)])
+            }
+        }
+    }
+
+    private suspend fun withInstalledProgress(
+        prepare: suspend (AppContainer, File) -> Unit = { _, _ -> },
+        run: suspend (() -> AppContainer, suspend () -> Unit, File) -> Unit,
+    ) {
+        val target = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = temporaryFolder.newFolder().resolve("progress.json")
+        var app = AppContainer(target, progressFile = { file })
+        suspend fun close() {
+            app.awaitSaved()
+            app.applicationScope.coroutineContext.job.cancelAndJoin()
+        }
+        try {
+            prepare(app, file)
+            run({ app }, {
+                close()
+                app = AppContainer(target, progressFile = { file })
+            }, file)
+        } finally {
+            close()
+        }
+    }
+
+    private suspend fun AppContainer.selectedSlot(): CampaignProgressSlot {
+        val selection = campaignSelection.state.first { !it.busy }
+        check(selection.error == null) { selection.error.toString() }
+        return requireNotNull(selection.session).context.progressSlot
+    }
+
+    private fun installedWitnesses(slot: CampaignProgressSlot): JSONArray =
+        JSONArray(InstrumentationRegistry.getInstrumentation().context.assets.open("witness_${slot.campaignKey}.json")
+            .bufferedReader().use { it.readText() })
+
+    private fun JSONArray.strings() = List(length(), ::getString)
 
     @Test fun installedAssetsAndProgressSurviveReopeningTheSameVersion() = runTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

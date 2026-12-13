@@ -41,6 +41,7 @@ import org.junit.rules.TemporaryFolder
 class CampaignSelectionCoordinatorTest {
     @get:Rule val temporary = TemporaryFolder()
     private val selectionKey = stringPreferencesKey("activeCampaignKeyV1")
+    private val currentCatalogOrder = listOf("short10", "normal15", "long20", "themes10", "trials9")
 
     @Test fun rapidRequestsWaitForOldOperationAndPublishOnlyAfterDurableSelection() = runTest {
         val file = progressFile()
@@ -73,8 +74,7 @@ class CampaignSelectionCoordinatorTest {
             val releaseOldOperation = CompletableDeferred<Unit>()
             assertEquals(NORMAL, original.context.progressSlot)
             assertNull(store.data.first()[selectionKey])
-            assertEquals(listOf(SHORT, NORMAL, LONG).map { it.campaignKey },
-                coordinator.state.value.installed.map { it.key })
+            assertEquals(currentCatalogOrder, coordinator.state.value.installed.map { it.key })
             checkNotNull(coordinator.tryStartOperation(original, scope) {
                 releaseOldOperation.await()
                 progress.markCampaignExplanationSeen(TaskType.T1, original.context.progressSlot)
@@ -275,7 +275,7 @@ class CampaignSelectionCoordinatorTest {
             val coordinator = CampaignSelectionCoordinator(scope, registry, progress)
             val failed = coordinator.idle()
             assertNull(failed.session)
-            assertEquals(3, failed.installed.size)
+            assertEquals(currentCatalogOrder, failed.installed.map { it.key })
             assertEquals(CampaignSelectionError(R.string.campaign_selection_unknown_saved, "unknown"), failed.error)
             coordinator.retry()
             assertEquals(failed, coordinator.idle())
@@ -331,8 +331,7 @@ class CampaignSelectionCoordinatorTest {
                 assertSame(initial.session, refused.session)
                 assertEquals(R.string.campaign_selection_unavailable, refused.error?.message)
             } else {
-                assertEquals(setOf(SHORT, NORMAL, LONG).map { it.campaignKey }.toSet(),
-                    initial.installed.map { it.key }.toSet())
+                assertEquals(currentCatalogOrder, initial.installed.map { it.key })
                 coordinator.select(LONG.campaignKey)
                 assertEquals(LONG, coordinator.idle().session?.context?.progressSlot)
             }

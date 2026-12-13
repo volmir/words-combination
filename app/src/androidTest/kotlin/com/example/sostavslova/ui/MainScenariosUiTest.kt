@@ -251,4 +251,22 @@ class MainScenariosUiTest {
         }
     }
 
+    @Test fun installedSingleTaskMapsAndGamesShowNoStageOrExtraTask() {
+        for ((key, levels, task) in listOf(Triple("themes10", 10, "t6"), Triple("trials9", 9, "t1"))) {
+            compose.onNodeWithTag("app_menu").performClick()
+            compose.onNodeWithTag("drawer_campaign_$key").performScrollTo().performClick()
+            val map = hasTestTag("levels_progress") and hasText("Звёзд 0 из $levels · пройдено 0 из $levels")
+            compose.waitUntil(10_000) { compose.onAllNodes(map).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("levels_stage_1").assertDoesNotExist()
+            compose.onNodeWithTag("level_card_1").performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("level_task_$task").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("level_header").performScrollTo().assertTextEquals("Уровень 1 из $levels")
+            compose.onNodeWithTag("game_tasks_summary").assertTextEquals(string(R.string.game_tasks_summary, 0, 1))
+            compose.onNodeWithTag("level_task_$task").performScrollTo().assertIsDisplayed()
+            if (task == "t6") compose.onNodeWithTag("level_task_t1").assertDoesNotExist()
+            compose.onNodeWithContentDescription(string(R.string.back_to_levels)).performClick()
+            compose.waitUntil(10_000) { compose.onAllNodes(map).fetchSemanticsNodes().isNotEmpty() }
+        }
+    }
+
 }

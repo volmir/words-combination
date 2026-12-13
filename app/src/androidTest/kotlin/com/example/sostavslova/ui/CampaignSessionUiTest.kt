@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -211,12 +212,13 @@ class CampaignSessionUiTest {
         compose.onAllNodes(longRulesRow and hasText("20")).assertCountEquals(2)
     }
 
-    @Test fun campaignsRemainReachableInDarkThemeAtLargeFontAndSmallSize() = runTest {
+    @Test fun campaignsRemainReachableInBothThemesAtLargeFontAndSmallSize() = runTest {
         val fixture = Fixture(shortLevels = 10, normalLevels = 15)
         fixture.idle()
+        val nightMode = mutableStateOf(Configuration.UI_MODE_NIGHT_NO)
         compose.setContent {
             val configuration = Configuration(LocalConfiguration.current).apply {
-                uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_YES
+                uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or nightMode.value
             }
             CompositionLocalProvider(
                 LocalDensity provides Density(LocalDensity.current.density, 2f),
@@ -230,20 +232,23 @@ class CampaignSessionUiTest {
         awaitTag("level_card_1")
         compose.dismissWelcomeIfShown()
         compose.onNodeWithTag("app_menu").performClick()
-        for (key in listOf("short10", "normal15", "long20", "themes10", "trials9")) {
-            val rowTag = "drawer_campaign_$key"
-            compose.onNodeWithTag(rowTag).performScrollTo().assertIsDisplayed().assertIsEnabled()
-            val textNodes = compose.onAllNodes(
-                hasAnyAncestor(hasTestTag(rowTag)) and
-                    SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),
-                useUnmergedTree = true,
-            )
-            textNodes.assertCountEquals(2)
-            for (index in 0..1) {
-                textNodes[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { readLayout ->
-                    val layouts = mutableListOf<TextLayoutResult>()
-                    assertTrue(readLayout(layouts))
-                    layouts.forEach { assertTextLayoutFits(it, rowTag) }
+        for (mode in listOf(Configuration.UI_MODE_NIGHT_NO, Configuration.UI_MODE_NIGHT_YES)) {
+            compose.runOnIdle { nightMode.value = mode }
+            for (key in listOf("short10", "normal15", "long20", "themes10", "trials9")) {
+                val rowTag = "drawer_campaign_$key"
+                compose.onNodeWithTag(rowTag).performScrollTo().assertIsDisplayed().assertIsEnabled()
+                val textNodes = compose.onAllNodes(
+                    hasAnyAncestor(hasTestTag(rowTag)) and
+                        SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult),
+                    useUnmergedTree = true,
+                )
+                textNodes.assertCountEquals(2)
+                for (index in 0..1) {
+                    textNodes[index].performSemanticsAction(SemanticsActions.GetTextLayoutResult) { readLayout ->
+                        val layouts = mutableListOf<TextLayoutResult>()
+                        assertTrue(readLayout(layouts))
+                        layouts.forEach { assertTextLayoutFits(it, "$rowTag, uiMode $mode") }
+                    }
                 }
             }
         }
