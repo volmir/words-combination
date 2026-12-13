@@ -254,7 +254,12 @@ fun AboutScreen(campaigns: List<CampaignDescriptor> = emptyList()) {
 
             val description = stringResource(R.string.about_description)
             val summary = if (campaigns.isNotEmpty()) {
-                stringResource(R.string.about_campaigns_summary, campaigns.size, campaigns.sumOf { it.levelCount })
+                stringResource(
+                    R.string.about_campaigns_summary,
+                    campaigns.size,
+                    campaigns.sumOf { it.levelCount },
+                    campaigns.sumOf { it.maxStars },
+                )
             } else {
                 null
             }

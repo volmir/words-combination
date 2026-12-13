@@ -231,6 +231,10 @@ class RulesScreenTest {
         }
         compose.onNodeWithText(context.getString(R.string.rules_campaigns_length))
             .performScrollTo().assertIsDisplayed()
+            .assertTextContains("Короткая, Обычная и Длинная — классические кампании", substring = true)
+            .assertTextContains("В «Путешествии по темам» у каждого уровня своя тема", substring = true)
+            .assertTextContains("В «Девяти испытаниях» на каждом уровне одно задание", substring = true)
+            .assertTextContains("Прогресс сохраняется отдельно", substring = true)
         compose.onNodeWithTag("rules_item_1").performScrollTo()
             .assertTextContains("учитываются в общей статистике", substring = true)
     }

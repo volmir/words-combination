@@ -29,6 +29,7 @@
 | `new_campaigns/FINAL.md` | окончательный кандидат двух кампаний, проверки NC-08 и инструкция согласования | — |
 | `new_campaigns/NC-10.md` | действует, интеграция двух кампаний из согласования NC-09 | — |
 | `new_campaigns/NC-11.md` | регрессия пяти кампаний, Android и совместимость сохранений | — |
+| `new_campaigns/NC-12.md` | функциональная приёмка пяти кампаний и ссылки на черновики описаний следующего выпуска ru-RU/en-US | — |
 | `new_campaigns/final/PLAYTEST.md` | карточки девятнадцати уровней для ручной пробы | — |
 | `new_campaigns/LOCAL_CHECKS.md` | краткая инструкция локальных проверок и ручной приёмки кампаний | — |
 | `release_preparation/REL2-UI01.md` | проверка первого запуска и восстановления кампании | — |
@@ -36,7 +37,7 @@
 | `release_preparation/REL2-UI03.md` | достижения на игровом экране и проверка на Android | — |
 | `release_preparation/REL2-DOC01.md` | сверка справки, документации и Fastlane с BAL-P02 | — |
 | `release_preparation/REL2-VER01.md` | проверка версии 1.2.0 и релизных текстов | — |
-| `release_preparation/REL2-QA04.md` | текущая приёмка 1.2.0 (8) после REL2-UI05–UI10, кадры Fastlane 1–2, проверки и ограничения выпуска | — |
+| `release_preparation/REL2-QA04.md` | история (приёмка 1.2.0 (8) после REL2-UI05–UI10 и кадры Fastlane 1–2) | `new_campaigns/NC-12.md` (рабочая сборка) |
 | `release_preparation/REL2-UI11.md` | справка зачёта слов и точность пояснений | — |
 | `release_preparation/REL2-UI12.md` | акцент на вводимом слове в обоих режимах поля | — |
 | `release_preparation/REL2-UI13.md` | типографика и приглушённый цвет пустых групп найденных слов | — |
@@ -51,8 +52,8 @@
 | `release_preparation/REL2-QA02.md` | история приёмки достижений и репетиции обновления на API 36 | `release_preparation/REL2-QA04.md` (текущая приёмка и кадры 1–2) |
 | `release_preparation/REL2-MEDIA01.md` | история (первая съёмка Fastlane для 1.2.0, кадры 3–5 действуют) | `release_preparation/REL2-QA04.md` (кадры 1–2) |
 | `release_preparation/FDROID_UPDATE_1_2_0.md` | проверка MR !58000 и черновик обновления до 1.2.0 | — |
-| `release_preparation/RELEASE_NOTES_1_2_0.md` | заметки для будущего выпуска GitHub | — |
-| `release_preparation/RELEASE_READINESS_1_2_0.md` | итоговая регрессия и условия публикации 1.2.0 | — |
+| `release_preparation/RELEASE_NOTES_1_2_0.md` | история (заметки к выпуску 1.2.0) | — |
+| `release_preparation/RELEASE_READINESS_1_2_0.md` | история (итоговая регрессия и условия публикации 1.2.0) | — |
 | `campaign_balance/BAL-P02.md` | действует (неизменная основа трёх кампаний в пакете NC-10) | — |
 | `multi_campaign/INSTALLED.md` | история (установка MC-I02) | `campaign_balance/BAL-P02.md` |
 | `campaign_balance/BAL-A01.md` | аудит установленного базиса 45 уровней, таблица и SHA | — |
