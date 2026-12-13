@@ -1,0 +1,58 @@
+{
+  "campaign": {
+    "version": 2,
+    "countMinLength": 4,
+    "stages": [],
+    "maxStars": 9,
+    "levels": [
+      {"number": 1, "word": "картотека", "initialHintBudget": 4, "requiredStars": 1,
+       "tasks": [{"type": "T6", "id": "l1-t6", "category": "animals", "n": 2, "words": ["кот", "крот", "рак"]}]},
+      {"number": 2, "word": "электрокарта", "initialHintBudget": 3, "requiredStars": 1,
+       "tasks": [{"type": "T2", "id": "l2-t2", "letter": "к", "n": 2}]},
+      {"number": 3, "word": "паровозик", "initialHintBudget": 4, "requiredStars": 1,
+       "tasks": [{"type": "T3", "id": "l3-t3", "minLength": 6, "hintTarget": "повозка", "excludedWords": ["паровоз"]}]},
+      {"number": 4, "word": "водопровод", "initialHintBudget": 5, "requiredStars": 1,
+       "tasks": [{"type": "T4", "id": "l4-t4", "targets": ["подвод", "провод"]}]},
+      {"number": 5, "word": "самолетчик", "initialHintBudget": 4, "requiredStars": 1,
+       "tasks": [{"type": "T5", "id": "l5-t5", "ending": "ик", "minLength": 5, "n": 2}]},
+      {"number": 6, "word": "телескоп", "initialHintBudget": 4, "requiredStars": 1,
+       "tasks": [{"type": "T1", "id": "l6-t1", "n": 2}]},
+      {"number": 7, "word": "виноград", "initialHintBudget": 4, "requiredStars": 1,
+       "tasks": [{"type": "T7", "id": "l7-t7", "letter": "д", "n": 2}]},
+      {"number": 8, "word": "планетарий", "initialHintBudget": 3, "requiredStars": 1,
+       "tasks": [{"type": "T8", "id": "l8-t8", "minLength": 6, "n": 2}]},
+      {"number": 9, "word": "марионетка", "initialHintBudget": 4, "requiredStars": 1,
+       "tasks": [{"type": "T9", "id": "l9-t9", "n": 3}]}
+    ],
+    "introductions": [
+      {"type": "T6", "taskId": "l1-t6", "levelNumber": 1},
+      {"type": "T2", "taskId": "l2-t2", "levelNumber": 2},
+      {"type": "T3", "taskId": "l3-t3", "levelNumber": 3},
+      {"type": "T4", "taskId": "l4-t4", "levelNumber": 4},
+      {"type": "T5", "taskId": "l5-t5", "levelNumber": 5},
+      {"type": "T1", "taskId": "l6-t1", "levelNumber": 6},
+      {"type": "T7", "taskId": "l7-t7", "levelNumber": 7},
+      {"type": "T8", "taskId": "l8-t8", "levelNumber": 8},
+      {"type": "T9", "taskId": "l9-t9", "levelNumber": 9}
+    ]
+  },
+  "dictionary": [
+    "ар", "виноград", "вода", "водопровод", "вор", "до", "дрова", "зоопарк",
+    "карта", "картотека", "кот", "крокет", "крот", "ластик", "летчик", "марионетка",
+    "мостик", "палитра", "пар", "паровоз", "паровозик", "планер", "планета", "планетарий",
+    "повозка", "подвод", "полет", "провод", "рак", "ре", "ров", "рок", "рот",
+    "самолет", "самолетчик", "сотик", "стоик", "стол", "телескоп", "телик", "ток", "торт", "электрокарта"
+  ],
+  "riddleAsset": {"license":"CC0-1.0","riddles":{"подвод":"Загадка для проверки первой цели.","провод":"Загадка для проверки второй цели."},"schema":"owned-riddles","version":1},
+  "routes": [
+    {"words": ["ар", "ре", "ток", "рок", "рот", "кот", "крот"], "counts": [0, 0, 0, 0, 0, 1, 2]},
+    {"words": ["кот", "крокет", "крот"], "counts": [0, 1, 2]},
+    {"words": ["паровоз", "зоопарк"], "counts": [0, 1]},
+    {"words": ["ров", "подвод", "провод"], "counts": [0, 1, 2]},
+    {"words": ["самолет", "летчик", "ластик"], "counts": [0, 1, 2]},
+    {"words": ["кот", "полет", "стол"], "counts": [0, 1, 2]},
+    {"words": ["до", "вор", "вода", "дрова"], "counts": [0, 0, 1, 2]},
+    {"words": ["пар", "планета", "палитра"], "counts": [0, 1, 2]},
+    {"words": ["ар", "кот", "крот", "рак", "ток"], "counts": [0, 1, 1, 2, 3]}
+  ]
+}

@@ -31,6 +31,8 @@ BAL_DECISION = BAL_REVIEW / 'BAL-P02.quality-decision.json'
 BAL_PAYLOAD_SHA256 = 'e9e7d49e7c9a0e8b280b3d5294a801eab6439dd8982556410f3dd9856680cfdd'
 BAL_DECISION_SHA256 = 'b10923fb321f4922229126377fc4e3aa7913ba674eae54d0845b5816f5285020'
 BAL_CHECKSUMS_SHA256 = 'da59f1786493024c6773b1724af283bbd31adc252b2359baa6068fa4a714e323'
+BAL_WORD_INDEX_SHA256 = '148e2228a9ff658244a77663e8084515dd6bc1dfa06f147ee5ce0ad0dc61898a'
+TECH_04_WORD_INDEX_SHA256 = '9fbdb6b1be13fadeadbcd4d8c102bb47d554b643ab78d08dddcfeadff1530b90'
 MC_I02_MANIFEST_SHA256 = 'b8fd02f0bad525f83a9cad620eed7843c488ab686503d9d5a5cd5733f7b37882'
 MC_I02_CHECKSUMS_SHA256 = '4baf653c3c4b9395f540781b58263e61040ea98b7ab6695b4c7ecc2088023814'
 IDS = tuple(rights.CAMPAIGN_FILES)
@@ -346,12 +348,18 @@ def verify_reports(context, key, item):
     )
     actual_inputs = quality['inputs'].copy()
     processors = actual_inputs.pop('processors', None)
+    expected_processors = runtime_processors()
+    # TECH-04 changed only the WordIndex comment. The BAL-P02 decision pins the original reports.
+    if (context.decision_sha256 == BAL_DECISION_SHA256
+            and expected_processors['WordIndex.kt'] == TECH_04_WORD_INDEX_SHA256
+            and isinstance(processors, dict) and processors.get('WordIndex.kt') == BAL_WORD_INDEX_SHA256):
+        expected_processors['WordIndex.kt'] = BAL_WORD_INDEX_SHA256
     model = quality['config']
     expected_config = dict(config, max_stars=entry['max_stars'],
                            profile=dict(config['profile'], max_stars=entry['max_stars']),
                            knowledge=dict(config['knowledge'], pool='familiar_dictionary_headwords_3plus'))
     if (quality['runtime_valid'] is not True or not exact(quality['validation'], audit)
-            or not exact(actual_inputs, model_inputs) or not exact(processors, runtime_processors())
+            or not exact(actual_inputs, model_inputs) or not exact(processors, expected_processors)
             or not exact(quality['campaign'], campaign)
             or not exact({field: value for field, value in model.items() if field != 'runtime_player'},
                          expected_config)):

@@ -25,10 +25,16 @@ import com.example.sostavslova.core.CampaignProgress
 import com.example.sostavslova.core.CampaignRules
 import com.example.sostavslova.core.HintRules
 import com.example.sostavslova.core.HintStage
+import com.example.sostavslova.core.LevelAchievement
 import com.example.sostavslova.core.TaskType
 import com.example.sostavslova.data.CampaignJson
+import com.example.sostavslova.data.CampaignProgressSlot
+import com.example.sostavslova.data.JsonRiddlesRepository
+import com.example.sostavslova.data.WordRepository
+import com.example.sostavslova.data.sha256
 import com.example.sostavslova.di.AppContainer
 import com.example.sostavslova.di.LocalAppContainer
+import com.example.sostavslova.nav.Destination
 import com.example.sostavslova.nav.WordsNavHost
 import com.example.sostavslova.ui.WordsApp
 import com.example.sostavslova.ui.dismissWelcomeIfShown
@@ -47,6 +53,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.json.JSONObject
 
 @RunWith(AndroidJUnit4::class)
 class CampaignJourneyUiTest {
@@ -60,10 +67,15 @@ class CampaignJourneyUiTest {
     private lateinit var nav: NavHostController
     private lateinit var back: OnBackPressedDispatcher
     private lateinit var activity: Activity
+    private lateinit var createContainer: (File) -> AppContainer
 
-    private fun begin(fullApp: Boolean = false) {
+    private fun begin(
+        fullApp: Boolean = false,
+        factory: (File) -> AppContainer = { QaCampaign.container(it) },
+    ) {
         file = File(temporary.root, "qa.json")
-        container = QaCampaign.container(file).also { containers.add(it) }
+        createContainer = factory
+        container = createContainer(file).also { containers.add(it) }
         mounted.value = container
         compose.setContent {
             mounted.value?.let { current -> key(current) {
@@ -149,16 +161,132 @@ class CampaignJourneyUiTest {
         input.performTextReplacement(word)
         input.performImeAction()
     }
-    private suspend fun restart() {
+    private suspend fun restart(visibleLevel: Int = 1) {
         val old = container
         compose.runOnIdle { mounted.value = null; owners.forEach { it.viewModelStore.clear() } }
         compose.waitForIdle()
         old.closeQa()
-        container = QaCampaign.container(file).also { containers.add(it) }
+        container = createContainer(file).also { containers.add(it) }
         assertNotSame(old.progressRepository, container.progressRepository)
         compose.runOnIdle { mounted.value = container }
-        awaitTag("level_card_1")
+        awaitTag("level_card_$visibleLevel")
         compose.dismissWelcomeIfShown()
+    }
+
+    @Test fun singleTaskLevelsWithoutStagesPersistAndReachMaster() = runTest {
+        val fixture = InstrumentationRegistry.getInstrumentation().context.assets
+            .open("nc01-single-task.json").bufferedReader().use { JSONObject(it.readText()) }
+        val json = fixture.getJSONObject("campaign").toString()
+        val dictionary = fixture.getJSONArray("dictionary")
+        val words = (0 until dictionary.length()).map(dictionary::getString).sorted().joinToString("\n")
+        val campaign = CampaignJson.decode(json, requireInitialHintBudget = true)
+        val routes = fixture.getJSONArray("routes")
+        val riddleBytes = (fixture.getJSONObject("riddleAsset").toString() + "\n").encodeToByteArray()
+        begin { file ->
+            val riddles = JsonRiddlesRepository({ riddleBytes }, { campaign }, sha256(riddleBytes))
+            QaCampaign.container(file, WordRepository({ words }), json, riddles)
+        }
+
+        assertEquals(9, campaign.levels.size)
+        assertTrue(campaign.stages.isEmpty())
+        compose.onNodeWithTag("levels_stage_1").assertDoesNotExist()
+        compose.onNodeWithTag("level_card_2").assert(hasContentDescription("Уровень недоступен"))
+        var found = 0
+        for ((position, level) in campaign.levels.withIndex()) {
+            val task = level.tasks.single()
+            val last = position == campaign.levels.lastIndex
+            open(level.number)
+            compose.onNodeWithTag("level_header").assertTextEquals("Уровень ${level.number} из 9")
+            compose.onNodeWithTag("level_task_${task.type.name.lowercase()}").performScrollTo().assertIsDisplayed()
+            if (task.type != TaskType.T1) compose.onNodeWithTag("level_task_t1").assertDoesNotExist()
+            compose.onNodeWithTag("game_tasks_summary").assertTextEquals("Задания · 0 из 1")
+            compose.onNodeWithTag("game_hint_task_change").assertDoesNotExist()
+            if (task.type == TaskType.T4) {
+                compose.onNodeWithText("Загадка для проверки первой цели.").performScrollTo().assertIsDisplayed()
+                compose.onNodeWithText("Загадка для проверки второй цели.").assertExists()
+            }
+            if (position == 0) {
+                compose.onNodeWithTag("game_hint_remaining").assertTextEquals("Запас: 4")
+                compose.onNodeWithTag("game_hint_button").performScrollTo().performClick()
+                awaitTag("game_hint_pattern")
+                val purchased = saved()
+                assertEquals(task.id, purchased.levels.getValue(level.word).hints.ladder.target?.taskId)
+                assertEquals("крот", purchased.levels.getValue(level.word).hints.ladder.target?.word)
+                assertEquals(1, purchased.levels.getValue(level.word).hints.paidUnits)
+                restart()
+                assertEquals(purchased, saved())
+                open(1, explanationExpected = false)
+                compose.onNodeWithTag("game_hint_pattern").performScrollTo().assertIsDisplayed()
+                compose.onNodeWithTag("game_hint_remaining").assertTextEquals("Запас: 3")
+            }
+            val answers = routes.getJSONObject(position).getJSONArray("words")
+            for (step in 0 until answers.length()) {
+                val word = answers.getString(step)
+                found++
+                if (last && step == answers.length() - 1) {
+                    enter(word)
+                    awaitTag("level_finale_dialog")
+                    compose.onNodeWithText("Звёзды: 9 из 9").assertExists()
+                    compose.onNodeWithText("Продолжить поиск слов").performScrollTo().performClick()
+                    compose.waitUntil(10_000) {
+                        runCatching { compose.gameKeyboardInput().assertIsEnabled() }.isSuccess
+                    }
+                } else {
+                    answer(word, found)
+                }
+                if (step < answers.length() - 1) {
+                    compose.onNodeWithTag("game_tasks_summary").assertTextEquals("Задания · 0 из 1")
+                    assertEquals(level.number, saved().highestUnlockedLevel)
+                }
+                if (position == 0 && step in 4..5) {
+                    compose.onNodeWithTag("game_hint_remaining").assertTextEquals("Запас: ${step - 1}")
+                }
+            }
+            compose.onNodeWithTag("game_tasks_summary").assertTextEquals("Задания · 1 из 1")
+            val progress = saved()
+            val levelProgress = progress.levels.getValue(level.word)
+            assertEquals(setOf(task.id), levelProgress.completedTaskIds)
+            assertEquals(last, progress.finaleReached)
+            assertEquals(last, CampaignRules.summary(campaign, progress).isMaster)
+            assertEquals(position != 0, LevelAchievement.NO_HINTS in levelProgress.achievements)
+            if (last) {
+                assertTrue(progress.finaleShown)
+                answer("карта", ++found)
+                assertEquals(setOf(task.id), saved().levels.getValue(level.word).completedTaskIds)
+            } else {
+                assertEquals(level.number + 1, progress.highestUnlockedLevel)
+            }
+            if (position == 0) {
+                compose.onNodeWithTag("game_hint_button").performScrollTo().performClick()
+                awaitTag("game_hint_pattern")
+                val hint = saved().levels.getValue(level.word).hints
+                assertNull(requireNotNull(hint.ladder.target).taskId)
+                assertFalse(hint.ladder.target?.word in levelProgress.found)
+                assertEquals(2, hint.paidUnits)
+            }
+            toMap()
+        }
+
+        compose.onNodeWithTag("levels_grid").performScrollToNode(hasTestTag("levels_finale_banner"))
+        compose.onNodeWithTag("levels_finale_banner").assertTextEquals("Мастер — все звёзды собраны!")
+        val finished = saved()
+        restart(visibleLevel = 9)
+        assertEquals(finished, saved())
+        open(9, explanationExpected = false)
+        compose.onNodeWithTag("level_finale_dialog").assertDoesNotExist()
+        compose.onNodeWithTag("game_tasks_summary").assertTextEquals("Задания · 1 из 1")
+        toMap()
+        compose.runOnIdle { nav.navigate(Destination.Stats.route) }
+        awaitTag("stats_summary")
+        compose.onNodeWithTag("stats_summary").assertTextEquals("Звёзды 9/9 · Уровни 9/9")
+        compose.onNodeWithTag("stats_found_words").assertTextEquals("Всего найдено слов: $found")
+        compose.onNodeWithTag("stats_screen").performScrollToNode(hasTestTag("stats_row_9"))
+        compose.onNodeWithTag("stats_row_9").assertIsDisplayed()
+        compose.onNodeWithTag("stats_level_9", useUnmergedTree = true)
+            .assertTextContains("МАРИОНЕТКА", substring = true)
+        compose.onNodeWithTag("stats_stage_1").assertDoesNotExist()
+        assertEquals(CampaignProgress(), container.progressRepository
+            .observeCampaignProgress(CampaignProgressSlot.SHORT).first())
     }
 
     @Test fun directNextLevelKeepsAnswersStarsAndHintsAndDropsOnlyDraft() = runTest {

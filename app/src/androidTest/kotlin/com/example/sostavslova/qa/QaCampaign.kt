@@ -40,15 +40,20 @@ internal object QaCampaign {
            {"id":"count3","type":"T1","n":3}]}]}
     """.trimIndent()
 
-    fun container(file: File, words: WordRepository? = null): AppContainer =
+    fun container(
+        file: File,
+        words: WordRepository? = null,
+        campaignJson: String = json,
+        riddles: RiddlesRepository = RiddlesRepository { "Синтетическое существо для проверки игрового сценария." },
+    ): AppContainer =
         AppContainer(object : ContextWrapper(InstrumentationRegistry.getInstrumentation().targetContext) {
             override fun getApplicationContext(): Context = this
             // Новый progress получает новое время; restart того же progress сохраняет оба файла.
             override fun getFilesDir(): File = File(requireNotNull(file.parentFile), "${file.name}.files")
         },
-            readCampaign = { json },
+            readCampaign = { campaignJson },
             words = words ?: WordRepository({ this.words.joinToString("\n") }),
-            riddles = RiddlesRepository { "Синтетическое существо для проверки игрового сценария." },
+            riddles = riddles,
             progressFile = { file },
         ).also { it.random = Random(42) }
 

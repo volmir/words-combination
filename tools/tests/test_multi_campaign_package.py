@@ -307,6 +307,40 @@ class MultiCampaignPackageTest(PackageFixture):
         self.checksum()
         self.rejected('checked registry')
 
+    def test_only_bal_p02_accepts_the_exact_word_index_comment_revision(self):
+        context = package.owner_inputs(self.data, self.contract_path)
+        key = 'short10'
+        item = package.campaign_input(context, key)
+        path = self.data / package.evidence_name(key, 'quality')
+        quality = read_json(path)
+        original = quality['inputs']['processors'].copy()
+        original['WordIndex.kt'] = '148e2228a9ff658244a77663e8084515dd6bc1dfa06f147ee5ce0ad0dc61898a'
+        current = original.copy()
+        current['WordIndex.kt'] = '9fbdb6b1be13fadeadbcd4d8c102bb47d554b643ab78d08dddcfeadff1530b90'
+        quality['inputs']['processors'] = original
+        write(path, quality)
+
+        with patch('rebalance_campaign.runtime_processors', return_value=current.copy()):
+            with self.assertRaisesRegex(ValueError, 'Strict JVM quality evidence'):
+                package.verify_reports(context, key, item)
+
+        with patch.object(package, 'BAL_DECISION_SHA256', context.decision_sha256):
+            with patch('rebalance_campaign.runtime_processors', return_value=current.copy()):
+                package.verify_reports(context, key, item)
+            for name in ('WordIndex.kt', 'TaskRules.kt'):
+                with self.subTest(changed_processor=name):
+                    changed = current.copy()
+                    changed[name] = '0' * 64
+                    with patch('rebalance_campaign.runtime_processors', return_value=changed):
+                        with self.assertRaisesRegex(ValueError, 'Strict JVM quality evidence'):
+                            package.verify_reports(context, key, item)
+
+            quality['inputs']['processors']['WordIndex.kt'] = '0' * 64
+            write(path, quality)
+            with patch('rebalance_campaign.runtime_processors', return_value=current.copy()):
+                with self.assertRaisesRegex(ValueError, 'Strict JVM quality evidence'):
+                    package.verify_reports(context, key, item)
+
     def test_out_of_bounds_requires_new_exact_decision(self):
         path = self.data / 'quality_short10.json'
         quality = read_json(path)
