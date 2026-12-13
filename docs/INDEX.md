@@ -16,6 +16,7 @@
 | `INDEX.md` | действует | — |
 | `fdroiddata/FDROID_REVIEW_2026_11_25.md` | действует | — |
 | `PROJECT_STATUS.md` | действует | — |
+| `new_campaigns/TECH-02.md` | проверка совместимости сохранений с `STRAIGHT_A` | — |
 | `release_preparation/REL2-UI01.md` | проверка первого запуска и восстановления кампании | — |
 | `release_preparation/REL2-UI02.md` | таблица кампаний в правилах и проверка на Android | — |
 | `release_preparation/REL2-UI03.md` | достижения на игровом экране и проверка на Android | — |

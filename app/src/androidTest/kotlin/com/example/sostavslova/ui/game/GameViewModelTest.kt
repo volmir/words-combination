@@ -434,7 +434,7 @@ class GameViewModelTest {
         assertNull(reopened.achievementNotice)
     }
 
-    @Test fun previouslyEarnedActiveAwardStaysVisibleWhenAvailabilityChanged() = runTest {
+    @Test fun legacyAchievementStaysInSavedProgressButNeverInActiveRewards() = runTest {
         val seeded = org.json.JSONObject().put("version", 2).put("highestUnlockedLevel", 1)
         val savedLevels = org.json.JSONObject()
         savedLevels.put("картотека",
@@ -445,7 +445,8 @@ class GameViewModelTest {
                 seeded.toString()
         }
 
-        val ready = model().ready()
+        val model = model(achievementClock = TestTimeSource())
+        val ready = model.ready()
         val availability = AchievementRules.levelAvailability(requireNotNull(ready.game))
         assertFalse(LevelAchievement.GIANT in availability.achievements)
         assertEquals(setOf(LevelAchievement.GIANT), ready.earnedAchievements)
@@ -454,6 +455,28 @@ class GameViewModelTest {
         assertFalse(LevelAchievement.STRAIGHT_A in ready.earnedAchievements)
         assertFalse(LevelAchievement.STRAIGHT_A in ready.visibleAchievements)
         assertEquals(1, ready.earnedAchievements.count { it in ready.visibleAchievements })
+        assertNull(ready.achievementNotice)
+
+        val answered = model.answer("рот")
+        val newAchievements = setOf(LevelAchievement.EXPERT, LevelAchievement.COLLECTOR)
+        val activeAchievements = newAchievements + LevelAchievement.GIANT
+        assertEquals(newAchievements, requireNotNull(answered.achievementNotice).achievements)
+        assertEquals(activeAchievements, answered.earnedAchievements)
+
+        val saved = progress.observeCampaignProgress().first()
+        assertEquals(listOf("рот"), saved.levels.getValue("картотека").found)
+        assertEquals(activeAchievements + LevelAchievement.STRAIGHT_A,
+            saved.levels.getValue("картотека").achievements)
+        val statistics = CampaignStatisticsAssembler.assemble(
+            requireNotNull(levels.getCampaign()), saved, words.requireIndex())
+        assertEquals(activeAchievements.size, statistics.achievementsEarned)
+        assertEquals(activeAchievements, statistics.levels.first().achievements)
+        assertEquals(ready.visibleAchievements, statistics.levels.first().achievementsAvailable)
+
+        val reopened = model().ready()
+        assertEquals(activeAchievements, reopened.earnedAchievements)
+        assertEquals(ready.visibleAchievements, reopened.visibleAchievements)
+        assertNull(reopened.achievementNotice)
     }
 
     @Test fun campaignAnswerWithOneStarEmitsOnePluralNoticeAlongsideTheCard() = runTest {
