@@ -1,5 +1,8 @@
 # Загрузка кампании — APP-01 / SHORT15-03
 
+> **История SHORT15.** Ниже описана загрузка прежней одиночной кампании.
+> Действующий каталог и правила загрузки описаны в [SPEC.md](SPEC.md).
+
 `LevelsRepository.getCampaign()` читает `campaign.json` через `AppContainer`.
 Проверенный пакет SHORT15-02 установлен в `data/`, копируется
 `syncDictionaryAssets` в assets и упаковывается в APK. `null` остаётся только
