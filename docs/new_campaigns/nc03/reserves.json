@@ -1,0 +1,115 @@
+[
+  {
+    "replaceLevel": 3,
+    "level": {
+      "number": 3,
+      "word": "подмостки",
+      "requiredStars": 1,
+      "initialHintBudget": 4,
+      "tasks": [
+        {
+          "id": "themes10-t6-buildings",
+          "type": "T6",
+          "category": "buildings",
+          "n": 3,
+          "words": [
+            "док",
+            "дом",
+            "мост",
+            "мостик",
+            "мостки",
+            "окоп",
+            "помост",
+            "скит"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "replaceLevel": 4,
+    "level": {
+      "number": 4,
+      "word": "полустанок",
+      "requiredStars": 1,
+      "initialHintBudget": 4,
+      "tasks": [
+        {
+          "id": "themes10-t6-home",
+          "type": "T6",
+          "category": "home",
+          "n": 3,
+          "words": [
+            "лоток",
+            "окно",
+            "пол",
+            "полка",
+            "полок",
+            "солонка",
+            "стол",
+            "стопка",
+            "стул",
+            "ступа",
+            "топка"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "replaceLevel": 5,
+    "level": {
+      "number": 5,
+      "word": "долговечность",
+      "requiredStars": 1,
+      "initialHintBudget": 3,
+      "tasks": [
+        {
+          "id": "themes10-t6-time",
+          "type": "T6",
+          "category": "time",
+          "n": 3,
+          "words": [
+            "вечность",
+            "год",
+            "девон",
+            "день",
+            "лето",
+            "ночь",
+            "осень"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "replaceLevel": 8,
+    "level": {
+      "number": 8,
+      "word": "нетерпимость",
+      "requiredStars": 1,
+      "initialHintBudget": 4,
+      "tasks": [
+        {
+          "id": "themes10-t6-language",
+          "type": "T6",
+          "category": "language",
+          "n": 3,
+          "words": [
+            "метр",
+            "перенос",
+            "письмо",
+            "ритм",
+            "спор",
+            "степень",
+            "термин",
+            "тире",
+            "титр",
+            "тон",
+            "троп"
+          ]
+        }
+      ]
+    }
+  }
+]

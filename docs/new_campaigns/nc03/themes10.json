@@ -1,0 +1,274 @@
+{
+  "version": 2,
+  "countMinLength": 4,
+  "stages": [],
+  "maxStars": 10,
+  "levels": [
+    {
+      "number": 1,
+      "word": "хлебопечка",
+      "requiredStars": 1,
+      "initialHintBudget": 3,
+      "tasks": [
+        {
+          "id": "themes10-t6-body",
+          "type": "T6",
+          "category": "body",
+          "n": 2,
+          "words": [
+            "белок",
+            "бок",
+            "лоб",
+            "пах",
+            "плечо",
+            "почка",
+            "холка",
+            "челка",
+            "чело"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "word": "кинофестиваль",
+      "requiredStars": 1,
+      "initialHintBudget": 4,
+      "tasks": [
+        {
+          "id": "themes10-t6-drinks",
+          "type": "T6",
+          "category": "drinks",
+          "n": 3,
+          "words": [
+            "вино",
+            "виски",
+            "квас",
+            "кисель",
+            "кола",
+            "кофе",
+            "саке",
+            "сок",
+            "тан",
+            "текила",
+            "тоник"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "word": "благородство",
+      "requiredStars": 1,
+      "initialHintBudget": 4,
+      "tasks": [
+        {
+          "id": "themes10-t6-places",
+          "type": "T6",
+          "category": "places",
+          "n": 3,
+          "words": [
+            "бар",
+            "брод",
+            "город",
+            "двор",
+            "дорога",
+            "логово",
+            "огород",
+            "остров",
+            "острог",
+            "сад",
+            "слобода",
+            "собор",
+            "табор"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "word": "полуфабрикат",
+      "requiredStars": 1,
+      "initialHintBudget": 5,
+      "tasks": [
+        {
+          "id": "themes10-t6-utensils",
+          "type": "T6",
+          "category": "utensils",
+          "n": 2,
+          "words": [
+            "бокал",
+            "лопатка",
+            "пиала",
+            "поилка",
+            "турка",
+            "фиал"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "word": "марионетка",
+      "requiredStars": 1,
+      "initialHintBudget": 4,
+      "tasks": [
+        {
+          "id": "themes10-t6-nature",
+          "type": "T6",
+          "category": "nature",
+          "n": 3,
+          "words": [
+            "материк",
+            "море",
+            "морена",
+            "накат",
+            "океан",
+            "река",
+            "тина"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 6,
+      "word": "саундтрек",
+      "requiredStars": 1,
+      "initialHintBudget": 4,
+      "tasks": [
+        {
+          "id": "themes10-t6-transport",
+          "type": "T6",
+          "category": "transport",
+          "n": 3,
+          "words": [
+            "карт",
+            "катер",
+            "седан",
+            "скутер",
+            "танк",
+            "танкер",
+            "трак"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 7,
+      "word": "мультсериал",
+      "requiredStars": 1,
+      "initialHintBudget": 4,
+      "tasks": [
+        {
+          "id": "themes10-t6-materials",
+          "type": "T6",
+          "category": "materials",
+          "n": 3,
+          "words": [
+            "лес",
+            "мел",
+            "металл",
+            "селитра",
+            "сера",
+            "сталь",
+            "сурьма",
+            "тесьма"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 8,
+      "word": "сопротивление",
+      "requiredStars": 1,
+      "initialHintBudget": 5,
+      "tasks": [
+        {
+          "id": "themes10-t6-tools",
+          "type": "T6",
+          "category": "tools",
+          "n": 3,
+          "words": [
+            "вертел",
+            "весло",
+            "ворот",
+            "отвес",
+            "перо",
+            "пест",
+            "сверло",
+            "серп",
+            "сито",
+            "степлер",
+            "строп",
+            "тесло",
+            "топор"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 9,
+      "word": "республика",
+      "requiredStars": 1,
+      "initialHintBudget": 4,
+      "tasks": [
+        {
+          "id": "themes10-t6-plants",
+          "type": "T6",
+          "category": "plants",
+          "n": 3,
+          "words": [
+            "аир",
+            "бук",
+            "елка",
+            "каперс",
+            "липа",
+            "лук",
+            "персик",
+            "рапс",
+            "репа",
+            "рис"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 10,
+      "word": "опрокидывание",
+      "requiredStars": 1,
+      "initialHintBudget": 5,
+      "tasks": [
+        {
+          "id": "themes10-t6-technology",
+          "type": "T6",
+          "category": "technology",
+          "n": 4,
+          "words": [
+            "анкер",
+            "анод",
+            "видак",
+            "дека",
+            "дорн",
+            "дрон",
+            "кап",
+            "керн",
+            "кондер",
+            "копир",
+            "кран",
+            "привод",
+            "провод",
+            "проводка",
+            "радио"
+          ]
+        }
+      ]
+    }
+  ],
+  "introductions": [
+    {
+      "type": "T6",
+      "taskId": "themes10-t6-body",
+      "levelNumber": 1
+    }
+  ]
+}
