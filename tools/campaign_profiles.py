@@ -15,6 +15,7 @@ from game_data_providers import json_digest
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / 'tools/campaign_profiles.json'
+PREVIEW_CONFIG = ROOT / 'tools/new_campaign_preview_profiles.json'
 LEVEL_PROFILE_CONFIG = ROOT / 'tools/level_profile_config.json'
 CATEGORIES = ROOT / 'tools/categories.json'
 
@@ -61,6 +62,7 @@ EXPLICIT_LEVEL_COUNTS = {
     ORDINARY_EXPLICIT_PROFILE: 15,
     'long20-all-stars-v1': 20,
 }
+PREVIEW_LEVEL_COUNTS = {'themes10-all-stars-v1': 10, 'trials9-all-stars-v1': 9}
 
 
 def is_explicit(profile):
@@ -68,7 +70,7 @@ def is_explicit(profile):
 
 
 def legacy_only(profile):
-    if profile is not None and is_explicit(profile):
+    if profile is not None and (is_explicit(profile) or profile['id'] in PREVIEW_LEVEL_COUNTS):
         raise ValueError('Исторический конвейер 30/short15. Для нового профиля используйте '
                          'campaign_review_import.py --candidate.')
 
@@ -106,6 +108,20 @@ def names(path=CONFIG):
     return [*legacy_names(path), *load(path).get('explicit_profiles', {})]
 
 
+def get_preview(name, path=PREVIEW_CONFIG):
+    """Resolve a candidate profile without registering it in the installed catalog."""
+    if name not in PREVIEW_LEVEL_COUNTS:
+        raise ValueError('Unknown preview profile: ' + str(name))
+    document = json.loads(path.read_text(encoding='utf-8'))
+    if document['schema'] != 'new-campaign-preview-profiles-v1':
+        raise ValueError('Unknown preview profile schema')
+    profile = document['profiles'][name]
+    if profile.get('id') != name:
+        raise ValueError('Preview profile ID does not match the registry key')
+    validate_profile(profile)
+    return profile
+
+
 def legacy_names(path=CONFIG):
     return [*load(path)['profiles'], ALL_STARS_PROFILE]
 
@@ -135,15 +151,15 @@ def expanded_stages(stages):
 
 def validate_profile(profile):
     """Проверить структуру явного или исторического профиля."""
-    if is_explicit(profile):
-        levels = EXPLICIT_LEVEL_COUNTS[profile['id']]
+    if is_explicit(profile) or profile['id'] in PREVIEW_LEVEL_COUNTS:
+        levels = (EXPLICIT_LEVEL_COUNTS | PREVIEW_LEVEL_COUNTS)[profile['id']]
         if type(profile.get('levels')) is not int or profile['levels'] != levels:
             raise ValueError(f'Профиль {profile["id"]} требует {levels} уровней')
         expected = {'source_min_length': 8, 'source_max_length': 13}
         if profile.get('thresholds') != expected or any(
                 type(value) is not int for value in profile['thresholds'].values()):
             raise ValueError('Новые профили требуют длину исходника 8–13 букв')
-        require_t1_progression = profile['id'] != ORDINARY_EXPLICIT_PROFILE
+        require_t1_progression = profile['id'] in EXPLICIT_LEVEL_COUNTS and profile['id'] != ORDINARY_EXPLICIT_PROFILE
         if profile.get('require_t1_progression') is not require_t1_progression:
             raise ValueError(f'Профиль {profile["id"]}: правило T1 должно быть '
                              f'{require_t1_progression}')

@@ -49,10 +49,15 @@ object CampaignBalanceAudit {
 
     internal fun evaluate(input: JSONObject, output: Writer) {
         require(input.string("schema") == schema && input.string("seed_version") == CampaignBalancePlayer.seedVersion)
-        val profile = requireNotNull(ProductionCampaignProfile.fromId(input.string("profile")))
+        val profileId = input.string("profile")
         val slot = input.string("slot")
-        require(slot in setOf("short10", "normal15", "long20") && input.string("profile") == "$slot-all-stars-v1")
-        val campaign = CampaignDatasetAudit.decode(input.getJSONObject("campaign"), profile)
+        val preview = input.optBoolean("newCampaignPreview")
+        val allowedSlots = if (preview) setOf("themes10", "trials9") else setOf("short10", "normal15", "long20")
+        require(slot in allowedSlots && profileId == "$slot-all-stars-v1")
+        // The ordinary profile selects the strict JSON decoder. Candidate structure is audited separately.
+        val decoderProfile = if (preview) ProductionCampaignProfile.NORMAL15_ALL_STARS_V1
+            else requireNotNull(ProductionCampaignProfile.fromId(profileId))
+        val campaign = CampaignDatasetAudit.decode(input.getJSONObject("campaign"), decoderProfile)
         require(campaign.levels.isNotEmpty() && campaign.levels.map { it.word }.distinct().size == campaign.levels.size)
         val dictionary = input.getJSONArray("dictionary").strings()
         require(dictionary.isNotEmpty() && dictionary == dictionary.distinct().sorted())
