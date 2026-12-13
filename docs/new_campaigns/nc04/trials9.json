@@ -1,0 +1,200 @@
+{
+  "version": 2,
+  "countMinLength": 4,
+  "stages": [],
+  "maxStars": 9,
+  "levels": [
+    {
+      "number": 1,
+      "word": "пространство",
+      "requiredStars": 1,
+      "initialHintBudget": 4,
+      "tasks": [
+        {
+          "id": "trials9-t1",
+          "type": "T1",
+          "n": 22
+        }
+      ]
+    },
+    {
+      "number": 2,
+      "word": "специальность",
+      "requiredStars": 1,
+      "initialHintBudget": 4,
+      "tasks": [
+        {
+          "id": "trials9-t2",
+          "type": "T2",
+          "n": 6,
+          "letter": "л"
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "word": "празднование",
+      "requiredStars": 1,
+      "initialHintBudget": 5,
+      "tasks": [
+        {
+          "id": "trials9-t4",
+          "type": "T4",
+          "targets": [
+            "роза",
+            "народ",
+            "вода"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 4,
+      "word": "неисправность",
+      "requiredStars": 1,
+      "initialHintBudget": 4,
+      "tasks": [
+        {
+          "id": "trials9-t7",
+          "type": "T7",
+          "n": 10,
+          "letter": "ь"
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "word": "агрессивность",
+      "requiredStars": 1,
+      "initialHintBudget": 4,
+      "tasks": [
+        {
+          "id": "trials9-t6",
+          "type": "T6",
+          "n": 4,
+          "category": "feelings",
+          "words": [
+            "вера",
+            "вина",
+            "гнев",
+            "горе",
+            "нега",
+            "негатив",
+            "ревность",
+            "сиеста",
+            "сон",
+            "стресс",
+            "транс",
+            "тревога"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 6,
+      "word": "расположение",
+      "requiredStars": 1,
+      "initialHintBudget": 5,
+      "tasks": [
+        {
+          "id": "trials9-t5",
+          "type": "T5",
+          "n": 2,
+          "minLength": 8,
+          "ending": "ние"
+        }
+      ]
+    },
+    {
+      "number": 7,
+      "word": "прослушивание",
+      "requiredStars": 1,
+      "initialHintBudget": 4,
+      "tasks": [
+        {
+          "id": "trials9-t9",
+          "type": "T9",
+          "n": 8
+        }
+      ]
+    },
+    {
+      "number": 8,
+      "word": "преследование",
+      "requiredStars": 1,
+      "initialHintBudget": 5,
+      "tasks": [
+        {
+          "id": "trials9-t3",
+          "type": "T3",
+          "minLength": 9,
+          "hintTarget": "поведение",
+          "excludedWords": [
+            "следование"
+          ]
+        }
+      ]
+    },
+    {
+      "number": 9,
+      "word": "предательство",
+      "requiredStars": 1,
+      "initialHintBudget": 4,
+      "tasks": [
+        {
+          "id": "trials9-t8",
+          "type": "T8",
+          "n": 12,
+          "minLength": 6
+        }
+      ]
+    }
+  ],
+  "introductions": [
+    {
+      "type": "T1",
+      "taskId": "trials9-t1",
+      "levelNumber": 1
+    },
+    {
+      "type": "T2",
+      "taskId": "trials9-t2",
+      "levelNumber": 2
+    },
+    {
+      "type": "T4",
+      "taskId": "trials9-t4",
+      "levelNumber": 3
+    },
+    {
+      "type": "T7",
+      "taskId": "trials9-t7",
+      "levelNumber": 4
+    },
+    {
+      "type": "T6",
+      "taskId": "trials9-t6",
+      "levelNumber": 5
+    },
+    {
+      "type": "T5",
+      "taskId": "trials9-t5",
+      "levelNumber": 6
+    },
+    {
+      "type": "T9",
+      "taskId": "trials9-t9",
+      "levelNumber": 7
+    },
+    {
+      "type": "T3",
+      "taskId": "trials9-t3",
+      "levelNumber": 8
+    },
+    {
+      "type": "T8",
+      "taskId": "trials9-t8",
+      "levelNumber": 9
+    }
+  ]
+}

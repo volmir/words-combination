@@ -1,0 +1,245 @@
+[
+  {
+    "replaceLevel": 1,
+    "level": {
+      "number": 1,
+      "word": "производство",
+      "requiredStars": 1,
+      "initialHintBudget": 4,
+      "tasks": [
+        {
+          "id": "trials9-t1",
+          "type": "T1",
+          "n": 20
+        }
+      ]
+    },
+    "witness": [
+      "взор",
+      "двор",
+      "пиво",
+      "пирс",
+      "порт",
+      "пост",
+      "приз",
+      "рост",
+      "сорт",
+      "спор",
+      "стоп",
+      "трос",
+      "взвод",
+      "вздор",
+      "повод",
+      "позор",
+      "сироп",
+      "спорт",
+      "топор",
+      "вопрос"
+    ]
+  },
+  {
+    "replaceLevel": 2,
+    "level": {
+      "number": 2,
+      "word": "консультация",
+      "requiredStars": 1,
+      "initialHintBudget": 4,
+      "tasks": [
+        {
+          "id": "trials9-t2",
+          "type": "T2",
+          "n": 5,
+          "letter": "л"
+        }
+      ]
+    },
+    "witness": [
+      "листок",
+      "лиса",
+      "лист",
+      "лицо",
+      "луна"
+    ]
+  },
+  {
+    "replaceLevel": 3,
+    "level": {
+      "number": 3,
+      "word": "празднество",
+      "requiredStars": 1,
+      "initialHintBudget": 5,
+      "tasks": [
+        {
+          "id": "trials9-t4",
+          "type": "T4",
+          "targets": [
+            "роза",
+            "народ",
+            "вода"
+          ]
+        }
+      ]
+    },
+    "witness": [
+      "роза",
+      "народ",
+      "вода"
+    ]
+  },
+  {
+    "replaceLevel": 4,
+    "level": {
+      "number": 4,
+      "word": "независимость",
+      "requiredStars": 1,
+      "initialHintBudget": 4,
+      "tasks": [
+        {
+          "id": "trials9-t7",
+          "type": "T7",
+          "n": 10,
+          "letter": "ь"
+        }
+      ]
+    },
+    "witness": [
+      "зависть",
+      "весть",
+      "месть",
+      "осень",
+      "смесь",
+      "вонь",
+      "мать",
+      "нить",
+      "сеть",
+      "тень"
+    ]
+  },
+  {
+    "replaceLevel": 5,
+    "level": {
+      "number": 5,
+      "word": "разновидность",
+      "requiredStars": 1,
+      "initialHintBudget": 4,
+      "tasks": [
+        {
+          "id": "trials9-t6",
+          "type": "T6",
+          "n": 3,
+          "category": "feelings",
+          "words": [
+            "вина",
+            "зависть",
+            "задор",
+            "радость",
+            "сон",
+            "транс"
+          ]
+        }
+      ]
+    },
+    "witness": [
+      "вина",
+      "зависть",
+      "радость"
+    ]
+  },
+  {
+    "replaceLevel": 6,
+    "level": {
+      "number": 6,
+      "word": "постановление",
+      "requiredStars": 1,
+      "initialHintBudget": 5,
+      "tasks": [
+        {
+          "id": "trials9-t5",
+          "type": "T5",
+          "n": 2,
+          "minLength": 8,
+          "ending": "ние"
+        }
+      ]
+    },
+    "witness": [
+      "волнение",
+      "отопление"
+    ]
+  },
+  {
+    "replaceLevel": 7,
+    "level": {
+      "number": 7,
+      "word": "электричество",
+      "requiredStars": 1,
+      "initialHintBudget": 4,
+      "tasks": [
+        {
+          "id": "trials9-t9",
+          "type": "T9",
+          "n": 8
+        }
+      ]
+    },
+    "witness": [
+      "ветер",
+      "евро",
+      "иск",
+      "кот",
+      "лев",
+      "очки",
+      "свет",
+      "число"
+    ]
+  },
+  {
+    "replaceLevel": 8,
+    "level": {
+      "number": 8,
+      "word": "переодевание",
+      "requiredStars": 1,
+      "initialHintBudget": 5,
+      "tasks": [
+        {
+          "id": "trials9-t3",
+          "type": "T3",
+          "minLength": 9,
+          "hintTarget": "проведение"
+        }
+      ]
+    },
+    "witness": [
+      "поведение"
+    ]
+  },
+  {
+    "replaceLevel": 9,
+    "level": {
+      "number": 9,
+      "word": "представитель",
+      "requiredStars": 1,
+      "initialHintBudget": 4,
+      "tasks": [
+        {
+          "id": "trials9-t8",
+          "type": "T8",
+          "n": 10,
+          "minLength": 6
+        }
+      ]
+    },
+    "witness": [
+      "апрель",
+      "артист",
+      "власть",
+      "десерт",
+      "деталь",
+      "педаль",
+      "платье",
+      "предел",
+      "стрела",
+      "тетрадь"
+    ]
+  }
+]
