@@ -1,0 +1,32 @@
+{
+  "schema": "campaign-balance-riddle-ratings-v1",
+  "ratings": {
+    "роза": {
+      "text_sha256": "55d03189ba124ad831da8d1a37cd3f29fd7b5f04538634c5a1107e768b3ab841",
+      "axes": {
+        "clarity": 2,
+        "uniqueness": 2,
+        "accessibility": 2,
+        "no_leak": 2
+      }
+    },
+    "народ": {
+      "text_sha256": "d5b91ff4744b887ae277615b5c1acda26f9c058aa30e7ae885f3ce42105ec013",
+      "axes": {
+        "clarity": 1,
+        "uniqueness": 2,
+        "accessibility": 2,
+        "no_leak": 2
+      }
+    },
+    "вода": {
+      "text_sha256": "387bd2ccc45acf0f41804a2e8f6c1db5dd0895fb219b9920f4827ce49e3b0680",
+      "axes": {
+        "clarity": 2,
+        "uniqueness": 2,
+        "accessibility": 2,
+        "no_leak": 2
+      }
+    }
+  }
+}

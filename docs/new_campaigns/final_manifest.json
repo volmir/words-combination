@@ -1,0 +1,109 @@
+{
+  "phase": "final",
+  "files": [
+    {
+      "path": "data/word_familiarity.txt",
+      "sha256": "e29adb131c6d8bde0696badc2fd1e55b8bfd0e1ea3a89479c1fcc5b6af85b501"
+    },
+    {
+      "path": "data/words.txt",
+      "sha256": "af09f66a2022cd4731779bbde57de26d766e3c9f5d932c8dd30284c6f06fd5f7"
+    },
+    {
+      "path": "docs/new_campaigns/FINAL.md",
+      "sha256": "20178567b2f541544e0fc393ffbf343738f7b78676ae8694d2a605fca8a8372b"
+    },
+    {
+      "path": "docs/new_campaigns/NC-01-data.sha256",
+      "sha256": "184712258ecea989bd16ccaae7fc78efcef50ffc79fcf984a046f6f8377a1df6"
+    },
+    {
+      "path": "docs/new_campaigns/NC-02-sources.json",
+      "sha256": "e186257523b1925dcf9fbfa75b6d7d9ef46b000404f17704a32f771301262905"
+    },
+    {
+      "path": "docs/new_campaigns/final/PLAYTEST.md",
+      "sha256": "3cea6c2215d3908e1c6e445b4c37d214f9428bae586b1d6dcc340f913b29ae72"
+    },
+    {
+      "path": "docs/new_campaigns/final/assignments.json.gz",
+      "sha256": "b54b9cbee2ece75db6729b257ebb94d8659350d1f2d1396caee2136e1831873d"
+    },
+    {
+      "path": "docs/new_campaigns/final/candidate.json",
+      "sha256": "40d11287abbee9de080c6cf11299e54d3cb573f085d29cc7f88caf5376fe6dbd"
+    },
+    {
+      "path": "docs/new_campaigns/final/categories_themes10.json",
+      "sha256": "22dfe50e9706fd1619e69cbb49db1debebea5e7311534aed681baf34a071b4ba"
+    },
+    {
+      "path": "docs/new_campaigns/final/categories_trials9.json",
+      "sha256": "06ebf170eac56e10606c264580793d70eb4d63ec6e6b54205953169d6d7c4138"
+    },
+    {
+      "path": "docs/new_campaigns/final/check_review.py",
+      "sha256": "a4d3bd634a5e18f466c36476a08f325706b979fbf76fbfb5e49260f60e2aa68f"
+    },
+    {
+      "path": "docs/new_campaigns/final/profiles.json",
+      "sha256": "c4bf56ae298a3ce950f59b605052b7dc78214c5b9dbad3c5c4ef0528fb5b19a2"
+    },
+    {
+      "path": "docs/new_campaigns/final/recount.json.gz",
+      "sha256": "1fda3b2be7bd4d24a9eb449257a848f9041633abdbdcef470ecfd9141c120b94"
+    },
+    {
+      "path": "docs/new_campaigns/final/recount.py",
+      "sha256": "a61777be1640266108839a8dfd0b72b08ea14195256b9989c47538d0bc4809a0"
+    },
+    {
+      "path": "docs/new_campaigns/final/review-checks.json",
+      "sha256": "3da9fe6fcf90e917b19d0dd3b0f758bee9dfe8c0c1965846cd63cbf42eb7c746"
+    },
+    {
+      "path": "docs/new_campaigns/final/riddle-ratings.json",
+      "sha256": "fdf084d9f5bc32d099e4bf4268c02ddb9619c1981d8df821a93ce770d50da254"
+    },
+    {
+      "path": "docs/new_campaigns/final/riddles-cc0-draft.json",
+      "sha256": "706b2b06099b6933b08188f00f95e1b221cf96f8bf714f8111d1d5a1b655f82a"
+    },
+    {
+      "path": "docs/new_campaigns/final/themes10-comparison.json.gz",
+      "sha256": "9665ade5022a25ff2a82a30d11b49a9c7b6bad5b12feeb4b03a1dc75f9f89af6"
+    },
+    {
+      "path": "docs/new_campaigns/final/themes10-preliminary.json.gz",
+      "sha256": "c78c01573bea30cb123bd001a8633cdabc019a60f20c800ae106817b244bd8b4"
+    },
+    {
+      "path": "docs/new_campaigns/final/themes10-verification.json.gz",
+      "sha256": "9b81f9747dd8b2a55293901c9fc1eda13109b691b513653bf4ce90c86ffb05a0"
+    },
+    {
+      "path": "docs/new_campaigns/final/themes10.json",
+      "sha256": "6ac974afb753c04e3aee629ce622ff159c5496b6960b06bfc9e841b5d1d04b35"
+    },
+    {
+      "path": "docs/new_campaigns/final/trials9-simulation.json.gz",
+      "sha256": "18daf6cbcd536ba7909f3761faf476868c720aa618564ff02e6550642fba094b"
+    },
+    {
+      "path": "docs/new_campaigns/final/trials9.json",
+      "sha256": "f92875d7c7577b2abea1817bea15cc1137254c86c9fc8261493ca1ee030bf6c3"
+    },
+    {
+      "path": "docs/new_campaigns/final/witnesses.json",
+      "sha256": "20f92df49e9d8a390cf605e7a48186983dcc21c5768ca91ed06b0198f4e83184"
+    },
+    {
+      "path": "tools/campaign_balance_config.json",
+      "sha256": "699103f5bd346c3f094a8169f2a5a9fe4b657e0e2e3c1a70c96f9908ca1583c5"
+    },
+    {
+      "path": "tools/categories.json",
+      "sha256": "3645c58714ec8e90dd72bdd39f67e8994e4b69691d36a13e37992f8bc0bdf044"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "schema": "new-campaign-final-candidate-v1",
+  "basedOnPreliminaryManifestSha256": "706540af8ca4e5341936f67ad202bab1983dbc719a1b0def5646ef9cebded02c",
+  "activePackage": "BAL-P02",
+  "order": [
+    "short10",
+    "normal15",
+    "long20",
+    "themes10",
+    "trials9"
+  ],
+  "profiles": "profiles.json",
+  "categoryRegistry": "tools/categories.json",
+  "campaigns": [
+    {
+      "slot": "themes10",
+      "profile": "themes10-all-stars-v1",
+      "campaign": "themes10.json",
+      "categories": "categories_themes10.json",
+      "riddleSource": null
+    },
+    {
+      "slot": "trials9",
+      "profile": "trials9-all-stars-v1",
+      "campaign": "trials9.json",
+      "categories": "categories_trials9.json",
+      "riddleSource": "riddles-cc0-draft.json"
+    }
+  ]
+}
