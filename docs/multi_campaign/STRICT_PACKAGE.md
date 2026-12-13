@@ -7,11 +7,11 @@
 
 | Файл | SHA-256 |
 | --- | --- |
-| [SHA256SUMS](../../.local/multi-campaign-review/mc-p05/stage/SHA256SUMS) | `4baf653c3c4b9395f540781b58263e61040ea98b7ab6695b4c7ecc2088023814` |
-| [Производный манифест](../../.local/multi-campaign-review/mc-p05/stage/manifest.json) | `b8fd02f0bad525f83a9cad620eed7843c488ab686503d9d5a5cd5733f7b37882` |
+| SHA256SUMS (локальный артефакт: `.local/multi-campaign-review/mc-p05/stage/SHA256SUMS`) | `4baf653c3c4b9395f540781b58263e61040ea98b7ab6695b4c7ecc2088023814` |
+| Производный манифест (локальный артефакт: `.local/multi-campaign-review/mc-p05/stage/manifest.json`) | `b8fd02f0bad525f83a9cad620eed7843c488ab686503d9d5a5cd5733f7b37882` |
 | [Решение владельца с диагностикой](PACKAGE_DECISION.json) | `e7aa16bd82f05ffec6c7347e7ac3e7c9f68111f5862a9eee49189851ec90858d` |
 
-[Staging](../../.local/multi-campaign-review/mc-p05/stage/) содержит 35
+Staging (локальный артефакт: `.local/multi-campaign-review/mc-p05/stage/`) содержит 35
 файлов. `SHA256SUMS` покрывает остальные 34. Производный манифест
 закрепляет SHA решения и канонического payload, а также пути и SHA
 отчётов. Штатный dry-run вернул `status=dry-run`,
@@ -53,7 +53,7 @@ MC-I01 завершён вручную. Все записи [BALANCE.sha256](BAL
 После записи решения проверка полного пакета использует `SHA256SUMS`.
 Каждый строгий отчёт содержит SHA payload и прав. Строгий отчёт
 качества включает свой отчёт валидации.
-[Первоначальная опись](../../.local/multi-campaign-review/mc-p05/evidence.sha256)
+Первоначальная опись (локальный артефакт: `.local/multi-campaign-review/mc-p05/evidence.sha256`)
 
 ## Строгие прогоны
 
@@ -78,7 +78,7 @@ P(NO_HINTS), интервалы Уилсона, средние счётчики 
 Новое относительно MC-D06 отклонение на Длинной 9 уже присутствовало
 в preview MC-I01. Оценка P(R=M) изменилась с 92,6% до 86,2%
 при пороге 90,8621%.
-[Сравнение всех уровней](../../.local/multi-campaign-review/mc-p05/metric-comparison.tsv)
+Сравнение всех уровней (локальный артефакт: `.local/multi-campaign-review/mc-p05/metric-comparison.tsv`)
 
 5 декабря 2026 года владелец рассмотрел таблицу с тремя SHA-256 и
 точными списками уровней и ответил «Принимаю риск по всем трём строгим
@@ -141,7 +141,7 @@ python3 tools/rebalance_campaign.py --approved-package "$R/stage" \
   --output "$R/$id"
 ```
 
-[Скрипты и логи staging](../../.local/multi-campaign-review/mc-p05/)
+Скрипты и логи staging (локальный артефакт: `.local/multi-campaign-review/mc-p05/`)
 
 Оркестратор фиксирует результаты gate в журнале. Установка относится
 к MC-I02, проверка установленной сборки на устройстве относится к MC-I05.

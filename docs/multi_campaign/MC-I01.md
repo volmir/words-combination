@@ -10,16 +10,16 @@ CC0-1.0 и ручной аудит подтверждены для всех 143 
 
 | Что закреплено | SHA-256 |
 | --- | --- |
-| [Канонический payload_manifest.json](../../.local/multi-campaign-review/mc-i01/payload/payload_manifest.json) | `039f0a0bd0a042c47c3391a1c21c90218b876bb69e2cedadf932540bc22055c1` |
-| [Проекция авторских входов MC-P01](../../.local/multi-campaign-review/mc-d06/authoring-preview.json) | `f54060bfb00d1f1125c6c327ead6d6a6b58777ea01d11db2023986f3c4ee443b` |
-| [Сводка предварительной симуляции MC-D06](../../.local/multi-campaign-review/mc-d06/quality_report.json) | `2001dd2c01956800484bf33563884fb288b08742c1f406a21eff7eee628e7c26` |
+| Канонический payload_manifest.json (локальный артефакт: `.local/multi-campaign-review/mc-i01/payload/payload_manifest.json`) | `039f0a0bd0a042c47c3391a1c21c90218b876bb69e2cedadf932540bc22055c1` |
+| Проекция авторских входов MC-P01 (локальный артефакт: `.local/multi-campaign-review/mc-d06/authoring-preview.json`) | `f54060bfb00d1f1125c6c327ead6d6a6b58777ea01d11db2023986f3c4ee443b` |
+| Сводка предварительной симуляции MC-D06 (локальный артефакт: `.local/multi-campaign-review/mc-d06/quality_report.json`) | `2001dd2c01956800484bf33563884fb288b08742c1f406a21eff7eee628e7c26` |
 
 SHA канонического payload включает словарный манифест, хэши общих
 файлов, кампаний, профилей, локальных категорий T6, порогов и
 конфигурации вероятностной модели, а также SHA проекции MC-P01.
 Проекция закрепляет авторские снимки и индексы с точными путями и SHA.
 Будущие акты и аудиты ссылаются на проекцию и не входят в её расчёт.
-[Авторский дескриптор](../../.local/multi-campaign-review/mc-d05/draft/multi-contract.json) ·
+Авторский дескриптор (локальный артефакт: `.local/multi-campaign-review/mc-d05/draft/multi-contract.json`) ·
 [Опись авторских входов](AUTHORING_CANDIDATE.sha256) ·
 [Опись баланса](BALANCE.sha256) · [Схема пакета](../OWN_HINTS_TOOLCHAIN.md)
 
@@ -35,14 +35,14 @@ Payload сформирован штатными `multi_campaign_package.payload_
 
 | Кампания / профиль | Уровни / группы / обязательные звёзды | Загадки T4 / все авторские тексты | Лист ручного аудита |
 | --- | ---: | ---: | --- |
-| Короткая · `short10-all-stars-v1` | 10 / 3 / 28 | 4 / 30 | [Короткая](../../.local/multi-campaign-review/mc-i01/audit-short10.tsv) |
-| Обычная · `normal15-all-stars-v1` | 15 / 6 / 52 | 17 / 68 | [Обычная](../../.local/multi-campaign-review/mc-i01/audit-normal15.tsv) |
-| Длинная · `long20-all-stars-v1` | 20 / 5 / 61 | 14 / 74 | [Длинная](../../.local/multi-campaign-review/mc-i01/audit-long20.tsv) |
+| Короткая · `short10-all-stars-v1` | 10 / 3 / 28 | 4 / 30 | Короткая (локальный артефакт: `.local/multi-campaign-review/mc-i01/audit-short10.tsv`) |
+| Обычная · `normal15-all-stars-v1` | 15 / 6 / 52 | 17 / 68 | Обычная (локальный артефакт: `.local/multi-campaign-review/mc-i01/audit-normal15.tsv`) |
+| Длинная · `long20-all-stars-v1` | 20 / 5 / 61 | 14 / 74 | Длинная (локальный артефакт: `.local/multi-campaign-review/mc-i01/audit-long20.tsv`) |
 
 - Поуровневая таблица показывает исходники по порядку, визуальные
   группы, начальный запас подсказок, R=M, все задания с порогами, цели T3,
   точные формулировки и ответы T4, полные списки T6 и исключения.
-  [45 уровней](../../.local/multi-campaign-review/mc-i01/levels.tsv) ·
+  45 уровней (локальный артефакт: `.local/multi-campaign-review/mc-i01/levels.tsv`) ·
   [Разбор типов и характера кампаний](BALANCE.md) · [Разбор текстов и тем](AUTHORING_REVIEW.md)
 - Общий словарь насчитывает 19 856 слов. Утверждённый слой добавляет
   58 слов от трёх букв и 29 двухбуквенных существительных, удаляет
@@ -55,7 +55,7 @@ Payload сформирован штатными `multi_campaign_package.payload_
   ориентира на 20 уровнях. Уровни Короткой 1, 2, 5, 10, Обычной 5 и
   9–15, Длинной 1, 3–5, 11, 13, 15, 20. Модель выполнила 500
   прогонов на уровень с seed `20261111`. [Маршруты](balance-witnesses.json) ·
-  [Пулы](BALANCE_POOLS.md) · [Оценки, пороги и интервалы](../../.local/multi-campaign-review/mc-i01/balance-deviations.tsv) ·
+  [Пулы](BALANCE_POOLS.md) · Оценки, пороги и интервалы (локальный артефакт: `.local/multi-campaign-review/mc-i01/balance-deviations.tsv`) ·
   [Валидация и симуляция по кампаниям](MC-D06.md)
 
 ## Подтверждения по исходной версии
@@ -98,7 +98,7 @@ Payload сформирован штатными `multi_campaign_package.payload_
 графы в листе каждой кампании. При сомнении достаточно отметить
 конкретное слово и причину в графе «Замечания». Итоговый акт аудита
 оформляется после рассмотрения всех замечаний.
-[Лист проверки T4 вслепую](../../.local/multi-campaign-review/mc-i01/t4-playtest.tsv)
+Лист проверки T4 вслепую (локальный артефакт: `.local/multi-campaign-review/mc-i01/t4-playtest.tsv`)
 
 | Текст | Что оценить в первую очередь |
 | --- | --- |
@@ -127,7 +127,7 @@ Payload сформирован штатными `multi_campaign_package.payload_
 локальных списков. Указанные исключения действуют в заданиях и при
 назначении подсказок на соответствующем уровне. Общий словарь принимает
 эти слова при обычном вводе. Подробные пулы собраны в
-[таблице изменений](../../.local/multi-campaign-review/mc-i01/replacement-review-v3/changes.tsv).
+таблице изменений (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v3/changes.tsv`).
 
 | Уровень | Что убрано из задания | Что засчитывается | Порог / пул |
 | --- | --- | --- | ---: |
@@ -154,19 +154,19 @@ Payload сформирован штатными `multi_campaign_package.payload_
 оказался 21 уровень. Новое отклонение у Длинной 9. Оценка снизилась с
 92,6% до 86,2% при ориентире 90,9%. Два других заметных изменения
 приходятся на Короткую 10 (80,2% → 64,8%) и Длинную 11 (59,2% → 50,6%).
-[Короткая](../../.local/multi-campaign-review/mc-i01/replacement-review-v3/short10/simulation_report.json) ·
-[Обычная](../../.local/multi-campaign-review/mc-i01/replacement-review-v3/normal15/simulation_report.json) ·
-[Длинная](../../.local/multi-campaign-review/mc-i01/replacement-review-v3/long20/simulation_report.json)
+Короткая (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v3/short10/simulation_report.json`) ·
+Обычная (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v3/normal15/simulation_report.json`) ·
+Длинная (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v3/long20/simulation_report.json`)
 
 | Утверждённые входы | SHA-256 |
 | --- | --- |
-| [Канонический payload](../../.local/multi-campaign-review/mc-i01/replacement-review-v3/payload/payload_manifest.json) | `60fc89f8d67acaf8d61c493a641ce0c0bbce88e0e9604d114099a563ef51c992` |
-| [Авторская проекция MC-P01](../../.local/multi-campaign-review/mc-i01/replacement-review-v3/authoring-preview.json) | `cc25d1e2318274adeb4e295b163fd9364aec5afc3564883d76bce1ed3ce26234` |
+| Канонический payload (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v3/payload/payload_manifest.json`) | `60fc89f8d67acaf8d61c493a641ce0c0bbce88e0e9604d114099a563ef51c992` |
+| Авторская проекция MC-P01 (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v3/authoring-preview.json`) | `cc25d1e2318274adeb4e295b163fd9364aec5afc3564883d76bce1ed3ce26234` |
 
 Пересобраны индексы и листы аудита на 22/64/57 текстов. Проверка
-MC-P01 приняла точные роли и хэши. [Короткая](../../.local/multi-campaign-review/mc-i01/replacement-review-v3/audit-short10.tsv) ·
-[Обычная](../../.local/multi-campaign-review/mc-i01/replacement-review-v3/audit-normal15.tsv) ·
-[Длинная](../../.local/multi-campaign-review/mc-i01/replacement-review-v3/audit-long20.tsv)
+MC-P01 приняла точные роли и хэши. Короткая (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v3/audit-short10.tsv`) ·
+Обычная (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v3/audit-normal15.tsv`) ·
+Длинная (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v3/audit-long20.tsv`)
 
 ### Точное отличие Обычной от защищённого эталона
 
@@ -189,8 +189,8 @@ MC-P01 приняла точные роли и хэши. [Короткая](../.
    Сводка закрепляет три отчёта, версии входов и точные номера уровней
    (4 Короткой, 8 Обычной, 9 Длинной). MC-P05 потребует решение по
    SHA строгих отчётов, если они сохранят отклонения.
-   [Сводка с SHA отчётов](../../.local/multi-campaign-review/mc-i01/replacement-review-v3/quality-decision-input.json) ·
-   [21 отклонение с оценками и интервалами](../../.local/multi-campaign-review/mc-i01/replacement-review-v3/balance-deviations.tsv)
+   Сводка с SHA отчётов (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v3/quality-decision-input.json`) ·
+   21 отклонение с оценками и интервалами (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v3/balance-deviations.tsv`)
 2. 5 декабря 2026 года владелец сообщил: «Я просмотрел все 157 текстов
    и их назначения в утверждённом пакете. Подтверждаю, что располагаю
    необходимыми правами, одобряю эти точные тексты и утверждаю их под
@@ -213,9 +213,9 @@ MC-P01 приняла точные роли и хэши. [Короткая](../.
 
 | Кампания | Текстов / назначений | Акт владельца | Ручной аудит | Лист для вычитки |
 | --- | ---: | --- | --- | --- |
-| Короткая | 22 / 22 | [CC0](rights-v3/owner-short10.json) | [JSON](rights-v3/audit-short10.json) | [Тексты](../../.local/multi-campaign-review/mc-i01/replacement-review-v3/audit-short10.tsv) |
-| Обычная | 64 / 65 | [CC0](rights-v3/owner-normal15.json) | [JSON](rights-v3/audit-normal15.json) | [Тексты](../../.local/multi-campaign-review/mc-i01/replacement-review-v3/audit-normal15.tsv) |
-| Длинная | 57 / 57 | [CC0](rights-v3/owner-long20.json) | [JSON](rights-v3/audit-long20.json) | [Тексты](../../.local/multi-campaign-review/mc-i01/replacement-review-v3/audit-long20.tsv) |
+| Короткая | 22 / 22 | [CC0](rights-v3/owner-short10.json) | [JSON](rights-v3/audit-short10.json) | Тексты (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v3/audit-short10.tsv`) |
+| Обычная | 64 / 65 | [CC0](rights-v3/owner-normal15.json) | [JSON](rights-v3/audit-normal15.json) | Тексты (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v3/audit-normal15.tsv`) |
+| Длинная | 57 / 57 | [CC0](rights-v3/owner-long20.json) | [JSON](rights-v3/audit-long20.json) | Тексты (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v3/audit-long20.tsv`) |
 
 ## Предыдущий вариант T6 с «каноистом»
 
@@ -241,10 +241,10 @@ MC-P01 приняла точные роли и хэши. [Короткая](../.
 симуляции по 500 прогонов с прежним seed ниже ориентира остаются те же
 20 уровней. Наибольшее изменение у Короткой 10, где из знакомых ответов
 остаются «белка», «кобра», «краб», «крот», «орёл» и «тёлка».
-[Изменения и знакомые ответы](../../.local/multi-campaign-review/mc-i01/replacement-review-v2/changes.tsv) ·
-[Симуляция Короткой](../../.local/multi-campaign-review/mc-i01/replacement-review-v2/short10/simulation_report.json) ·
-[Симуляция Обычной](../../.local/multi-campaign-review/mc-i01/replacement-review-v2/normal15/simulation_report.json) ·
-[Симуляция Длинной](../../.local/multi-campaign-review/mc-i01/replacement-review-v2/long20/simulation_report.json)
+Изменения и знакомые ответы (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v2/changes.tsv`) ·
+Симуляция Короткой (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v2/short10/simulation_report.json`) ·
+Симуляция Обычной (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v2/normal15/simulation_report.json`) ·
+Симуляция Длинной (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v2/long20/simulation_report.json`)
 
 Собраны новые авторские снимки, индексы и листы аудита на 22/64/71
 текст. Повторный скрининг по исторической базе и предварительная
@@ -252,14 +252,14 @@ MC-P01 приняла точные роли и хэши. [Короткая](../.
 Единственный новый авторский текст относится к слову «каноист»:
 «На гонке этот спортсмен опирается на одно колено в лодке и гребёт
 веслом с одной лопастью».
-[Короткая](../../.local/multi-campaign-review/mc-i01/replacement-review-v2/audit-short10.tsv) ·
-[Обычная](../../.local/multi-campaign-review/mc-i01/replacement-review-v2/audit-normal15.tsv) ·
-[Длинная](../../.local/multi-campaign-review/mc-i01/replacement-review-v2/audit-long20.tsv)
+Короткая (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v2/audit-short10.tsv`) ·
+Обычная (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v2/audit-normal15.tsv`) ·
+Длинная (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v2/audit-long20.tsv`)
 
 | Вход на новое согласование | SHA-256 |
 | --- | --- |
-| [Канонический payload с заменами](../../.local/multi-campaign-review/mc-i01/replacement-review-v2/payload/payload_manifest.json) | `1705602991967314803662cfd351f67921e9840925bb9c4e9c5fc5187f712a84` |
-| [Проекция авторских входов с заменами](../../.local/multi-campaign-review/mc-i01/replacement-review-v2/authoring-preview.json) | `d1b6d85d7bdf9a0b5011a0f302a73a77ee8d388d0739a300be48ea86924742be` |
+| Канонический payload с заменами (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v2/payload/payload_manifest.json`) | `1705602991967314803662cfd351f67921e9840925bb9c4e9c5fc5187f712a84` |
+| Проекция авторских входов с заменами (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v2/authoring-preview.json`) | `d1b6d85d7bdf9a0b5011a0f302a73a77ee8d388d0739a300be48ea86924742be` |
 
 Замены на Обычной 10 и 14 затрагивают защищённые списки зачёта.
 Для строгой проверки потребуется отдельно зафиксировать разрешённое

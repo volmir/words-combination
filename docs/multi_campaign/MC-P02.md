@@ -80,7 +80,7 @@
   `6c685eac93f16aba6379a8e9f9f8a8fa186bc27494c93b5b2f9ce6b47d94405b`.
   Отдельный `validate_campaign.py --installed-data --profile
   long20-all-stars-v1` воспроизвёл содержание validation и свидетелей.
-  [Синтетический прогон](../../.local/multi-campaign-review/mc-p02/strict-udpuhz6z)
+  Синтетический прогон (локальный артефакт: `.local/multi-campaign-review/mc-p02/strict-udpuhz6z`)
 - Изменения `data/`, контентных assets, чисел `docs/SPEC.md`,
   путей оркестратора и Git-истории отсутствуют.
 

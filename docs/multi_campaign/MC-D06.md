@@ -18,10 +18,10 @@ MC-D05. Для Короткой и Обычной совпали исходны�
 | [BALANCE.md](BALANCE.md) | Предлагаемые числа, редакционная оценка, 45 уровней, причины для ручной проверки, дельта Обычной и разбор вероятностей |
 | [BALANCE_POOLS.md](BALANCE_POOLS.md) | 141 строка заданий с порогами, резервами, реальными ответами и рисками. Пересечения заданий, длины T8, разные начала T9 |
 | [balance-witnesses.json](balance-witnesses.json) | Два маршрута на каждый уровень с доказанными границами минимума. Дополнительные маршруты с недобором T8 |
-| [Validation Короткой](../../.local/multi-campaign-review/mc-d06/short10/validation_report.json) · [Обычной](../../.local/multi-campaign-review/mc-d06/normal15/validation_report.json) · [Длинной](../../.local/multi-campaign-review/mc-d06/long20/validation_report.json) | Штатные отчёты MC-E11 о совпадении Python и Kotlin с принятыми ответами и прогрессом по префиксам штатного свидетеля |
-| [Дополнительная JVM-проверка](../../.local/multi-campaign-review/mc-d06/supplemental-jvm.json) | 90 маршрутов, 141 проверка `n−1`, 45 проверок `R−1`, 547 удалений по одному слову, 207 двухбуквенных пар, 92 локальных исключения и подсказка по каждому заданию. Девять маршрутов берут все звёзды кроме T8 |
-| [Отчёт качества](../../.local/multi-campaign-review/mc-d06/quality_report.json) · [Симуляции Короткой](../../.local/multi-campaign-review/mc-d06/short10/simulation_report.json) · [Обычной](../../.local/multi-campaign-review/mc-d06/normal15/simulation_report.json) · [Длинной](../../.local/multi-campaign-review/mc-d06/long20/simulation_report.json) | Пороги, интервалы, гистограммы и подсказки. 500 прогонов × 45 уровней, 20 отклонений. Сравнение Обычной на прежнем словаре использует дополнительные 7 500 сессий |
-| [Калибровка MC-E12](BALANCE_ACHIEVEMENTS.md) · [JSON](../../.local/multi-campaign-review/mc-d06/achievement-calibration.json) · [Normal diff](../../.local/multi-campaign-review/mc-d06/normal-diff.json) | 52/96/114 доступных наград, полный поуровневый расчёт и сравнение Обычной с каноном, старыми пулами и старым словарём |
+| Validation Короткой (локальный артефакт: `.local/multi-campaign-review/mc-d06/short10/validation_report.json`) · Обычной (локальный артефакт: `.local/multi-campaign-review/mc-d06/normal15/validation_report.json`) · Длинной (локальный артефакт: `.local/multi-campaign-review/mc-d06/long20/validation_report.json`) | Штатные отчёты MC-E11 о совпадении Python и Kotlin с принятыми ответами и прогрессом по префиксам штатного свидетеля |
+| Дополнительная JVM-проверка (локальный артефакт: `.local/multi-campaign-review/mc-d06/supplemental-jvm.json`) | 90 маршрутов, 141 проверка `n−1`, 45 проверок `R−1`, 547 удалений по одному слову, 207 двухбуквенных пар, 92 локальных исключения и подсказка по каждому заданию. Девять маршрутов берут все звёзды кроме T8 |
+| Отчёт качества (локальный артефакт: `.local/multi-campaign-review/mc-d06/quality_report.json`) · Симуляции Короткой (локальный артефакт: `.local/multi-campaign-review/mc-d06/short10/simulation_report.json`) · Обычной (локальный артефакт: `.local/multi-campaign-review/mc-d06/normal15/simulation_report.json`) · Длинной (локальный артефакт: `.local/multi-campaign-review/mc-d06/long20/simulation_report.json`) | Пороги, интервалы, гистограммы и подсказки. 500 прогонов × 45 уровней, 20 отклонений. Сравнение Обычной на прежнем словаре использует дополнительные 7 500 сессий |
+| [Калибровка MC-E12](BALANCE_ACHIEVEMENTS.md) · JSON (локальный артефакт: `.local/multi-campaign-review/mc-d06/achievement-calibration.json`) · Normal diff (локальный артефакт: `.local/multi-campaign-review/mc-d06/normal-diff.json`) | 52/96/114 доступных наград, полный поуровневый расчёт и сравнение Обычной с каноном, старыми пулами и старым словарём |
 | [SHA-256](BALANCE.sha256) | Точные входы, исполняемые вспомогательные файлы, validation/quality, маршруты и сопутствующие отчёты |
 
 Юридический preview MC-P01 воспроизвёл прежний отчёт побайтово.
@@ -42,7 +42,7 @@ bash "$out/run-preview.sh"
 sha256sum --strict -c docs/multi_campaign/BALANCE.sha256
 ```
 
-[Сценарий воспроизведения](../../.local/multi-campaign-review/mc-d06/run-preview.sh)
+Сценарий воспроизведения (локальный артефакт: `.local/multi-campaign-review/mc-d06/run-preview.sh`)
 проверяет четыре входные описи и частотный список. Затем он запускает
 `rebalance_campaign.py --candidate-preview` через штатный Gradle JVM-аудит
 для трёх актуальных профилей и Обычной на прежнем словаре. Далее

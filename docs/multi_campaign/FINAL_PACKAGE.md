@@ -29,9 +29,9 @@ T6, отдельно принял риск 21 отклонения предва�
 19 856 слов, включая 29 двухбуквенных существительных. Изменения
 Обычной ограничены темами и исключениями подсказок на уровнях 10 и 14.
 Хэши авторских снимков, индексов, актов и аудитов закреплены в контракте
-прав. [45 уровней](../../.local/multi-campaign-review/mc-i01/replacement-review-v3/levels.tsv) ·
-[Изменения заданий](../../.local/multi-campaign-review/mc-i01/replacement-review-v3/changes.tsv) ·
-[Словарный diff](LEX_DECISION_V3.json) · [Маршруты](../../.local/multi-campaign-review/mc-i01/replacement-review-v3/minimum-witnesses.json)
+прав. 45 уровней (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v3/levels.tsv`) ·
+Изменения заданий (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v3/changes.tsv`) ·
+[Словарный diff](LEX_DECISION_V3.json) · Маршруты (локальный артефакт: `.local/multi-campaign-review/mc-i01/replacement-review-v3/minimum-witnesses.json`)
 
 ## Проверки и следующий этап
 
