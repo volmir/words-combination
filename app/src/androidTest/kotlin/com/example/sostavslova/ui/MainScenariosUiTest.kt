@@ -236,8 +236,10 @@ class MainScenariosUiTest {
     fun opensEachInstalledCampaignFromTheDrawer() {
         for ((key, title, summary) in listOf(
             Triple("short10", "Короткая", "Звёзд 0 из 28 · пройдено 0 из 10"),
-            Triple("long20", "Длинная", "Звёзд 0 из 61 · пройдено 0 из 20"),
             Triple("normal15", "Обычная", "Звёзд 0 из 49 · пройдено 0 из 15"),
+            Triple("long20", "Длинная", "Звёзд 0 из 61 · пройдено 0 из 20"),
+            Triple("themes10", "Путешествие по темам", "Звёзд 0 из 10 · пройдено 0 из 10"),
+            Triple("trials9", "Девять испытаний", "Звёзд 0 из 9 · пройдено 0 из 9"),
         )) {
             compose.onNodeWithContentDescription("Открыть меню").performClick()
             compose.onNodeWithTag("drawer_campaign_$key").performScrollTo().performClick()

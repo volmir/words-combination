@@ -134,6 +134,8 @@ enum class ProductionCampaignProfile(val id: String, internal val allStarsLevelC
     SHORT10_ALL_STARS_V1("short10-all-stars-v1", 10),
     NORMAL15_ALL_STARS_V1("normal15-all-stars-v1", 15),
     LONG20_ALL_STARS_V1("long20-all-stars-v1", 20),
+    THEMES10_ALL_STARS_V1("themes10-all-stars-v1", 10),
+    TRIALS9_ALL_STARS_V1("trials9-all-stars-v1", 9),
     ;
 
     val requiresExplicitInitialHintBudget: Boolean get() = allStarsLevelCount != null
@@ -162,7 +164,9 @@ object ProductionCampaignValidator {
             Short15CampaignValidator.validate(campaign, requireAllStars = true)
         ProductionCampaignProfile.SHORT10_ALL_STARS_V1,
         ProductionCampaignProfile.NORMAL15_ALL_STARS_V1,
-        ProductionCampaignProfile.LONG20_ALL_STARS_V1 ->
+        ProductionCampaignProfile.LONG20_ALL_STARS_V1,
+        ProductionCampaignProfile.THEMES10_ALL_STARS_V1,
+        ProductionCampaignProfile.TRIALS9_ALL_STARS_V1 ->
             validateAllStars(campaign, checkNotNull(profile.allStarsLevelCount))
     }
 

@@ -103,7 +103,7 @@ class ComponentInteractionTest {
         compose.setContent {
             WordsTheme { AboutScreen(descriptors) }
         }
-        compose.onNodeWithText("Кампаний — 3, уровней — 45.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Кампаний — 5, уровней — 64.", substring = true).assertIsDisplayed()
         val wordCount = hasTestTag("about_word_count") and hasText("Всего в базе игры: 19856 слов")
         compose.waitUntil(5_000) { compose.onAllNodes(wordCount).fetchSemanticsNodes().size == 1 }
         compose.onNode(wordCount).performScrollTo().assertIsDisplayed()

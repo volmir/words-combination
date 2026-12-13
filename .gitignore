@@ -19,11 +19,15 @@ app/src/main/assets/levels.json
 app/src/main/assets/campaign.json
 app/src/main/assets/campaign_short10.json
 app/src/main/assets/campaign_long20.json
+app/src/main/assets/campaign_themes10.json
+app/src/main/assets/campaign_trials9.json
 app/src/main/assets/campaign_catalog.json
 app/src/main/assets/word_sources.jsonl.gz
 app/src/main/assets/owned_riddles.json
 app/src/main/assets/owned_riddles_short10.json
 app/src/main/assets/owned_riddles_long20.json
+app/src/main/assets/owned_riddles_themes10.json
+app/src/main/assets/owned_riddles_trials9.json
 app/src/main/assets/THIRD_PARTY_NOTICES.txt
 app/src/main/assets/LICENSE
 app/src/main/assets/CC-BY-SA-4.0.txt

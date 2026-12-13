@@ -558,15 +558,15 @@ def publish(candidate, output, artifacts=ARTIFACTS, *, expected_manifest_sha256=
         explicit = multi.is_multi(candidate, candidate_document)
         production = output == ROOT / 'data'
         if explicit:
-            if set(artifacts) != multi.package_files():
-                raise ValueError('Three-campaign publication requires the entire verified package')
             verified_candidate = multi.verify(candidate, owned_hints_contract, production=production)
+            if set(artifacts) != multi.package_files(verified_candidate):
+                raise ValueError('Publication requires the entire verified multi-campaign package')
             if production:
                 multi.verify_production_transition(output, current_document, verified_candidate)
             if output.exists() and {path.name for path in output.iterdir()} - set(artifacts):
                 raise ValueError('Unexpected files in the installation directory')
         elif multi.is_multi(output, current_document):
-            raise ValueError('Cannot overwrite the installed three-campaign package with legacy data')
+            raise ValueError('Cannot overwrite the installed multi-campaign package with legacy data')
         elif production:
             from campaign_profiles import ALL_STARS_PROFILE
             from tools.build_owned_hints import production_contract, verify

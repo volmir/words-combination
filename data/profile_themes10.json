@@ -1,0 +1,1 @@
+{"diagnostic_bands_by_level":[{"economy_min":0.65,"first":1,"free_t4_max":0.995,"last":3},{"economy_min":0.6,"first":4,"free_t4_max":0.98,"last":7},{"economy_min":0.55,"first":8,"free_t4_max":0.96,"last":10}],"id":"themes10-all-stars-v1","levels":10,"require_t1_progression":false,"thresholds":{"source_max_length":13,"source_min_length":8}}

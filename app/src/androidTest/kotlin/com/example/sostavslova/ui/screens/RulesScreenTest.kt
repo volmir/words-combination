@@ -203,7 +203,7 @@ class RulesScreenTest {
 
         compose.setContent {
             CompositionLocalProvider(LocalAppContainer provides container) {
-                WordsTheme { RulesScreen(descriptors.sortedByDescending { it.levelCount }) }
+                WordsTheme { RulesScreen(descriptors) }
             }
         }
         assertAllTasksRequired()
@@ -217,9 +217,10 @@ class RulesScreenTest {
             campaignCell("rules_campaign_header", header).performScrollTo().assertIsDisplayed()
                 .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         }
-        val titles = linkedMapOf("short10" to "Короткая", "normal15" to "Обычная", "long20" to "Длинная")
-        assertEquals(titles.keys, descriptors.map { it.key }.toSet())
-        assertCampaignCellCount(12)
+        val titles = linkedMapOf("short10" to "Короткая", "normal15" to "Обычная", "long20" to "Длинная",
+            "themes10" to "Путешествие по темам", "trials9" to "Девять испытаний")
+        assertEquals(titles.keys.toList(), descriptors.map { it.key })
+        assertCampaignCellCount(18)
         var previousBottom = compose.onNodeWithTag("rules_campaign_header").getUnclippedBoundsInRoot().bottom
         for ((key, title) in titles) {
             val descriptor = descriptors.single { it.key == key }
@@ -267,7 +268,7 @@ class RulesScreenTest {
 
         for (mode in listOf(Configuration.UI_MODE_NIGHT_NO, Configuration.UI_MODE_NIGHT_YES)) {
             compose.runOnIdle { nightMode.value = mode }
-            assertCampaignCellCount(12)
+            assertCampaignCellCount(18)
             val table = compose.onNodeWithTag("rules_campaign_table").getUnclippedBoundsInRoot()
             val screen = compose.onNodeWithTag("rules_screen").getUnclippedBoundsInRoot()
             assertTrue(table.left >= screen.left && table.right <= screen.right)
@@ -293,8 +294,11 @@ class RulesScreenTest {
 
     private fun assertCampaignRow(descriptor: CampaignDescriptor, title: String) {
         val rowTag = "rules_campaign_${descriptor.key}"
-        for (text in listOf(title, descriptor.levelCount.toString(), descriptor.maxStars.toString())) {
-            campaignCell(rowTag, text).performScrollTo().assertIsDisplayed()
+        val cells = compose.onAllNodes(hasAnyAncestor(hasTestTag(rowTag)) and
+            SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true)
+        cells.assertCountEquals(3)
+        for ((index, text) in listOf(title, descriptor.levelCount.toString(), descriptor.maxStars.toString()).withIndex()) {
+            cells[index].performScrollTo().assertTextEquals(text).assertIsDisplayed()
         }
         compose.onNodeWithText("$title (${descriptor.levelCount})").assertDoesNotExist()
     }

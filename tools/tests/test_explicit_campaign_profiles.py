@@ -157,7 +157,8 @@ class ExplicitCampaignTest(unittest.TestCase):
 
     def test_registry_and_legacy_generator_boundary(self):
         self.assertEqual(
-            {'short10-all-stars-v1': 10, 'normal15-all-stars-v1': 15, 'long20-all-stars-v1': 20},
+            {'short10-all-stars-v1': 10, 'normal15-all-stars-v1': 15, 'long20-all-stars-v1': 20,
+             'themes10-all-stars-v1': 10, 'trials9-all-stars-v1': 9},
             {name: campaign_profiles.get(name)['levels'] for name in campaign_profiles.names()
              if name not in campaign_profiles.legacy_names()})
         with self.assertRaisesRegex(ValueError, 'campaign_review_import.py --candidate'):

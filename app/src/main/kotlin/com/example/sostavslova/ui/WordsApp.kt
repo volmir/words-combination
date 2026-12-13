@@ -95,7 +95,7 @@ internal fun WordsApp(selection: CampaignSelectionCoordinator, progress: Progres
             ) {
                 Text(stringResource(error.message))
                 if (error.message == R.string.campaign_selection_unknown_saved) {
-                    for (campaign in selected.installed.sortedBy { it.levelCount }) {
+                    for (campaign in selected.installed) {
                         TextButton(onClick = {
                             if (!selection.state.value.busy) selection.select(campaign.key)
                         }) { Text(campaignLabel(campaign)) }

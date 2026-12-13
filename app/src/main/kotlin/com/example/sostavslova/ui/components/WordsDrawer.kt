@@ -76,7 +76,7 @@ fun WordsDrawer(
                     }
                 }
                 Column(Modifier.selectableGroup()) {
-                    for (campaign in campaigns.sortedBy { it.levelCount }) {
+                    for (campaign in campaigns) {
                         CampaignItem(campaign, stars[campaign.key], campaign.key == activeCampaignKey, !switching) {
                             onSelectCampaign(campaign.key)
                         }

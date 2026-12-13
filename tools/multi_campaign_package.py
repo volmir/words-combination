@@ -1,4 +1,4 @@
-"""Verify the immutable payload and the derived three-campaign package."""
+"""Verify immutable campaign payloads and derive the installed manifest."""
 from __future__ import annotations
 
 import gzip
@@ -35,11 +35,11 @@ BAL_WORD_INDEX_SHA256 = '148e2228a9ff658244a77663e8084515dd6bc1dfa06f147ee5ce0ad
 TECH_04_WORD_INDEX_SHA256 = '9fbdb6b1be13fadeadbcd4d8c102bb47d554b643ab78d08dddcfeadff1530b90'
 MC_I02_MANIFEST_SHA256 = 'b8fd02f0bad525f83a9cad620eed7843c488ab686503d9d5a5cd5733f7b37882'
 MC_I02_CHECKSUMS_SHA256 = '4baf653c3c4b9395f540781b58263e61040ea98b7ab6695b4c7ecc2088023814'
-IDS = tuple(rights.CAMPAIGN_FILES)
+IDS = tuple(rights.BASE_CAMPAIGN_FILES)
 INPUTS = ('profile', 'categories', 'targets')
 DERIVED = ('validation', 'quality', 'witness', 'rights')
 RESERVED = {'campaigns', 'campaign_source', 'owned_riddles', 'owned_hints', 'definitions',
-            'payload', 'package_decision_sha256', 'installable'}
+            'payload', 'package_decision_sha256', 'installable', 'new_campaigns'}
 CHECKS = {
     'words.txt': 'sha256_words_txt',
     'word_sources.jsonl.gz': 'sha256_word_sources',
@@ -53,11 +53,12 @@ def evidence_name(campaign_id, kind):
     return f'{kind}_{campaign_id}.json'
 
 
-def package_files():
+def package_files(manifest=None):
+    ids = [row['id'] for row in manifest['campaigns']] if manifest else rights.CAMPAIGN_FILES
     return {
         *rights.DICTIONARY_FILES, PAYLOAD, 'manifest.json', 'SHA256SUMS',
-        *(name for names in rights.CAMPAIGN_FILES.values() for name in names),
-        *(evidence_name(key, kind) for key in IDS for kind in (*INPUTS, *DERIVED)),
+        *(name for key in ids for name in rights.CAMPAIGN_FILES[key]),
+        *(evidence_name(key, kind) for key in ids for kind in (*INPUTS, *DERIVED)),
     }
 
 
@@ -154,7 +155,7 @@ def verify_dictionary(directory, manifest):
 def payload_document(directory, dictionary_manifest, rights_payload_sha256):
     """Describe the exact pre-approval files, with no references to derived outputs."""
     entries = []
-    for key, (name, _) in rights.CAMPAIGN_FILES.items():
+    for key, (name, _) in rights.BASE_CAMPAIGN_FILES.items():
         campaign = read_json(regular(directory, name))
         entries.append(dict(
             id=key, profile=f'{key}-all-stars-v1', title_key=f'campaign_{key}',
@@ -168,10 +169,9 @@ def payload_document(directory, dictionary_manifest, rights_payload_sha256):
                 simulation_config_sha256=sha(simulation.CONFIG), campaigns=entries)
 
 
-def owner_inputs(directory, contract_path, *, production=False):
+def owner_inputs(directory, contract_path, *, production=False, baseline_bytes=None):
     """Verify the payload against independently approved bytes and rights evidence."""
-    payload_path = regular(directory, PAYLOAD)
-    payload_bytes = payload_path.read_bytes()
+    payload_bytes = baseline_bytes if baseline_bytes is not None else regular(directory, PAYLOAD).read_bytes()
     payload_sha256 = hashlib.sha256(payload_bytes).hexdigest()
     if production:
         configured = BAL_CONTRACT if payload_sha256 == BAL_PAYLOAD_SHA256 else REVIEW / PRODUCTION_RIGHTS
@@ -199,7 +199,7 @@ def owner_inputs(directory, contract_path, *, production=False):
         raise ValueError('MC-I01 owner approval differs from the exact rights contract')
     calendar_date(decision['approved_on'])
 
-    payload = decode_json(payload_bytes, payload_path.name)
+    payload = decode_json(payload_bytes, PAYLOAD)
     if (decision['payload_sha256'] != payload_sha256
             or payload_bytes != encoded(payload)):
         raise ValueError('MC-I01 owner approval differs from the canonical payload SHA-256')
@@ -223,7 +223,7 @@ def owner_inputs(directory, contract_path, *, production=False):
 
 def campaign_input(context, key):
     directory = context.directory
-    entry = context.payload['campaigns'][IDS.index(key)]
+    entry = next(row for row in context.payload['campaigns'] if row['id'] == key)
     campaign_path = directory / entry['campaign']['path']
     campaign = read_json(campaign_path)
     profile = campaign_profiles.get(entry['profile'])
@@ -232,7 +232,8 @@ def campaign_input(context, key):
         raise ValueError('Profile differs from the checked registry: ' + key)
     validation.validate_explicit_structure(campaign, profile)
     _, riddle_name = rights.CAMPAIGN_FILES[key]
-    config = simulation.load_runtime_config(simulation.CONFIG, profile, directory / entry['runtime_targets']['path'])
+    config = (simulation.load_runtime_config(simulation.CONFIG, profile, directory / entry['runtime_targets']['path'])
+              if key in IDS else None)
     inputs = dict(candidate=entry['campaign']['sha256'], words=context.payload['dictionary']['sha256_words_txt'],
                   familiarity=context.payload['dictionary']['word_familiarity']['sha256'],
                   riddles=context.approved['campaigns'][key]['sha256'],
@@ -247,8 +248,15 @@ def strict_runtime(directory, contract_path, profile):
     """Approved inputs for MC-E11 report generation, before the final manifest exists."""
     if profile not in campaign_profiles.EXPLICIT_LEVEL_COUNTS:
         raise ValueError('Expected an explicit production profile')
+    key = profile.removesuffix('-all-stars-v1')
+    if 'new_campaigns' in read_json(regular(directory, PAYLOAD)):
+        from tools.new_campaign_package import owner_inputs as extension_inputs
+        context = extension_inputs(directory, contract_path)
+        return campaign_input(context.baseline if key in IDS else context, key)
     context = owner_inputs(directory, contract_path, production=directory.resolve() == rights.ROOT / 'data')
-    return campaign_input(context, profile.removesuffix('-all-stars-v1'))
+    if key not in IDS:
+        raise ValueError('Campaign is absent from the approved payload: ' + key)
+    return campaign_input(context, key)
 
 
 def verify_protected_normal(directory, manifest):
@@ -294,7 +302,15 @@ def verify_production_baseline(directory):
 
 def verify_production_transition(directory, current, candidate):
     """Require the exact audited migration source before installing BAL-P02."""
-    if candidate['payload']['sha256'] == BAL_PAYLOAD_SHA256:
+    if 'new_campaigns' in candidate:
+        verify(directory, production=True)
+        if not exact(current, candidate) and (
+                current.get('payload', {}).get('sha256') != BAL_PAYLOAD_SHA256
+                or sha(regular(directory, 'SHA256SUMS')) != BAL_CHECKSUMS_SHA256):
+            raise ValueError('The specialized campaigns require the exact BAL-P02 baseline')
+    elif 'new_campaigns' in current:
+        raise ValueError('Cannot downgrade the installed five-campaign package')
+    elif candidate['payload']['sha256'] == BAL_PAYLOAD_SHA256:
         verify(directory, production=True)
         if not exact(current, candidate) and (
                 sha(regular(directory, 'manifest.json')) != MC_I02_MANIFEST_SHA256
@@ -306,18 +322,10 @@ def verify_production_transition(directory, current, candidate):
         verify_production_baseline(directory)
 
 
-def verify_reports(context, key, item):
-    from rebalance_campaign import runtime_processors
-
+def verify_runtime_audit(context, key, item, reports):
     directory, entry = context.directory, item.entry
-    campaign, profile, config, inputs = item.campaign, item.profile, item.config, item.inputs
-    reports = {kind: read_json(regular(directory, evidence_name(key, kind))) for kind in DERIVED}
-    audit, quality = reports['validation'], reports['quality']
-    if any(report.get('mode') in PREVIEW_MODES or report.get('status') in PREVIEW_MODES
-           for report in (audit, quality)):
-        raise ValueError('Preview reports cannot be installed: ' + key)
-    if quality.get('schema') != 'campaign-simulation-report-v1' or quality.get('mode') != 'approved-runtime':
-        raise ValueError('Expected strict JVM simulation, without a historical GEN-05 exception: ' + key)
+    campaign, profile, inputs = item.campaign, item.profile, item.inputs
+    audit = reports['validation']
     if (audit['schema'] != 'campaign-validation-v1' or audit['mode'] != 'installed-runtime'
             or audit['status'] != 'valid' or audit['installable'] is not True
             or audit['runtime_valid'] is not True or not validation.runtime_valid(audit)
@@ -339,6 +347,29 @@ def verify_reports(context, key, item):
     if (any(not exact(audit[field], value) for field, value in expected.items())
             or not exact(audit['witnesses'], witnesses) or not exact(reports['witness'], witnesses)):
         raise ValueError('Dictionary pools or JVM witnesses do not match exact campaign inputs: ' + key)
+    if not exact(reports['rights'], context.approved['campaigns'][key]):
+        raise ValueError('Rights evidence differs from the verified approval and audit: ' + key)
+
+
+def verify_reports(context, key, item):
+    directory, entry = context.directory, item.entry
+    campaign, config, inputs = item.campaign, item.config, item.inputs
+    reports = {kind: read_json(regular(directory, evidence_name(key, kind))) for kind in DERIVED}
+    audit, quality = reports['validation'], reports['quality']
+    if any(report.get('mode') in PREVIEW_MODES or report.get('status') in PREVIEW_MODES
+           for report in (audit, quality)):
+        raise ValueError('Preview reports cannot be installed: ' + key)
+    verify_runtime_audit(context, key, item, reports)
+    if key not in IDS:
+        from tools.new_campaign_package import quality_report
+        if not exact(reports['quality'], quality_report(context, key, item, reports['validation'])):
+            raise ValueError('Quality evidence differs from the approved BAL diagnostics: ' + key)
+        return
+
+    from rebalance_campaign import runtime_processors
+
+    if quality.get('schema') != 'campaign-simulation-report-v1' or quality.get('mode') != 'approved-runtime':
+        raise ValueError('Expected strict JVM simulation, without a historical GEN-05 exception: ' + key)
 
     model_inputs = dict(
         inputs, campaign=inputs['candidate'], config=context.payload['simulation_config_sha256'],
@@ -354,6 +385,13 @@ def verify_reports(context, key, item):
             and expected_processors['WordIndex.kt'] == TECH_04_WORD_INDEX_SHA256
             and isinstance(processors, dict) and processors.get('WordIndex.kt') == BAL_WORD_INDEX_SHA256):
         expected_processors['WordIndex.kt'] = BAL_WORD_INDEX_SHA256
+    # NC-10 registers two more profiles in the existing all-stars validator.
+    if (context.decision_sha256 == BAL_DECISION_SHA256
+            and expected_processors['CampaignValidator.kt'] ==
+            '10af6b6ad8c8b0ad6c450543bb89a8edef05a51abafbe5f0c91cf8e6e895e993'
+            and isinstance(processors, dict) and processors.get('CampaignValidator.kt') ==
+            'e84d4f4811fa39ed44a706d563a8c053747c8cf2199f954ed10f299d15b8c36b'):
+        expected_processors['CampaignValidator.kt'] = 'e84d4f4811fa39ed44a706d563a8c053747c8cf2199f954ed10f299d15b8c36b'
     model = quality['config']
     expected_config = dict(config, max_stars=entry['max_stars'],
                            profile=dict(config['profile'], max_stars=entry['max_stars']),
@@ -398,12 +436,22 @@ def verify_reports(context, key, item):
     elif (quality['status'] != 'balanced' or quality['installable'] is not True
           or key in context.decision['quality_diagnostics']):
         raise ValueError('Invalid balanced simulation or stale diagnostic approval: ' + key)
-    if not exact(reports['rights'], context.approved['campaigns'][key]):
-        raise ValueError('Rights evidence differs from the verified approval and audit: ' + key)
+
+
+def derived_entry(context, key, item):
+    verify_reports(context, key, item)
+    fields = {field: item.entry[field] for field in ('id', 'profile', 'title_key', 'levels', 'max_stars', 'campaign')}
+    riddles = context.approved['campaigns'][key]
+    fields['riddles'] = {field: riddles[field] for field in ('path', 'sha256', 'count')}
+    fields['evidence'] = {
+        'profile': item.entry['profile_input'],
+        **{kind: reference(context.directory, evidence_name(key, kind)) for kind in DERIVED},
+    }
+    return fields
 
 
 def derived_manifest(context):
-    """Derive the only supported final manifest, including all evidence references."""
+    """Derive the original multi-campaign manifest, including all evidence references."""
     entries = []
     sources = set()
     for key in IDS:
@@ -412,15 +460,7 @@ def derived_manifest(context):
         if sources & unique:
             raise ValueError('Duplicate source across campaigns: ' + ', '.join(sorted(sources & unique)))
         sources.update(unique)
-        verify_reports(context, key, item)
-        fields = {field: item.entry[field] for field in ('id', 'profile', 'title_key', 'levels', 'max_stars', 'campaign')}
-        riddles = context.approved['campaigns'][key]
-        fields['riddles'] = {field: riddles[field] for field in ('path', 'sha256', 'count')}
-        fields['evidence'] = {
-            'profile': item.entry['profile_input'],
-            **{kind: reference(context.directory, evidence_name(key, kind)) for kind in DERIVED},
-        }
-        entries.append(fields)
+        entries.append(derived_entry(context, key, item))
     return dict(context.payload['dictionary'], campaigns=entries, owned_hints=context.approved,
                 payload=reference(context.directory, PAYLOAD), package_decision_sha256=context.decision_sha256)
 
@@ -445,7 +485,11 @@ def runtime_catalog(manifest):
 def verify(directory, contract_path=None, *, production=False):
     from tools.install_short15_package import read_checksums
 
-    expected = package_files()
+    payload = read_json(regular(directory, PAYLOAD))
+    extended = 'new_campaigns' in payload
+    if extended:
+        from tools import new_campaign_package as extension
+    expected = package_files(payload) if extended else package_files(dict(campaigns=payload['campaigns']))
     actual = {path.name for path in directory.iterdir()}
     if actual != expected:
         raise ValueError(f'Unexpected package file set: missing {sorted(expected - actual)}, extra {sorted(actual - expected)}')
@@ -454,8 +498,12 @@ def verify(directory, contract_path=None, *, production=False):
         raise ValueError('SHA256SUMS must cover precisely the package, except itself')
     for name, digest in sums.items():
         verify_reference(directory, dict(path=name, sha256=digest), name)
-    context = owner_inputs(directory, contract_path, production=production)
     manifest = read_json(directory / 'manifest.json')
+    if extended:
+        if not exact(manifest, extension.derived_manifest(extension.owner_inputs(directory, contract_path))):
+            raise ValueError('Final five-campaign manifest differs from its canonical projection')
+        return manifest
+    context = owner_inputs(directory, contract_path, production=production)
     if not exact(manifest, derived_manifest(context)):
         raise ValueError('Final manifest differs from its canonical projection (legacy aliases are unsupported)')
     if production:

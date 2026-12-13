@@ -11,6 +11,8 @@ internal fun CampaignDescriptor.titleResource(): Int = when (titleKey) {
     "campaign_short10" -> R.string.campaign_short10
     "campaign_normal15" -> R.string.campaign_normal15
     "campaign_long20" -> R.string.campaign_long20
+    "campaign_themes10" -> R.string.campaign_themes10
+    "campaign_trials9" -> R.string.campaign_trials9
     else -> error("Unknown campaign title key: $titleKey")
 }
 

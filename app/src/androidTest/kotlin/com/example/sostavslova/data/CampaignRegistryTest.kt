@@ -19,7 +19,7 @@ class CampaignRegistryTest {
         val fixtures = Fixtures()
         val registry = fixtures.registry()
         val catalog = registry.catalog()
-        assertEquals(listOf("short10", "normal15", "long20"), catalog.descriptors.map { it.key })
+        assertEquals(listOf("short10", "normal15", "long20", "themes10", "trials9"), catalog.descriptors.map { it.key })
         assertEquals("short10", catalog.defaultKey)
         assertSame(catalog, registry.catalog())
 
@@ -28,7 +28,8 @@ class CampaignRegistryTest {
             .awaitAll()
         assertSame(short, shortAgain)
         assertSame(short, registry.defaultContext())
-        for ((context, levels) in listOf(short to 10, normal to 15, long to 20)) {
+        for ((context, levels) in listOf(short to 10, normal to 15, long to 20,
+            registry.context("themes10") to 10, registry.context("trials9") to 9)) {
             val descriptor = context.descriptor
             assertEquals(levels, context.campaign.levels.size)
             assertEquals(descriptor.campaign.sha256, context.campaign.contentSha256)
@@ -173,6 +174,8 @@ class CampaignRegistryTest {
             Content("short10", 10, 'г', "бар"),
             Content("normal15", 15, 'д', "рак"),
             Content("long20", 20, 'ж', "бак"),
+            Content("themes10", 10, 'з', "бар"),
+            Content("trials9", 9, 'и', "рак"),
         ).associateBy { it.key }
         val assets = ConcurrentHashMap<String, ByteArray>().apply {
             for (entry in campaignFixtures.values) {

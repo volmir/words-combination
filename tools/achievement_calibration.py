@@ -788,6 +788,9 @@ def load_catalog_analysis(words_path: Path, familiarity_path: Path,
         if "campaigns" in manifest:
             profiles_path = campaign_profiles.CONFIG
             inputs["profiles"] = input_record(profiles_path, read_text(profiles_path))
+            if any(row.get("profile") in campaign_profiles.PREVIEW_LEVEL_COUNTS for row, _ in entries):
+                specialized = campaign_profiles.APPROVED_SPECIALIZED_PROFILES
+                inputs["specializedProfiles"] = input_record(specialized, read_text(specialized))
     sections = {}
     source_words = set()
     seen_paths = set()

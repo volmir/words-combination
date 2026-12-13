@@ -16,6 +16,7 @@ from game_data_providers import json_digest
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / 'tools/campaign_profiles.json'
 PREVIEW_CONFIG = ROOT / 'tools/new_campaign_preview_profiles.json'
+APPROVED_SPECIALIZED_PROFILES = ROOT / 'docs/new_campaigns/final/profiles.json'
 LEVEL_PROFILE_CONFIG = ROOT / 'tools/level_profile_config.json'
 CATEGORIES = ROOT / 'tools/categories.json'
 
@@ -57,12 +58,13 @@ def load(path=CONFIG):
 
 ALL_STARS_PROFILE = 'short15-all-stars-v1'
 ORDINARY_EXPLICIT_PROFILE = 'normal15-all-stars-v1'
-EXPLICIT_LEVEL_COUNTS = {
+STANDARD_LEVEL_COUNTS = {
     'short10-all-stars-v1': 10,
     ORDINARY_EXPLICIT_PROFILE: 15,
     'long20-all-stars-v1': 20,
 }
 PREVIEW_LEVEL_COUNTS = {'themes10-all-stars-v1': 10, 'trials9-all-stars-v1': 9}
+EXPLICIT_LEVEL_COUNTS = STANDARD_LEVEL_COUNTS | PREVIEW_LEVEL_COUNTS
 
 
 def is_explicit(profile):
@@ -83,6 +85,8 @@ def has_all_stars(level):
 
 def get(name, path=CONFIG):
     """Проверенный профиль по ID; возвращает независимую копию."""
+    if name in PREVIEW_LEVEL_COUNTS:
+        return get_preview(name, APPROVED_SPECIALIZED_PROFILES)
     document = load(path)
     if name in EXPLICIT_LEVEL_COUNTS:
         profile = document.get('explicit_profiles', {}).get(name)
@@ -105,7 +109,7 @@ def get(name, path=CONFIG):
 
 
 def names(path=CONFIG):
-    return [*legacy_names(path), *load(path).get('explicit_profiles', {})]
+    return [*legacy_names(path), *load(path).get('explicit_profiles', {}), *PREVIEW_LEVEL_COUNTS]
 
 
 def get_preview(name, path=PREVIEW_CONFIG):
@@ -151,15 +155,15 @@ def expanded_stages(stages):
 
 def validate_profile(profile):
     """Проверить структуру явного или исторического профиля."""
-    if is_explicit(profile) or profile['id'] in PREVIEW_LEVEL_COUNTS:
-        levels = (EXPLICIT_LEVEL_COUNTS | PREVIEW_LEVEL_COUNTS)[profile['id']]
+    if is_explicit(profile):
+        levels = EXPLICIT_LEVEL_COUNTS[profile['id']]
         if type(profile.get('levels')) is not int or profile['levels'] != levels:
             raise ValueError(f'Профиль {profile["id"]} требует {levels} уровней')
         expected = {'source_min_length': 8, 'source_max_length': 13}
         if profile.get('thresholds') != expected or any(
                 type(value) is not int for value in profile['thresholds'].values()):
             raise ValueError('Новые профили требуют длину исходника 8–13 букв')
-        require_t1_progression = profile['id'] in EXPLICIT_LEVEL_COUNTS and profile['id'] != ORDINARY_EXPLICIT_PROFILE
+        require_t1_progression = profile['id'] in STANDARD_LEVEL_COUNTS and profile['id'] != ORDINARY_EXPLICIT_PROFILE
         if profile.get('require_t1_progression') is not require_t1_progression:
             raise ValueError(f'Профиль {profile["id"]}: правило T1 должно быть '
                              f'{require_t1_progression}')

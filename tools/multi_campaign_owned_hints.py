@@ -10,10 +10,14 @@ from tools.owned_hints import SCREENING_THRESHOLD, sha
 from tools.owned_hints_rights import exact, owner_decision, publication_fields, read_json
 
 SCHEMA = 'multi-campaign-owned-hints-v1'
-CAMPAIGN_FILES = {
+BASE_CAMPAIGN_FILES = {
     'short10': ('campaign_short10.json', 'owned_riddles_short10.json'),
     'normal15': ('campaign.json', 'owned_riddles.json'),
     'long20': ('campaign_long20.json', 'owned_riddles_long20.json'),
+}
+CAMPAIGN_FILES = BASE_CAMPAIGN_FILES | {
+    key: (f'campaign_{key}.json', f'owned_riddles_{key}.json')
+    for key in ('themes10', 'trials9')
 }
 DICTIONARY_FILES = ('words.txt', 'word_sources.jsonl.gz', 'word_familiarity.txt',
                     'golden_search.json', 'levels.json')
@@ -69,7 +73,7 @@ def prepare(data, contract_path, *, strict):
         pinned_file(package_file(data, name), contract['dictionary'][name])
     for key, path in POLICY_FILES.items():
         pinned_file(path, contract[key])
-    require_keys(contract['campaigns'], CAMPAIGN_FILES, 'campaign descriptors')
+    require_keys(contract['campaigns'], BASE_CAMPAIGN_FILES, 'campaign descriptors')
     words_path = data / 'words.txt'
     dictionary = dict(words=len(words_path.read_text(encoding='utf-8').splitlines()),
                       sha256_words_txt=contract['dictionary']['words.txt'],
@@ -78,10 +82,10 @@ def prepare(data, contract_path, *, strict):
     projection['campaigns'] = {}
     base = contract_path.resolve().parent
     used_paths = {(data / name).resolve() for name in (*DICTIONARY_FILES, 'manifest.json')}
-    used_paths.update((data / name).resolve() for names in CAMPAIGN_FILES.values() for name in names)
+    used_paths.update((data / name).resolve() for names in BASE_CAMPAIGN_FILES.values() for name in names)
     used_paths.add(contract_path.resolve())
     prepared = {}
-    for campaign_id, (campaign_name, asset_name) in CAMPAIGN_FILES.items():
+    for campaign_id, (campaign_name, asset_name) in BASE_CAMPAIGN_FILES.items():
         descriptor = contract['campaigns'][campaign_id]
         fields = {'profile', 'campaign_sha256', 'candidate', 'index', 't4_keys'}
         rights_fields = {'approval', 'audit'}

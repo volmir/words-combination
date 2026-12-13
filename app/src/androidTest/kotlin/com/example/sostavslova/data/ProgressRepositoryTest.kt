@@ -180,6 +180,18 @@ class ProgressRepositoryTest {
         assertEquals(InputMode.KEYBOARD, repository.observeInputMode().first())
         assertEquals(short.campaignKey, repository.observeActiveCampaignKey(normal.campaignKey).first())
 
+        val themes = CampaignProgressSlot.THEMES
+        val trials = CampaignProgressSlot.TRIALS
+        assertEquals(setOf(4), collapsed(themes, first.word))
+        assertEquals(setOf(4), collapsed(trials, first.word))
+        val trialsProgress = repository.observeCampaignProgress(trials).first()
+        repository.setActiveCampaignSlot(themes)
+        repository.resetCampaignProgress(themes)
+        assertTrue(collapsed(themes, first.word).isEmpty())
+        assertEquals(trialsProgress, repository.observeCampaignProgress(trials).first())
+        assertEquals(setOf(4), collapsed(trials, first.word))
+        assertEquals(themes.campaignKey, repository.observeActiveCampaignKey(normal.campaignKey).first())
+
         repository.clearAll()
         assertTrue(store.data.first().asMap().keys.none { key ->
             CampaignProgressSlot.entries.any { key.name.startsWith(it.collapsedGroupsPrefix) }

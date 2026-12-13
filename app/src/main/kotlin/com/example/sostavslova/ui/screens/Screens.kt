@@ -186,7 +186,7 @@ private fun RulesCampaignTable(campaigns: List<CampaignDescriptor>) {
             modifier = Modifier.testTag("rules_campaign_header").background(palette.tableHead),
             header = true,
         )
-        for (campaign in campaigns.sortedBy { it.levelCount }) {
+        for (campaign in campaigns) {
             HorizontalDivider(color = palette.wellBorder)
             RulesCampaignRow(
                 name = stringResource(campaign.titleResource()),

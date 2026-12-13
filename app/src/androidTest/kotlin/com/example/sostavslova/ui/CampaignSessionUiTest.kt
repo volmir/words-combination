@@ -230,7 +230,7 @@ class CampaignSessionUiTest {
         awaitTag("level_card_1")
         compose.dismissWelcomeIfShown()
         compose.onNodeWithTag("app_menu").performClick()
-        for (key in listOf("short10", "normal15", "long20")) {
+        for (key in listOf("short10", "normal15", "long20", "themes10", "trials9")) {
             val rowTag = "drawer_campaign_$key"
             compose.onNodeWithTag(rowTag).performScrollTo().assertIsDisplayed().assertIsEnabled()
             val textNodes = compose.onAllNodes(
@@ -582,7 +582,9 @@ class CampaignSessionUiTest {
             val normal = context(NORMAL.campaignKey, "картотека", "Загадка А", normalLevels, words)
             short = context(SHORT.campaignKey, "электрокарта", "Загадка Б", shortLevels, words)
             long = context(LONG.campaignKey, "термокарта", "Загадка В", 20, words)
-            val installed = (if (normalOnly) listOf(normal) else listOf(short, normal, long))
+            val themes = context("themes10", "микрокарта", "Загадка Г", 10, words)
+            val trials = context("trials9", "гидрокарта", "Загадка Д", 9, words)
+            val installed = (if (normalOnly) listOf(normal) else listOf(short, normal, long, themes, trials))
                 .associateBy { it.descriptor.key }
             selection = CampaignSelectionCoordinator(scope,
                 loadCatalog = {

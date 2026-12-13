@@ -40,11 +40,7 @@ class CampaignCatalog internal constructor(
         private val normal = CampaignProgressSlot.NORMAL.campaignKey
         private val short = CampaignProgressSlot.SHORT.campaignKey
         private val shaPattern = Regex("[0-9a-f]{64}")
-        private val profiles = mapOf(
-            short to ProductionCampaignProfile.SHORT10_ALL_STARS_V1,
-            normal to ProductionCampaignProfile.NORMAL15_ALL_STARS_V1,
-            CampaignProgressSlot.LONG.campaignKey to ProductionCampaignProfile.LONG20_ALL_STARS_V1,
-        )
+        private val installedKeys = CampaignProgressSlot.entries.map { it.campaignKey }.toSet()
 
         internal fun decode(bytes: ByteArray, expectedSha256: String): CampaignCatalog {
             require(sha256(bytes) == expectedSha256) { "Campaign catalog SHA mismatch" }
@@ -58,13 +54,13 @@ class CampaignCatalog internal constructor(
             val byKey = wire.campaigns.associateBy(CampaignDescriptor::key)
             require(byKey.size == wire.campaigns.size) { "Duplicate campaign key" }
             val single = byKey.keys == setOf(normal)
-            require(single || byKey.keys == profiles.keys) { "Unsupported installed campaign keys: ${byKey.keys}" }
+            require(single || byKey.keys == installedKeys) { "Unsupported installed campaign keys: ${byKey.keys}" }
             require(wire.defaultKey == if (single) normal else short) { "Invalid campaign catalog default" }
             for (entry in wire.campaigns) {
                 val suffix = if (entry.key == normal) "" else "_${entry.key}"
-                val profile = if (single) ProductionCampaignProfile.SHORT15_ALL_STARS_V1
-                    else profiles.getValue(entry.key)
-                require(entry.profile == profile.id) { "Invalid profile for ${entry.key}: ${entry.profile}" }
+                val profile = if (single) ProductionCampaignProfile.SHORT15_ALL_STARS_V1.id
+                    else "${entry.key}-all-stars-v1"
+                require(entry.profile == profile) { "Invalid profile for ${entry.key}: ${entry.profile}" }
                 require(entry.titleKey == "campaign_${entry.key}") { "Invalid title key for ${entry.key}" }
                 require(entry.campaign.path == "campaign$suffix.json" &&
                     entry.riddles.path == "owned_riddles$suffix.json"

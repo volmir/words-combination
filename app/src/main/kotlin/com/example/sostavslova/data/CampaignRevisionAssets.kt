@@ -32,7 +32,7 @@ internal class CampaignRevisionAssets(private val readRaw: (Int) -> ByteArray) {
     )
 
     suspend fun migrationFor(slot: CampaignProgressSlot, target: Campaign): CampaignRevisionMigration? {
-        val transition = transitions.getValue(slot)
+        val transition = transitions[slot] ?: return null
         if (target.contentSha256 != transition.targetSha) return null
         val sources = withContext(Dispatchers.IO) {
             transition.sources.map { source ->

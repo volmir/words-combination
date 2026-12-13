@@ -7,7 +7,9 @@ import com.example.sostavslova.data.jsonstore.stringSetPreferencesKey
 enum class CampaignProgressSlot(val campaignKey: String, suffix: String) {
     NORMAL("normal15", ""),
     SHORT("short10", ".short10"),
-    LONG("long20", ".long20");
+    LONG("long20", ".long20"),
+    THEMES("themes10", ".themes10"),
+    TRIALS("trials9", ".trials9");
 
     internal val progressKey = stringPreferencesKey("campaignProgressV2$suffix")
     internal val revisionKey = stringPreferencesKey("campaignProgressV2Revision$suffix")

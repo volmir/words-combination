@@ -1,0 +1,1 @@
+{"diagnostic_bands_by_type":{"T1":[0.6,0.97],"T2":[0.6,0.97],"T3":[0.55,0.99],"T4":[0.4,0.85],"T5":[0.55,0.99],"T6":[0.6,0.97],"T7":[0.6,0.97],"T8":[0.6,0.97],"T9":[0.6,0.98]},"id":"trials9-all-stars-v1","levels":9,"require_t1_progression":false,"thresholds":{"source_max_length":13,"source_min_length":8}}

@@ -29,13 +29,12 @@ class NewCampaignPreviewTest(unittest.TestCase):
         self.themes = dict(version=2, countMinLength=4, stages=[], maxStars=10, levels=levels)
         self.themes['introductions'] = first_introductions(self.themes)
 
-    def test_preview_profile_ids_do_not_enter_installed_registry(self):
+    def test_approved_specialized_profiles_match_preview_profiles(self):
         self.assertEqual(('short10', 'normal15', 'long20'), tuple(IDS))
         for profile in (self.themes_profile, self.trials_profile):
             with self.subTest(profile=profile['id']):
-                self.assertNotIn(profile['id'], profiles.names())
-                with self.assertRaisesRegex(ValueError, 'Неизвестный профиль'):
-                    profiles.get(profile['id'])
+                self.assertIn(profile['id'], profiles.names())
+                self.assertEqual(profile, profiles.get(profile['id']))
                 with self.assertRaises(ValueError):
                     profiles.legacy_only(profile)
                 self.assertFalse(profile['require_t1_progression'])

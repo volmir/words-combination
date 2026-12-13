@@ -223,11 +223,12 @@ def audit(root, apk, profile, runtime_inputs):
         path = root / name
         if path.is_file():
             source_files.append(dict(path=name, bytes=path.stat().st_size, sha256=sha(path.read_bytes())))
-    verified_rights = {key: dict(audit_passed=block['audit']['passed'],
-                                 rights_review_passed=block['rights_review']['passed'],
-                                 license=block.get('own_license', 'CC0-1.0'),
-                                 status='BLOCKED_FOR_PUBLIC_RELEASE')
-                       for key, block in rights_rows.items()}
+    verified_rights = {}
+    for key, block in rights_rows.items():
+        review = (dict(nc09_owner_review=block['rights_review']) if 'new_campaigns' in manifest and 'audit' not in block
+                  else dict(audit_passed=block['audit']['passed'], rights_review_passed=block['rights_review']['passed']))
+        verified_rights[key] = dict(review, license=block.get('own_license', 'CC0-1.0'),
+                                    status='BLOCKED_FOR_PUBLIC_RELEASE')
     return dict(status='MECHANICAL_CHECKS_PASS_PUBLIC_RELEASE_BLOCKED',
                 head=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root).decode().strip(),
                 tree_note='Working tree; source_files hashes define this candidate. No clean-clone claim.',

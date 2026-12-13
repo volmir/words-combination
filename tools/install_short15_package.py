@@ -355,7 +355,7 @@ def backup_current(output: Path, backup: Path, *, contract_path=None, dry_run=Fa
     explicit = multi.is_multi(output, current)
     if explicit or (output / "campaign.json").is_file():
         verify_installed(output, current, contract_path=contract_path)
-    artifacts = sorted(multi.package_files()) if explicit else ARTIFACTS
+    artifacts = sorted(multi.package_files(current)) if explicit else ARTIFACTS
     files = {name: sha256(output / name) for name in artifacts if (output / name).is_file()}
     if backup.exists():
         if _backup_matches(backup, files):
@@ -405,8 +405,8 @@ def install(package: Path, output: Path, backup: Path, *, dry_run: bool = False,
     if backup in {game.publication_stage(output), output.parent / f".{output.name}.publish.lock"}:
         raise ValueError("--backup не может совпадать со служебным путём транзакции")
     explicit = info.get("multi", False)
-    artifacts = tuple(sorted(multi.package_files())) if explicit else ARTIFACTS
     target_manifest = installed_manifest(info)
+    artifacts = tuple(sorted(multi.package_files(target_manifest))) if explicit else ARTIFACTS
 
     def preflight(*, readonly):
         current_path = output / "manifest.json"

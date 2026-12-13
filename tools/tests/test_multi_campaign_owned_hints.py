@@ -35,7 +35,7 @@ class MultiCampaignOwnedHintsFixture(unittest.TestCase):
         words = {'карта', 'катер', 'кот', 'крот', 'еж'}
         synthetic_sources = iter('абвгдеж' + a + b for a, b in product('абвгдежз', repeat=2))
         riddle_words = dict(short10=['катер', 'крот'], normal15=['катер', 'крот'], long20=['катер'])
-        for campaign_id, source in zip(multi.CAMPAIGN_FILES, ('картотека', 'каратекот', 'кортатека')):
+        for campaign_id, source in zip(multi.BASE_CAMPAIGN_FILES, ('картотека', 'каратекот', 'кортатека')):
             profile = f'{campaign_id}-all-stars-v1'
             levels = [
                 dict(number=n, word=next(synthetic_sources), requiredStars=1, initialHintBudget=4,
@@ -159,7 +159,7 @@ class MultiCampaignOwnedHintsTest(MultiCampaignOwnedHintsFixture):
         self.assertEqual((assets, evidence), multi.approved_assets(self.data, self.contract_path))
         self.assertEqual(sha(self.contract_path), evidence['source_contract_sha256'])
         katers = set()
-        for campaign_id, (_, asset_name) in multi.CAMPAIGN_FILES.items():
+        for campaign_id, (_, asset_name) in multi.BASE_CAMPAIGN_FILES.items():
             with self.subTest(campaign=campaign_id):
                 riddles = read_json(self.data / asset_name)
                 self.assertEqual('CC0-1.0', riddles['license'])

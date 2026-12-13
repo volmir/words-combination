@@ -34,7 +34,8 @@ class SpecCampaignNumbersTest(unittest.TestCase):
         return [m for line in self.spec.splitlines() if (m := pattern.match(line))]
 
     def test_all_campaigns_match_manifest_and_spec(self):
-        names = {"short10": "Короткая", "normal15": "Обычная", "long20": "Длинная"}
+        names = {"short10": "Короткая", "normal15": "Обычная", "long20": "Длинная",
+                 "themes10": "Путешествие по темам", "trials9": "Девять испытаний"}
         self.assertEqual(list(names), [entry["id"] for entry in self.catalog])
         rows = self.rows(CAMPAIGN_ROW)
         self.assertEqual([(name, key) for key, name in names.items()], [row.groups() for row in rows])

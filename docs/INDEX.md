@@ -27,6 +27,7 @@
 | `new_campaigns/PRELIMINARY.md` | предварительный комплект 19 уровней и 13 замен для решения владельца | — |
 | `new_campaigns/NC-07.md` | изолированные профили, запуск preview и диагностические ориентиры симуляции | — |
 | `new_campaigns/FINAL.md` | окончательный кандидат двух кампаний, проверки NC-08 и инструкция согласования | — |
+| `new_campaigns/NC-10.md` | действует, интеграция двух кампаний из согласования NC-09 | — |
 | `new_campaigns/final/PLAYTEST.md` | карточки девятнадцати уровней для ручной пробы | — |
 | `new_campaigns/LOCAL_CHECKS.md` | краткая инструкция локальных проверок и ручной приёмки кампаний | — |
 | `release_preparation/REL2-UI01.md` | проверка первого запуска и восстановления кампании | — |
@@ -51,7 +52,7 @@
 | `release_preparation/FDROID_UPDATE_1_2_0.md` | проверка MR !58000 и черновик обновления до 1.2.0 | — |
 | `release_preparation/RELEASE_NOTES_1_2_0.md` | заметки для будущего выпуска GitHub | — |
 | `release_preparation/RELEASE_READINESS_1_2_0.md` | итоговая регрессия и условия публикации 1.2.0 | — |
-| `campaign_balance/BAL-P02.md` | действует (установленный пакет трёх кампаний) | — |
+| `campaign_balance/BAL-P02.md` | действует (неизменная основа трёх кампаний в пакете NC-10) | — |
 | `multi_campaign/INSTALLED.md` | история (установка MC-I02) | `campaign_balance/BAL-P02.md` |
 | `campaign_balance/BAL-A01.md` | аудит установленного базиса 45 уровней, таблица и SHA | — |
 | `campaign_balance/BAL-A02.md` | воспроизводимость и пределы модели сложности, диагностика чувствительности | — |
