@@ -75,11 +75,11 @@
     },
     {
       "path": "docs/new_campaigns/NC-04.md",
-      "sha256": "1cfe552f97f80246641abcd543a737358d118c0bc7aac380e458fab20900a26e"
+      "sha256": "ab38ff9e2e79c7236a5619419e2e3fabbc1d6be47702d7fda8e4f0222eee9224"
     },
     {
       "path": "docs/new_campaigns/PRELIMINARY.md",
-      "sha256": "a14d728d4786bc6c77d88899cf9442b07dfeff952da1fbb26c18a32ae15315ff"
+      "sha256": "f37591560a968691bfea3c1bde565da4e50a01f5fbc3e33e0d12fa1d9e861d0e"
     },
     {
       "path": "docs/new_campaigns/nc03/assigned-registry.json",
@@ -123,7 +123,7 @@
     },
     {
       "path": "docs/new_campaigns/nc04/riddles-cc0-draft.json",
-      "sha256": "2081cdee32e322871fd0107841d487c685820e67763ac7d87e97de4ebc553b30"
+      "sha256": "706b2b06099b6933b08188f00f95e1b221cf96f8bf714f8111d1d5a1b655f82a"
     },
     {
       "path": "docs/new_campaigns/nc04/trials9.json",
