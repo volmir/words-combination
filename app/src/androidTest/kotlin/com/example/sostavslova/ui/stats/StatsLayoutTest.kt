@@ -55,12 +55,25 @@ class StatsLayoutTest(private val widthDp: Int, private val fontScale: Float, pr
                 }
             }
         } }
-        compose.onNodeWithTag("stats_found_words").assertTextEquals("Всего найдено слов: 1 234 567")
-        val summary = listOf("stats_summary", "stats_found_words", "stats_found_words_note",
-            "stats_hints_total", "stats_hints_note", "stats_achievements_total")
-            .map { compose.onNodeWithTag(it).getUnclippedBoundsInRoot() }
+        val metrics = listOf(
+            "stats_passed_levels" to "0 из 1",
+            "stats_collected_stars" to "1 из 5",
+            "stats_found_words" to "1 234 567",
+            "stats_hints_total" to "7",
+            "stats_achievements_total" to "1 из 7",
+        )
+        val summary = metrics.map { (tag, _) -> compose.onNodeWithTag(tag).getUnclippedBoundsInRoot() }
         assertTrue("Строки сводки не пересекаются и идут в порядке чтения",
             summary.zipWithNext().all { (above, below) -> above.bottom <= below.top })
+        metrics.forEach { (tag, value) ->
+            val row = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+            val number = compose.onNode(hasAnyAncestor(hasTestTag(tag)) and hasText(value), useUnmergedTree = true)
+                .getUnclippedBoundsInRoot()
+            assertEquals("Число выровнено по правому краю строки", row.right.value, number.right.value, 1f)
+        }
+        checkTextLayout()
+        compose.onNodeWithTag("stats_counting_toggle").performScrollTo().performClick()
+        compose.onNodeWithTag("stats_hints_note").performScrollTo().assertIsDisplayed()
         checkTextLayout()
         compose.onNodeWithTag("stats_screen").performScrollToKey("stats_level_1")
         for (expanded in listOf(false, true)) {

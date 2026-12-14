@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,6 +52,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.sostavslova.R
+import com.example.sostavslova.core.CampaignStatistics
 import com.example.sostavslova.ui.components.CampaignHistoryText
 import com.example.sostavslova.ui.components.LevelHistoryText
 import com.example.sostavslova.core.LevelStatsRow
@@ -107,12 +109,7 @@ fun StatsScreen(
         state = if (state.statistics != null) statisticsScroll else placeholderScroll,
         contentPadding = PaddingValues(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item {
-            Column {
-                StatsHeading(stringResource(R.string.stats_title), "stats_title")
-                StatsText(stringResource(R.string.stats_subtitle), "stats_subtitle")
-            }
-        }
+        item { StatsHeading(stringResource(R.string.stats_title), "stats_title") }
         when {
             state.loading -> item { StatsText(stringResource(R.string.stats_loading), "stats_loading") }
             state.error -> item { StatsText(stringResource(R.string.stats_error), "stats_error") }
@@ -121,26 +118,7 @@ fun StatsScreen(
             }
             else -> {
                 val statistics = state.statistics
-                item {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(R.string.stats_summary, statistics.stars, statistics.maxStars,
-                            statistics.passedLevels, statistics.totalLevels),
-                            Modifier.testTag("stats_summary"), style = MaterialTheme.typography.bodyLarge)
-                        statistics.history?.let { CampaignHistoryText(it, Modifier.testTag("stats_history")) }
-                        Text(stringResource(R.string.stats_found_words, groupedNumber(statistics.foundWords)),
-                            Modifier.testTag("stats_found_words"), style = MaterialTheme.typography.bodyLarge)
-                        Text(stringResource(R.string.stats_found_words_note),
-                            Modifier.testTag("stats_found_words_note"), style = MaterialTheme.typography.bodyMedium)
-                        Text(stringResource(R.string.stats_hints_total, statistics.hintsShown),
-                            Modifier.testTag("stats_hints_total"), style = MaterialTheme.typography.bodyLarge)
-                        Text(stringResource(R.string.stats_hints_note),
-                            Modifier.testTag("stats_hints_note"), style = MaterialTheme.typography.bodyMedium)
-                        Text(stringResource(R.string.stats_achievements_count,
-                            statistics.achievementsEarned, statistics.achievementsTotal),
-                            Modifier.testTag("stats_achievements_total"), style = MaterialTheme.typography.bodyLarge)
-                    }
-                }
+                item { StatsSummary(statistics) }
                 if (statistics.stages.isEmpty()) {
                     items(statistics.levels, key = { "stats_level_${it.number}" }) { row -> StatsLevelRow(row) }
                 } else {
@@ -236,6 +214,83 @@ fun StatsScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun StatsSummary(statistics: CampaignStatistics) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("stats_summary"),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            stringResource(R.string.stats_summary_title),
+            Modifier.testTag("stats_summary_title").semantics { heading() },
+            style = MaterialTheme.typography.titleMedium,
+        )
+        StatsSummaryRow(
+            stringResource(R.string.stats_passed_levels_label),
+            stringResource(R.string.stats_count_of_total, statistics.passedLevels, statistics.totalLevels),
+            "stats_passed_levels",
+        )
+        StatsSummaryRow(
+            stringResource(R.string.stats_collected_stars_label),
+            stringResource(R.string.stats_count_of_total, statistics.stars, statistics.maxStars),
+            "stats_collected_stars",
+        )
+        StatsSummaryRow(
+            stringResource(R.string.stats_metric_words_label), groupedNumber(statistics.foundWords), "stats_found_words",
+        )
+        StatsSummaryRow(
+            stringResource(R.string.stats_hints_total_label), groupedNumber(statistics.hintsShown), "stats_hints_total",
+        )
+        StatsSummaryRow(
+            stringResource(R.string.stats_achievements_total_label),
+            stringResource(R.string.stats_count_of_total, statistics.achievementsEarned, statistics.achievementsTotal),
+            "stats_achievements_total",
+        )
+        StatsCountingDetails()
+        statistics.history?.let { CampaignHistoryText(it, Modifier.testTag("stats_history")) }
+    }
+}
+
+@Composable
+private fun StatsSummaryRow(label: String, value: String, tag: String) {
+    Row(
+        Modifier.fillMaxWidth().testTag(tag).semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun StatsCountingDetails() {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val expansionState = stringResource(if (expanded) R.string.stats_expanded else R.string.stats_collapsed)
+    TextButton(
+        onClick = { expanded = !expanded },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("stats_counting_toggle")
+            .semantics { stateDescription = expansionState },
+        contentPadding = PaddingValues(0.dp),
+    ) {
+        Text(stringResource(R.string.stats_counting_title), Modifier.weight(1f).padding(end = 12.dp))
+        Text(
+            stringResource(if (expanded) R.string.stats_counting_arrow_up else R.string.stats_counting_arrow_down),
+            Modifier.clearAndSetSemantics {},
+        )
+    }
+    if (expanded) {
+        Text(
+            stringResource(R.string.stats_found_words_note),
+            Modifier.testTag("stats_found_words_note"), style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            stringResource(R.string.stats_hints_note),
+            Modifier.testTag("stats_hints_note"), style = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 

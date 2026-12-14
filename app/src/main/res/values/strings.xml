@@ -293,16 +293,20 @@
     <string name="exit_cancel">Остаться</string>
     <string name="exit_press_back_again">Нажмите «Назад» ещё раз, чтобы выйти</string>
     <string name="stats_title">Статистика</string>
-    <string name="stats_subtitle">Прогресс прохождения и достижения</string>
     <string name="stats_loading">Загрузка статистики…</string>
     <string name="stats_error">Не удалось прочитать статистику.</string>
     <string name="stats_unavailable">Статистика доступна для кампании.</string>
-    <string name="stats_summary">Звёзды %1$d/%2$d · Уровни %3$d/%4$d</string>
-    <string name="stats_found_words">Всего найдено слов: %1$s</string>
-    <string name="stats_found_words_note">В общий счёт входят и двухбуквенные слова. На разных уровнях слова учитываются отдельно.</string>
-    <string name="stats_hints_total">Использовано подсказок: %1$d</string>
-    <string name="stats_hints_note">Учитываются и бесплатные подсказки</string>
-    <string name="stats_achievements_count">Достижения: %1$d из %2$d</string>
+    <string name="stats_summary_title">Прогресс кампании</string>
+    <string name="stats_passed_levels_label">Пройдено уровней</string>
+    <string name="stats_collected_stars_label">Собрано звёзд</string>
+    <string name="stats_hints_total_label">Использовано подсказок</string>
+    <string name="stats_achievements_total_label">Получено достижений</string>
+    <string name="stats_count_of_total">%1$d из %2$d</string>
+    <string name="stats_counting_title">Как считаются слова и подсказки</string>
+    <string name="stats_counting_arrow_up" translatable="false">▴</string>
+    <string name="stats_counting_arrow_down" translatable="false">▾</string>
+    <string name="stats_found_words_note">Слова из двух букв тоже считаются. Нашли одно и то же слово на двух уровнях? Оно попадёт в счёт дважды.</string>
+    <string name="stats_hints_note">Бесплатные подсказки тоже считаются.</string>
     <string name="stats_level_header">Уровень %1$d · %2$s</string>
     <string name="stats_metric_words_label">Найдено слов</string>
     <string name="stats_metric_stars_label">Звёзды</string>
@@ -314,7 +318,7 @@
     <string name="stats_expanded">развёрнуто</string>
     <string name="stats_collapsed">свёрнуто</string>
     <string name="stats_not_passed">Уровень ещё не пройден</string>
-    <string name="stats_data_heading">Данные</string>
+    <string name="stats_data_heading">Сброс прогресса</string>
     <string name="stats_reset_button">Начать кампанию «%1$s» заново</string>
     <string name="stats_reset_dialog_title">Начать кампанию «%1$s» заново?</string>
     <string name="stats_reset_dialog_message">Прогресс кампании «%1$s» и найденные в ней слова будут удалены. Это нельзя отменить.</string>

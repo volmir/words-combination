@@ -278,8 +278,9 @@ class CampaignJourneyUiTest {
         toMap()
         compose.runOnIdle { nav.navigate(Destination.Stats.route) }
         awaitTag("stats_summary")
-        compose.onNodeWithTag("stats_summary").assertTextEquals("Звёзды 9/9 · Уровни 9/9")
-        compose.onNodeWithTag("stats_found_words").assertTextEquals("Всего найдено слов: $found")
+        compose.onNodeWithTag("stats_passed_levels").assertTextEquals("Пройдено уровней", "9 из 9")
+        compose.onNodeWithTag("stats_collected_stars").assertTextEquals("Собрано звёзд", "9 из 9")
+        compose.onNodeWithTag("stats_found_words").assertTextEquals("Найдено слов", found.toString())
         compose.onNodeWithTag("stats_screen").performScrollToNode(hasTestTag("stats_row_9"))
         compose.onNodeWithTag("stats_row_9").assertIsDisplayed()
         compose.onNodeWithTag("stats_level_9", useUnmergedTree = true)

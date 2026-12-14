@@ -193,8 +193,8 @@ class GameSubmissionUiTest {
             val restoredStats = statsUiState(campaign, CampaignStatisticsAssembler.prepare(campaign, words.requireIndex()),
                 repository.observeCampaignProgress().first())
             compose.runOnIdle { stats.value = restoredStats }
-            compose.onNodeWithTag("stats_found_words").assertTextEquals("Всего найдено слов: 7")
-            compose.onNodeWithTag("stats_hints_total").assertTextEquals("Использовано подсказок: 0")
+            compose.onNodeWithTag("stats_found_words").assertTextEquals("Найдено слов", "7")
+            compose.onNodeWithTag("stats_hints_total").assertTextEquals("Использовано подсказок", "0")
         } finally {
             withContext(Dispatchers.Main) { owner.viewModelStore.clear() }
             scope.cancel()

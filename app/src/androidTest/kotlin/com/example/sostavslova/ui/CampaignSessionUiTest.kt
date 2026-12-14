@@ -116,7 +116,8 @@ class CampaignSessionUiTest {
         compose.onNodeWithTag("app_menu").performClick()
         compose.onNodeWithText("Статистика").performClick()
         awaitTag("stats_summary")
-        compose.onNodeWithTag("stats_summary").assertTextEquals("Звёзды 8/12 · Уровни 8/12")
+        compose.onNodeWithTag("stats_passed_levels").assertTextEquals("Пройдено уровней", "8 из 12")
+        compose.onNodeWithTag("stats_collected_stars").assertTextEquals("Собрано звёзд", "8 из 12")
     }
 
     @Test fun failureKeepsOldGameAndRapidRoundTripDropsItsStack() = runTest {
