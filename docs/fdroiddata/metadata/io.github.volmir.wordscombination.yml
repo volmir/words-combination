@@ -14,14 +14,20 @@ Binaries:
   https://github.com/volmir/words-combination/releases/download/%v/WordsCombination-v%v.apk
 
 Builds:
-  - versionName: 1.2.0
-    versionCode: 8
-    commit: c2fd1e61e7e930956b1245837314b5f91d4aaaca
+  - versionName: 1.2.1
+    versionCode: 9
+    commit: 42ba53fd2117c165d2c90cdb6658e5123210633b
     subdir: app
     gradle:
       - yes
     scanignore:
       - data/word_sources.jsonl.gz
+      - docs/new_campaigns/final/assignments.json.gz
+      - docs/new_campaigns/final/recount.json.gz
+      - docs/new_campaigns/final/themes10-comparison.json.gz
+      - docs/new_campaigns/final/themes10-preliminary.json.gz
+      - docs/new_campaigns/final/themes10-verification.json.gz
+      - docs/new_campaigns/final/trials9-simulation.json.gz
     scandelete:
       - docs/qa/pre04-17/gradle-report.zip
       - docs/qa/pre04-17/manual-witness.zip
@@ -34,5 +40,5 @@ AllowedAPKSigningKeys: a10cdd4ff4000673f14db9fe4a814f8bbd63b6e2007f5f38b1fe5cfb7
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 1.2.0
-CurrentVersionCode: 8
+CurrentVersion: 1.2.1
+CurrentVersionCode: 9

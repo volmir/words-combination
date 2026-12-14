@@ -141,26 +141,42 @@ class FdroidSubmissionCandidateTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'different commit'):
                 verify_tag(Path('/synthetic'), recipe)
 
-    def test_scandelete_requires_exact_optional_archive_paths(self):
-        for archive in (TEST_FIXTURE_ARCHIVES[0], CAMPAIGN_REPORT_ARCHIVES[0]):
-            with self.subTest(archive=archive):
-                entry = f'      - {archive}\n'
-                recipe = self.recipe.replace(entry, '', 1)
-                exact = recipe.replace('    scandelete:\n', '    scandelete:\n' + entry, 1)
-                self.assertIn(archive, verify_recipe(exact)['removed_optional_archives'])
-                broad = exact.replace(entry, f'      - {Path(archive).parent}\n', 1)
-                with self.assertRaisesRegex(ValueError, 'Unexpected scandelete path'):
-                    verify_recipe(broad)
+    def test_scandelete_requires_exact_test_fixture_paths(self):
+        fixture = TEST_FIXTURE_ARCHIVES[0]
+        entry = f'      - {fixture}\n'
+        recipe = self.recipe.replace(entry, '', 1)
+        exact = recipe.replace('    scandelete:\n', '    scandelete:\n' + entry, 1)
+        self.assertIn(fixture, verify_recipe(exact)['removed_fixtures'])
+        broad = exact.replace(entry, '      - tools/tests/fixtures\n', 1)
+        with self.assertRaisesRegex(ValueError, 'Unexpected scandelete path'):
+            verify_recipe(broad)
 
-    def test_scandelete_matches_optional_archive_presence_at_tag(self):
+    def test_campaign_reports_can_be_ignored_but_not_removed_or_ignored_by_directory(self):
+        archive = CAMPAIGN_REPORT_ARCHIVES[0]
+        entry = f'      - {archive}\n'
+        recipe = self.recipe.replace(entry, '', 1)
+        exact = recipe.replace('    scanignore:\n', '    scanignore:\n' + entry, 1)
+        self.assertIn(archive, verify_recipe(exact)['ignored_campaign_reports'])
+        broad = exact.replace(entry, '      - docs/new_campaigns/final/\n', 1)
+        with self.assertRaisesRegex(ValueError, 'Scanner bypass'):
+            verify_recipe(broad)
+        removed = recipe.replace('    scandelete:\n', '    scandelete:\n' + entry, 1)
+        with self.assertRaisesRegex(ValueError, 'campaign evidence'):
+            verify_recipe(removed)
+
+    def test_archive_lists_match_tag_contents(self):
         recipe = verify_recipe(self.recipe)
-        for archive in (TEST_FIXTURE_ARCHIVES[0], CAMPAIGN_REPORT_ARCHIVES[0]):
+        for field, archive, message in (
+            ('removed_fixtures', TEST_FIXTURE_ARCHIVES[0], 'scandelete must match'),
+            ('ignored_campaign_reports', CAMPAIGN_REPORT_ARCHIVES[0], 'scanignore must retain'),
+        ):
             for listed, present in (([], archive), ([archive], '')):
                 with self.subTest(listed=listed, present=present):
-                    candidate = dict(recipe, removed_optional_archives=listed)
+                    candidate = dict(recipe, removed_fixtures=[], ignored_campaign_reports=[])
+                    candidate[field] = listed
                     with patch('tools.check_fdroid_submission_candidate.subprocess.check_output',
                                side_effect=[candidate['commit'], present]):
-                        with self.assertRaisesRegex(ValueError, 'archives in the release tag'):
+                        with self.assertRaisesRegex(ValueError, message):
                             verify_tag(Path('/synthetic'), candidate)
 
     def test_consistent_new_versions_are_not_pinned_to_old_release(self):

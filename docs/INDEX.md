@@ -105,6 +105,7 @@
 | `ACHIEVEMENT_CALIBRATION.md` | действует (воспроизводимая калибровка BAL-P02; узнаваемость — диагностика) | `SPEC.md` §12 задаёт текущие правила |
 | `dictionary_campaign_review/INT-02-source-contract.json` | юридический (68 текстов CC0, решение и аудит) | — |
 | `RELEASE_PROCESS.md` | действует (подготовка, публикация, F-Droid MR) | — |
+| `release_preparation/RELEASE_1_2_1.md` | отчёт о публикации пяти кампаний и проверках F-Droid | — |
 | `release_preparation/REL2-UI04.md` | отчёт (компактный прогресс заданий на игровом экране) | — |
 | `FDROID_MAIN_INTEGRATION.md` | отчёт переноса проверенного процесса в main | — |
 | `fdroiddata/FDROID_RELEASE_111_REPORT.md`, `fdroiddata/RELEASE_111_EVIDENCE.json` | отчёт FDROID-RELEASE-111 | — |

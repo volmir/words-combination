@@ -29,7 +29,7 @@ CAMPAIGN_REPORT_ARCHIVES = (
     'docs/new_campaigns/final/themes10-verification.json.gz',
     'docs/new_campaigns/final/trials9-simulation.json.gz',
 )
-OPTIONAL_SCANDELETE_ARCHIVES = TEST_FIXTURE_ARCHIVES + CAMPAIGN_REPORT_ARCHIVES
+PROVENANCE_ARCHIVE = 'data/word_sources.jsonl.gz'
 
 
 def scalar(contents, key):
@@ -92,15 +92,17 @@ def verify_recipe(contents):
     if len(commits) != 1:
         raise ValueError('Unexpected Builds.commit value: expected one full Git SHA')
     ignores = re.findall(r'^    scanignore:\n((?:      - .*\n)+)', body, re.MULTILINE)
-    if (len(ignores) != 1 or ignores[0].splitlines() != ['      - data/word_sources.jsonl.gz']
+    ignored = [line.removeprefix('      - ') for block in ignores for line in block.splitlines()]
+    if (len(ignores) != 1 or len(ignored) != len(set(ignored)) or PROVENANCE_ARCHIVE not in ignored
+            or any(file not in (PROVENANCE_ARCHIVE, *CAMPAIGN_REPORT_ARCHIVES) for file in ignored)
             or re.search(r'^scanignore:|^\s*disable:', contents, re.MULTILINE)):
         raise ValueError('Scanner bypass / disabled build is not allowed')
     deletes = re.findall(r'^    scandelete:\n((?:      - .*\n)+)', body, re.MULTILINE)
     removed = [line.removeprefix('      - ') for block in deletes for line in block.splitlines()]
     if len(deletes) != 1 or len(removed) != len(set(removed)):
         raise ValueError('Expected a single scandelete list with unique paths')
-    if any(file not in QA_ARCHIVES + OPTIONAL_SCANDELETE_ARCHIVES for file in removed):
-        raise ValueError('Unexpected scandelete path; provenance must be retained')
+    if any(file not in QA_ARCHIVES + TEST_FIXTURE_ARCHIVES for file in removed):
+        raise ValueError('Unexpected scandelete path; provenance must be retained, along with campaign evidence')
     for file in QA_ARCHIVES:
         if file not in removed:
             raise ValueError('Missing explicitly removable QA archive: ' + file)
@@ -112,7 +114,8 @@ def verify_recipe(contents):
         if re.search(rf'^\s*{field}:', contents, re.MULTILINE):
             raise ValueError('Field contradicts the reviewed project recipe: ' + field)
     return {'version': version, 'code': int(code), 'commit': commits[0],
-            'removed_optional_archives': sorted(set(removed).intersection(OPTIONAL_SCANDELETE_ARCHIVES))}
+            'removed_fixtures': sorted(set(removed).intersection(TEST_FIXTURE_ARCHIVES)),
+            'ignored_campaign_reports': sorted(set(ignored).intersection(CAMPAIGN_REPORT_ARCHIVES))}
 
 
 def verify_metadata(metadata):
@@ -137,11 +140,13 @@ def verify_tag(repository, recipe):
     if commit != expected_commit:
         raise ValueError('Release tag resolves to a different commit')
     tagged_archives = subprocess.check_output(
-        ['git', 'ls-tree', '-r', '--name-only', commit, '--', *OPTIONAL_SCANDELETE_ARCHIVES],
+        ['git', 'ls-tree', '-r', '--name-only', commit, '--', *TEST_FIXTURE_ARCHIVES, *CAMPAIGN_REPORT_ARCHIVES],
         cwd=repository, text=True,
     ).splitlines()
-    if sorted(tagged_archives) != recipe['removed_optional_archives']:
-        raise ValueError('scandelete must match the test and campaign report archives in the release tag')
+    if sorted(set(tagged_archives).intersection(TEST_FIXTURE_ARCHIVES)) != recipe['removed_fixtures']:
+        raise ValueError('scandelete must match the test fixture archives in the release tag')
+    if sorted(set(tagged_archives).intersection(CAMPAIGN_REPORT_ARCHIVES)) != recipe['ignored_campaign_reports']:
+        raise ValueError('scanignore must retain the campaign report archives in the release tag')
     build = git_at_tag(repository, version, 'app/build.gradle.kts')
     for field, expected in (
         ('applicationId', APP_ID),
