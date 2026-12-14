@@ -21,6 +21,15 @@ TEST_FIXTURE_ARCHIVES = (
     'tools/tests/fixtures/short15-all-stars-v1.tar.gz',
     'tools/tests/fixtures/short15-release-v1.tar.gz',
 )
+CAMPAIGN_REPORT_ARCHIVES = (
+    'docs/new_campaigns/final/assignments.json.gz',
+    'docs/new_campaigns/final/recount.json.gz',
+    'docs/new_campaigns/final/themes10-comparison.json.gz',
+    'docs/new_campaigns/final/themes10-preliminary.json.gz',
+    'docs/new_campaigns/final/themes10-verification.json.gz',
+    'docs/new_campaigns/final/trials9-simulation.json.gz',
+)
+OPTIONAL_SCANDELETE_ARCHIVES = TEST_FIXTURE_ARCHIVES + CAMPAIGN_REPORT_ARCHIVES
 
 
 def scalar(contents, key):
@@ -90,7 +99,7 @@ def verify_recipe(contents):
     removed = [line.removeprefix('      - ') for block in deletes for line in block.splitlines()]
     if len(deletes) != 1 or len(removed) != len(set(removed)):
         raise ValueError('Expected a single scandelete list with unique paths')
-    if any(file not in QA_ARCHIVES + TEST_FIXTURE_ARCHIVES for file in removed):
+    if any(file not in QA_ARCHIVES + OPTIONAL_SCANDELETE_ARCHIVES for file in removed):
         raise ValueError('Unexpected scandelete path; provenance must be retained')
     for file in QA_ARCHIVES:
         if file not in removed:
@@ -103,7 +112,7 @@ def verify_recipe(contents):
         if re.search(rf'^\s*{field}:', contents, re.MULTILINE):
             raise ValueError('Field contradicts the reviewed project recipe: ' + field)
     return {'version': version, 'code': int(code), 'commit': commits[0],
-            'removed_fixtures': sorted(set(removed).intersection(TEST_FIXTURE_ARCHIVES))}
+            'removed_optional_archives': sorted(set(removed).intersection(OPTIONAL_SCANDELETE_ARCHIVES))}
 
 
 def verify_metadata(metadata):
@@ -127,12 +136,12 @@ def verify_tag(repository, recipe):
     ).strip()
     if commit != expected_commit:
         raise ValueError('Release tag resolves to a different commit')
-    tagged_fixtures = subprocess.check_output(
-        ['git', 'ls-tree', '-r', '--name-only', commit, '--', *TEST_FIXTURE_ARCHIVES],
+    tagged_archives = subprocess.check_output(
+        ['git', 'ls-tree', '-r', '--name-only', commit, '--', *OPTIONAL_SCANDELETE_ARCHIVES],
         cwd=repository, text=True,
     ).splitlines()
-    if sorted(tagged_fixtures) != recipe['removed_fixtures']:
-        raise ValueError('scandelete must match the test fixture archives in the release tag')
+    if sorted(tagged_archives) != recipe['removed_optional_archives']:
+        raise ValueError('scandelete must match the test and campaign report archives in the release tag')
     build = git_at_tag(repository, version, 'app/build.gradle.kts')
     for field, expected in (
         ('applicationId', APP_ID),

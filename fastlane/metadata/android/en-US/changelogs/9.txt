@@ -1,0 +1,3 @@
+Two new campaigns, Journey Through Themes and Nine Trials, add 19 levels, 19 challenges, and 3 riddles. The game now has 5 campaigns, 64 levels, and 157 challenges.
+
+The campaign statistics use a clearer summary with an expandable explanation of how words and hints are counted. After saving progress, Exit closes the game and removes it from Recents.

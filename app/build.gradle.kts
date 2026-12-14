@@ -185,8 +185,8 @@ android {
         applicationId = "io.github.volmir.wordscombination"
         minSdk = 24
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.2.0"
+        versionCode = 9
+        versionName = "1.2.1"
         testInstrumentationRunner = "com.example.sostavslova.WordsTestRunner"
     }
 

@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from tools.check_fdroid_submission_candidate import (
-    TEST_FIXTURE_ARCHIVES, scalar, verify_metadata, verify_recipe, verify_tag,
+    CAMPAIGN_REPORT_ARCHIVES, TEST_FIXTURE_ARCHIVES, scalar, verify_metadata, verify_recipe, verify_tag,
 )
 
 
@@ -141,25 +141,27 @@ class FdroidSubmissionCandidateTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'different commit'):
                 verify_tag(Path('/synthetic'), recipe)
 
-    def test_scandelete_requires_exact_test_fixture_paths(self):
-        recipe = self.recipe.replace(f'      - {TEST_FIXTURE_ARCHIVES[0]}\n', '', 1)
-        entry = '      - ' + TEST_FIXTURE_ARCHIVES[0] + '\n'
-        exact = recipe.replace('    scandelete:\n', '    scandelete:\n' + entry, 1)
-        self.assertIn(TEST_FIXTURE_ARCHIVES[0], verify_recipe(exact)['removed_fixtures'])
-        broad = exact.replace(entry, '      - tools/tests/fixtures\n', 1)
-        with self.assertRaisesRegex(ValueError, 'Unexpected scandelete path'):
-            verify_recipe(broad)
+    def test_scandelete_requires_exact_optional_archive_paths(self):
+        for archive in (TEST_FIXTURE_ARCHIVES[0], CAMPAIGN_REPORT_ARCHIVES[0]):
+            with self.subTest(archive=archive):
+                entry = f'      - {archive}\n'
+                recipe = self.recipe.replace(entry, '', 1)
+                exact = recipe.replace('    scandelete:\n', '    scandelete:\n' + entry, 1)
+                self.assertIn(archive, verify_recipe(exact)['removed_optional_archives'])
+                broad = exact.replace(entry, f'      - {Path(archive).parent}\n', 1)
+                with self.assertRaisesRegex(ValueError, 'Unexpected scandelete path'):
+                    verify_recipe(broad)
 
-    def test_scandelete_matches_fixture_presence_at_tag(self):
+    def test_scandelete_matches_optional_archive_presence_at_tag(self):
         recipe = verify_recipe(self.recipe)
-        fixture = TEST_FIXTURE_ARCHIVES[0]
-        for listed, present in (([], fixture), ([fixture], '')):
-            with self.subTest(listed=listed, present=present):
-                candidate = dict(recipe, removed_fixtures=listed)
-                with patch('tools.check_fdroid_submission_candidate.subprocess.check_output',
-                           side_effect=[candidate['commit'], present]):
-                    with self.assertRaisesRegex(ValueError, 'fixture archives in the release tag'):
-                        verify_tag(Path('/synthetic'), candidate)
+        for archive in (TEST_FIXTURE_ARCHIVES[0], CAMPAIGN_REPORT_ARCHIVES[0]):
+            for listed, present in (([], archive), ([archive], '')):
+                with self.subTest(listed=listed, present=present):
+                    candidate = dict(recipe, removed_optional_archives=listed)
+                    with patch('tools.check_fdroid_submission_candidate.subprocess.check_output',
+                               side_effect=[candidate['commit'], present]):
+                        with self.assertRaisesRegex(ValueError, 'archives in the release tag'):
+                            verify_tag(Path('/synthetic'), candidate)
 
     def test_consistent_new_versions_are_not_pinned_to_old_release(self):
         recipe = verify_recipe(self.recipe)

@@ -1,6 +1,6 @@
 Words Combination («Составь слова») is an offline Android word game with a Russian interface and dictionary. Use the letters of a long word to make new words, solve riddles, and find words with a given length, letter, ending, or theme.
 
-The three campaigns have 45 levels and 138 challenges in total. Short has 10 levels, Normal has 15, and Long has 20. Each has its own starting words, challenges, and pace. Switch campaigns from the menu. Found words, stars, achievements, and hints are saved separately, and each campaign can be reset on its own.
+The five campaigns have 64 levels and 157 challenges in total. The classic Short (10 levels), Normal (15), and Long (20) campaigns feature different sets of challenges. Journey Through Themes («Путешествие по темам») has 10 levels, each with a different theme. Nine Trials («Девять испытаний») has 9 levels, each featuring one challenge of a different type. Switch campaigns from the menu. Found words, stars, achievements, and hints are saved separately, and each campaign can be reset on its own.
 
 Earn one star per completed challenge and collect every star in a level to advance. Collect every star in a campaign to unlock its finale and Master status. Revisit completed levels to find more words and earn optional rewards. There are seven types of level achievements, with availability based on the words in each level.
 
