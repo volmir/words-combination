@@ -1,8 +1,10 @@
 package com.example.sostavslova.ui
 
+import android.app.ActivityManager
 import android.content.ContextWrapper
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.lifecycle.Lifecycle
 import androidx.test.espresso.Espresso
 import com.example.sostavslova.MainActivity
 import com.example.sostavslova.WordsApplication
@@ -19,6 +21,25 @@ class ExitNavigationTest {
         compose.dismissWelcomeIfShown()
     }
     private fun back() = Espresso.pressBack()
+
+    @Suppress("DEPRECATION") // persistentId also identifies finished tasks on Android 7–9.
+    @Test fun confirmingDrawerExitClosesActivityAndRemovesTaskFromRecents() {
+        val scenario = compose.activityRule.scenario
+        val taskId = compose.activity.taskId
+        val activityManager = compose.activity.getSystemService(ActivityManager::class.java)
+        fun taskIsInRecents() = activityManager.appTasks.any { it.taskInfo.persistentId == taskId }
+
+        assertTrue("The app task should be in Recents before exit", taskIsInRecents())
+        compose.onNodeWithTag("app_menu").performClick()
+        compose.onNodeWithTag("drawer_exit").performScrollTo().performClick()
+        compose.waitUntil(10_000) {
+            runCatching { compose.onNodeWithTag("exit_dialog_confirm").assertIsEnabled() }.isSuccess
+        }
+        compose.onNodeWithTag("exit_dialog_confirm").performClick()
+
+        compose.waitUntil(10_000) { scenario.state == Lifecycle.State.DESTROYED }
+        assertFalse("The app task should be removed from Recents after exit", taskIsInRecents())
+    }
 
     @Test fun drawerBackClosesDrawerAndDialogSurvivesRecreationWithCancel() {
         compose.onNodeWithTag("app_menu").performClick()

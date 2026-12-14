@@ -165,7 +165,7 @@ private fun WordsSessionApp(
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(exitState.finish, switching, lifecycleOwner, context) {
         if (exitState.finish && !switching) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            if (selection.acceptsActions(session)) context.findActivity()?.finishAffinity()
+            if (selection.acceptsActions(session)) context.findActivity()?.finishAndRemoveTask()
         }
     }
     val backStackEntry by navController.currentBackStackEntryAsState()
