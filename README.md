@@ -182,8 +182,7 @@ bash ./gradlew --offline :core:test :app:verifyDictionaryLicenses :app:verifyOwn
 поиск комбинаций букв и оптимизацию алгоритмов. Архитектура современного
 Android-приложения описана в разделе [«Устройство проекта»](#устройство-проекта).
 
-Ссылка на архивный проект [Words API](https://github.com/volmir/words-api)
-может быть недоступна до публикации очищенной версии репозитория.
+Исходный код исторической веб-версии: [Words API](https://github.com/volmir/words-api).
 
 ## Происхождение и публикация
 
