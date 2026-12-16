@@ -1,5 +1,7 @@
 # Составь слова
 
+[Words Combination — English overview](README.en.md)
+
 В рабочей сборке установлен [пакет пяти кампаний NC-10](docs/new_campaigns/NC-10.md).
 [Функциональная приёмка и статус публикации](docs/new_campaigns/NC-12.md).
 
