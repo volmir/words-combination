@@ -32,8 +32,9 @@ bash ./gradlew --offline :core:test :app:assembleDebug :app:assembleDebugAndroid
 приводит к ошибке. Установку всех данных выполняет штатный установщик
 пакета. Gradle генерирует каталог и синхронизирует assets.
 
-Для Gradle нужны JDK 21, Android SDK и обычные кэши зависимостей. Отсутствие
-этих кэшей — отдельное ограничение offline-сборки, оно не относится к генератору.
+Для сборки нужны JDK 21, Android SDK Platform 36 и инструменты SDK.
+Для работы без сети в кэше уже должны быть дистрибутив Gradle для Wrapper,
+плагины и зависимости проекта. Генератор загадок от этих кэшей не зависит.
 Действующий рецепт F-Droid и правила его обновления описаны в
 [RELEASE_PROCESS.md](RELEASE_PROCESS.md); этот раздел описывает сборщик загадок
 и не задаёт шаблон metadata или настройки Java для buildserver.
@@ -52,8 +53,9 @@ bash ./gradlew --offline :core:test :app:assembleDebug :app:assembleDebugAndroid
 release gate), `verifyDictionaryLicenses`, `verifyRuntimeNotices` и
 `verifyPrivacyPublication` сохраняют проверки содержимого, происхождения,
 прав и упаковки. Последние два независимо проверяют библиотеки и приватность.
-Удаление старого формата не решает оставшиеся правовые вопросы wordlist,
-графики, Protobuf, подписанного релиза и F-Droid.
+Права на wordlist и графику, подпись и заявку F-Droid проверяют отдельно.
+В [текущем инвентаре](../legal/RUNTIME_LIBRARIES.json) Protobuf не указан.
+Историческое уведомление сохранено.
 
 Восстановление сохранений не зависит от формата загадок. Действующий контракт
 `CampaignIdentity` описан в [SPEC.md](SPEC.md) §5; SHA байтов `campaign.json`

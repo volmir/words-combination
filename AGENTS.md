@@ -75,15 +75,15 @@ README.md читай по нужным разделам (архитектура,
 
 | Что менял | Что запускать |
 |---|---|
-| Логика в `:core` | `./gradlew :core:test --tests 'com.example.sostavslova.core.<Класс>Test' --console=plain`, затем весь `:core:test` |
-| Kotlin в `:app` (промежуточно) | `./gradlew :app:compileDebugKotlin --console=plain` |
-| Тесты в `androidTest` | `./gradlew :app:compileDebugAndroidTestKotlin`; `:app:connectedDebugAndroidTest` только при наличии эмулятора или устройства |
-| Строки, ресурсы, манифест | `./gradlew :app:lintDebug` |
+| Логика в `:core` | `bash ./gradlew :core:test --tests 'com.example.sostavslova.core.<Класс>Test' --console=plain`, затем весь `:core:test` |
+| Kotlin в `:app` (промежуточно) | `bash ./gradlew :app:compileDebugKotlin --console=plain` |
+| Тесты в `androidTest` | `bash ./gradlew :app:compileDebugAndroidTestKotlin`; `:app:connectedDebugAndroidTest` только при наличии эмулятора или устройства |
+| Строки, ресурсы, манифест | `bash ./gradlew :app:lintDebug` |
 | `tools/` | `python3 -m unittest discover tools/tests` |
 | `docs/`, README, AGENTS | `bash orchestrator/run.sh --check docs` |
 | `orchestrator/` | `bash -n orchestrator/run.sh`, затем `bash orchestrator/run.sh --check orchestrator` |
-| `data/`, `legal/` | `./gradlew :app:verifyDictionaryLicenses`, затем `:core:test` |
-| Gradle, R8, манифест, подпись | `./gradlew :app:assembleRelease` |
+| `data/`, `legal/` | `bash ./gradlew :app:verifyDictionaryLicenses`, затем `:core:test` |
+| Gradle, R8, манифест, подпись | `bash ./gradlew :app:assembleRelease` |
 | Гейт перед коммитом | `:core:test` и `:app:assembleDebug` (он сам запускает `syncDictionaryAssets` и `verifyDictionaryLicenses`) плюс строки выше по типу правки |
 
 Если команду запустить нельзя (нет сети, Android SDK, эмулятора), скажи об этом явно и пометь пункт «не проверено». Не имитируй вывод и не пропускай тесты молча.
