@@ -92,5 +92,4 @@ architecture, the REST API, and how the author optimized the algorithms for
 finding letter combinations. The [engineering walkthrough](#engineering-walkthrough)
 describes the current Android app.
 
-The link to the archival [Words API](https://github.com/volmir/words-api)
-project may be unavailable until a cleaned-up version of the repository is published.
+Source code of the historical web version: [Words API](https://github.com/volmir/words-api).
