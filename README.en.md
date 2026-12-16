@@ -83,3 +83,14 @@ test the Python tools. For Android UI tests, use
 `bash ./gradlew --offline :app:connectedDebugAndroidTest` with a connected
 device or running emulator. The [full checklist](README.md#сборка-и-проверки)
 also covers dictionary licenses, riddles and runtime notices.
+
+## Game history
+
+On January 30, 2018, volmir published [an article on Habr](https://habr.com/ru/articles/347852/)
+in Russian about an early web version of the game. It covers the PHP and Yii2
+architecture, the REST API, and how the author optimized the algorithms for
+finding letter combinations. The [engineering walkthrough](#engineering-walkthrough)
+describes the current Android app.
+
+The link to the archival [Words API](https://github.com/volmir/words-api)
+project may be unavailable until a cleaned-up version of the repository is published.
