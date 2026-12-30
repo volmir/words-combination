@@ -238,7 +238,7 @@ def campaign_input(context, key):
                   familiarity=context.payload['dictionary']['word_familiarity']['sha256'],
                   riddles=context.approved['campaigns'][key]['sha256'],
                   category_words=entry['category_words']['sha256'],
-                  payload_sha256=context.decision['payload_sha256'],
+                  payload_sha256=getattr(context, 'prior_payloads', {}).get(key, context.decision['payload_sha256']),
                   owned_hints_contract=context.approved['source_contract_sha256'])
     return SimpleNamespace(entry=entry, campaign=campaign, campaign_path=campaign_path, profile=profile,
                            config=config, inputs=inputs, riddles=directory / riddle_name)
@@ -301,12 +301,18 @@ def verify_production_baseline(directory):
 
 
 def verify_production_transition(directory, current, candidate):
-    """Require the exact audited migration source before installing BAL-P02."""
+    """Require the exact audited migration source before replacing a production package."""
     if 'new_campaigns' in candidate:
+        from tools.new_campaign_package import TRIALS_REVISION, is_trials_baseline
+
         verify(directory, production=True)
-        if not exact(current, candidate) and (
-                current.get('payload', {}).get('sha256') != BAL_PAYLOAD_SHA256
-                or sha(regular(directory, 'SHA256SUMS')) != BAL_CHECKSUMS_SHA256):
+        if exact(current, candidate):
+            return
+        if TRIALS_REVISION in candidate['new_campaigns']:
+            if not is_trials_baseline(directory):
+                raise ValueError('TRIALS-02 requires the exact NC-10 migration baseline')
+        elif (current.get('payload', {}).get('sha256') != BAL_PAYLOAD_SHA256
+              or sha(regular(directory, 'SHA256SUMS')) != BAL_CHECKSUMS_SHA256):
             raise ValueError('The specialized campaigns require the exact BAL-P02 baseline')
     elif 'new_campaigns' in current:
         raise ValueError('Cannot downgrade the installed five-campaign package')
@@ -392,6 +398,32 @@ def verify_reports(context, key, item):
             and isinstance(processors, dict) and processors.get('CampaignValidator.kt') ==
             'e84d4f4811fa39ed44a706d563a8c053747c8cf2199f954ed10f299d15b8c36b'):
         expected_processors['CampaignValidator.kt'] = 'e84d4f4811fa39ed44a706d563a8c053747c8cf2199f954ed10f299d15b8c36b'
+    # TRIALS-02 adds an optional T5 field absent from the archived BAL-P02 inputs.
+    if context.decision_sha256 == BAL_DECISION_SHA256 and isinstance(processors, dict):
+        for name, (current, archived) in {
+            'Campaign.kt': (
+                '7fef960867d13a4778efc60096323418157da78b23db0a288eca00461557b760',
+                '23d48a719516991ab29a468d9a828f76d6f771398787beeff9f5ce3ae244ffa6',
+            ),
+            'CampaignValidator.kt': (
+                '2128527f5dbe65c5e361d3c3cfae3def8dce5e1b6406b2703623ee95acfb5c70',
+                'e84d4f4811fa39ed44a706d563a8c053747c8cf2199f954ed10f299d15b8c36b',
+            ),
+            'CampaignDatasetAudit.kt': (
+                'cc148403e8aa4420302050402bb59f8600fd916b9f8b18dfa4cc6000800de0cc',
+                'd98a7748cab4589ef37a9d7b704312b8877dda161af71193c31613e5c4f3f8bb',
+            ),
+            'campaign_rules.py': (
+                'c5bd527bc84035005f44538f4dd0663a905b11c34a9c91490d6119f9362ccce6',
+                'b359bf0882d0e2775df59fb5112deb5293123d1777a94e684a0c945d59868bf9',
+            ),
+            'validate_campaign.py': (
+                '613d9e77b1b8e61af9c2ae75e1db0ac78feddf6100612de5ff86b2f04b6d505a',
+                '6bd93de174f1fd715eefd7734344590b4df8473ca0c82622882d829dff5f5704',
+            ),
+        }.items():
+            if expected_processors[name] == current and processors.get(name) == archived:
+                expected_processors[name] = archived
     model = quality['config']
     expected_config = dict(config, max_stars=entry['max_stars'],
                            profile=dict(config['profile'], max_stars=entry['max_stars']),

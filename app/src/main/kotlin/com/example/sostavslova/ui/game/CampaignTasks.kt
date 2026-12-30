@@ -51,6 +51,10 @@ internal fun CampaignTasks(state: GameUiState) {
                     Text(stringResource(R.string.game_task_t3_exclusions),
                         style = MaterialTheme.typography.bodyMedium)
                 }
+                if (task is CampaignTask.T5 && task.excludedWords.isNotEmpty()) {
+                    Text(stringResource(R.string.game_task_t5_exclusions),
+                        style = MaterialTheme.typography.bodyMedium)
+                }
                 if (task is CampaignTask.T4) {
                     RiddleList(state.riddles[task.id].orEmpty())
                 }

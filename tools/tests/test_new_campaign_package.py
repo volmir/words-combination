@@ -1,4 +1,4 @@
-"""Verify the installed NC-09 projection and reject rehashed changes to it."""
+"""Verify the installed specialized campaigns and reject rehashed changes to them."""
 from pathlib import Path
 import shutil
 import sys
@@ -23,13 +23,18 @@ class NewCampaignPackageTest(unittest.TestCase):
             self.assertEqual((5, 64, 157), (len(manifest['campaigns']),
                              sum(row['levels'] for row in manifest['campaigns']),
                              sum(row['max_stars'] for row in manifest['campaigns'])))
+            candidate, decision = extension.trials_approval()
+            self.assertEqual(decision, manifest['new_campaigns'][extension.TRIALS_REVISION])
+            self.assertEqual(decision['approval_sha256'], manifest['package_decision_sha256'])
+            item = package.campaign_input(context, 'trials9')
+            self.assertEqual(candidate['campaign']['sha256'], package.sha(item.campaign_path))
+            self.assertEqual(['положение'], item.campaign['levels'][5]['tasks'][0]['excludedWords'])
             quality_path = copy / 'quality_trials9.json'
             quality = package.read_json(quality_path)
             self.assertEqual([7], quality['phases']['comparison']['findings']['too_easy'])
             self.assertEqual([], quality['phases']['verification']['findings']['too_easy'])
             quality['phases']['comparison']['findings']['too_easy'] = []
             quality_path.write_bytes(package.encoded(quality))
-            item = package.campaign_input(context, 'trials9')
             with self.assertRaisesRegex(ValueError, 'Quality evidence differs'):
                 package.derived_entry(context, 'trials9', item)
 

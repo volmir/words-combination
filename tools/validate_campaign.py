@@ -83,7 +83,7 @@ def check_exclusions(report, level, answers):
     valid = True
     for task in level['tasks']:
         kind = task['type']
-        if kind == 'T3' and not valid_exclusions(task.get('excludedWords', []), answers):
+        if kind in {'T3', 'T5'} and not valid_exclusions(task.get('excludedWords', []), answers):
             fail('excludedWords', 'Expected unique canonical buildable dictionary words', task['id'])
             valid = False
             continue
@@ -811,10 +811,10 @@ def validate_explicit_structure(campaign, profile):
                 fail(f'{key}: T9 n exceeds the number of distinct source letters')
 
             assigned = []
+            if kind in {'T3', 'T5'} and not _role_words(task.get('excludedWords', []), source):
+                fail(f'{key}: invalid excludedWords')
             if kind == 'T3':
                 assigned = [task.get('hintTarget')]
-                if not _role_words(task.get('excludedWords', []), source):
-                    fail(f'{key}: invalid excludedWords')
             elif kind in {'T4', 'T6'}:
                 assigned = task.get('targets' if kind == 'T4' else 'words')
                 if not assigned:
@@ -888,9 +888,11 @@ def validate_editorial_campaign(campaign, profile, dictionary, category_words=No
         for task in level['tasks']:
             kind, key = task['type'], task['id']
             address = f'L{number}/{key}'
+            if kind in {'T3', 'T5'} and not valid_exclusions(task.get('excludedWords', []), answers):
+                raise ValueError(f'{address}: unavailable excludedWords')
             if kind == 'T3':
-                if task['hintTarget'] not in hint_pool or not valid_exclusions(task.get('excludedWords', []), answers):
-                    raise ValueError(f'{address}: unavailable T3 hintTarget or excludedWords')
+                if task['hintTarget'] not in hint_pool:
+                    raise ValueError(f'{address}: unavailable T3 hintTarget')
             elif kind == 'T4':
                 if not set(task['targets']) <= hint_pool - campaign_profiles.T4_STOPWORDS:
                     raise ValueError(f'{address}: invalid T4 target role')

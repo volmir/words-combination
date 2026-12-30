@@ -72,10 +72,12 @@ sealed interface CampaignTask {
         val ending: String,
         val minLength: Int,
         val n: Int = DEFAULT_COUNT,
+        val excludedWords: List<String> = emptyList(),
     ) : CampaignTask {
         override val type: TaskType get() = TaskType.T5
 
-        internal fun accepts(word: String): Boolean = word.length >= minLength && word.endsWith(ending)
+        internal fun accepts(word: String): Boolean =
+            word.length >= minLength && word.endsWith(ending) && word !in excludedWords
 
         companion object {
             const val DEFAULT_COUNT = 1

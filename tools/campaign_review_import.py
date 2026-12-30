@@ -687,6 +687,8 @@ def _validate_candidate(campaign: dict, original_campaign: dict, dictionary: set
                     raise ValueError(f"{task_id}: назначена исключённая цель T4")
                 assigned_targets.extend((task_id, target) for target in normalized)
             elif kind == "T5":
+                if not valid_exclusions(task.get("excludedWords", []), available):
+                    raise ValueError(f"{task_id}: неверный список excludedWords")
                 ending = task.get("ending")
                 min_length = task.get("minLength")
                 if (not isinstance(ending, str) or ending != word_norm(ending)

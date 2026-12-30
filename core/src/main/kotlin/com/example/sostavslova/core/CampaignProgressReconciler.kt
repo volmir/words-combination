@@ -305,6 +305,10 @@ object CampaignProgressReconciler {
                     previous.excludedWords.toSet() == current.excludedWords.toSet()
             previous is CampaignTask.T4 && current is CampaignTask.T4 ->
                 previous.id == current.id && previous.targets.toSet() == current.targets.toSet()
+            previous is CampaignTask.T5 && current is CampaignTask.T5 ->
+                previous.id == current.id && previous.ending == current.ending &&
+                    previous.minLength == current.minLength && previous.n == current.n &&
+                    previous.excludedWords.toSet() == current.excludedWords.toSet()
             previous is CampaignTask.T6 && current is CampaignTask.T6 ->
                 previous.id == current.id && previous.category == current.category &&
                     previous.n == current.n && previous.words.toSet() == current.words.toSet()

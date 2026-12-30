@@ -32,7 +32,8 @@ def task_predicate(task, count_min_length=COUNT_MIN_LENGTH):
     elif kind in ('T4', 'T6'):
         matches = set(task['targets' if kind == 'T4' else 'words']).__contains__
     elif kind == 'T5':
-        matches = lambda word: len(word) >= task['minLength'] and word.endswith(task['ending'])
+        matches = lambda word: (len(word) >= task['minLength'] and word.endswith(task['ending'])
+                                and word not in task.get('excludedWords', ()))
     elif kind == 'T7':
         matches = lambda word: task['letter'] in word
     elif kind == 'T8':

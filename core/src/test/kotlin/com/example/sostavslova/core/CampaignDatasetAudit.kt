@@ -55,7 +55,8 @@ object CampaignDatasetAudit {
                                 TaskType.T5 -> {
                                     val n = if (task.has("n")) task.strictInt("n")
                                         else CampaignTask.T5.DEFAULT_COUNT
-                                    CampaignTask.T5(id, task.getString("ending"), task.integer("minLength"), n)
+                                    CampaignTask.T5(id, task.getString("ending"), task.integer("minLength"), n,
+                                        task.optionalStrings("excludedWords"))
                                 }
                                 TaskType.T6 -> CampaignTask.T6(id, task.getString("category"), task.integer("n"), task.getJSONArray("words").strings())
                                 TaskType.T7 -> CampaignTask.T7(id, task.getString("letter").single(), task.integer("n"))

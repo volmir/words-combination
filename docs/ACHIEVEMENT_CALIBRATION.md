@@ -16,7 +16,7 @@
 
 - `data/words.txt` — `af09f66a2022cd4731779bbde57de26d766e3c9f5d932c8dd30284c6f06fd5f7`
 - `data/word_familiarity.txt` — `e29adb131c6d8bde0696badc2fd1e55b8bfd0e1ea3a89479c1fcc5b6af85b501`
-- `data/manifest.json` — `118764a6df6cd77d96c443a9611b390a3e76ec1f0f3a9ff29a43fa5839425960`
+- `data/manifest.json` — `ff16c5a7234fc344cd8770c8b99f6bf71265b65cb4ec78ed1f5ae2b8ac64d707`
 - `tools/campaign_profiles.json` — `d9cda1106a0549168b42976169cfe0be5cf736e109c9f9001468a50a5726eedf`
 - `docs/new_campaigns/final/profiles.json` — `c4bf56ae298a3ce950f59b605052b7dc78214c5b9dbad3c5c4ef0528fb5b19a2`
 
@@ -121,7 +121,7 @@
 
 ## trials9
 
-`data/campaign_trials9.json` — `377f5cf21cc20d7c06fa18dea13f677dc1da1e1d819bb38eee2d7eba2e44b596`
+`data/campaign_trials9.json` — `656e439e0111da99538aa160ca0271cdc649d23990fad002e41606999161d027`
 
 Уровней **9**, звёзд R/M **9/9**, доступных наград **63**.
 

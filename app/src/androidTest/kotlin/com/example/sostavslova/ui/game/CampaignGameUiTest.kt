@@ -105,9 +105,9 @@ class CampaignGameUiTest {
     }
 
     @Test fun t5ShowsPluralTitlePartialProgressAndExplanation() {
-        val task = CampaignTask.T5("l1-t5", "ка", 4, n = 2)
+        val task = CampaignTask.T5("l1-t5", "ка", 4, n = 2, excludedWords = listOf("стенка"))
         val level = CampaignLevel(1, "электростанция", null, 1, listOf(task))
-        val game = GameState.start(level.word, WordIndex(listOf("елка", "леска")), listOf("елка"))
+        val game = GameState.start(level.word, WordIndex(listOf("елка", "леска", "стенка")), listOf("елка", "стенка"))
         val evaluation = TaskRules.evaluate(CurrentCampaignLevel(level, game), 4)
         val state = mutableStateOf(GameUiState(loading = false, game = game, campaignLevel = evaluation.state,
             taskProgress = evaluation.progress, totalLevels = 1))
@@ -115,6 +115,8 @@ class CampaignGameUiTest {
 
         compose.onNodeWithTag("level_task_t5").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Найдите 2 слова с окончанием «ка» длиной от 4 букв").assertIsDisplayed()
+        compose.onNodeWithText("Очевидные части исходного слова не засчитываются в этом задании, но идут в общий счёт.")
+            .assertIsDisplayed()
         compose.onNodeWithTag("game_task_progress_${task.id}").assertTextEquals("1/2")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Выполнено: 1 из 2")))
         compose.onNodeWithContentDescription("Задание ещё не выполнено").assertExists()

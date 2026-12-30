@@ -26,11 +26,12 @@ import org.junit.rules.TemporaryFolder
 class CampaignJsonUpgradeTest {
     @get:Rule val temporary = TemporaryFolder()
 
-    @Test fun t5DefaultsToOneAndAcceptsOnlyAnExplicitIntegerOneOrTwo() {
-        fun withCount(n: Any): String {
+    @Test fun t5DefaultsToOneAndAcceptsTwoAndAnOptionalExclusion() {
+        fun withCount(n: Any, excluded: org.json.JSONArray? = null): String {
             val root = JSONObject(miniCampaignJson)
             val tasks = root.getJSONArray("levels").getJSONObject(0).getJSONArray("tasks")
-            tasks.getJSONObject(tasks.length() - 1).put("n", n)
+            val task = tasks.getJSONObject(tasks.length() - 1).put("n", n)
+            if (excluded != null) task.put("excludedWords", excluded)
             return root.toString()
         }
 
@@ -38,6 +39,9 @@ class CampaignJsonUpgradeTest {
         assertEquals(legacy, CampaignJson.decode(withCount(1)))
         assertEquals(CampaignTask.T5("ending", "ка", 3, n = 2),
             CampaignJson.decode(withCount(2)).levels.first().tasks.last())
+        val revised = withCount(2, org.json.JSONArray(listOf("река")))
+        assertEquals(CampaignTask.T5("ending", "ка", 3, n = 2, excludedWords = listOf("река")),
+            CampaignJson.decode(revised).levels.first().tasks.last())
         for (invalid in listOf(JSONObject.NULL, "2", 2.5, 0, -1, 3)) {
             assertThrows(IllegalArgumentException::class.java) { CampaignJson.decode(withCount(invalid)) }
         }

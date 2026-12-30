@@ -7,7 +7,7 @@ import com.example.sostavslova.core.CampaignRevisionMigration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Исторические входы переноса BAL-MIG-01. Применяется только к известным байтам BAL-D04. */
+/** Исторические входы переноса для конкретных редакций кампаний. */
 internal class CampaignRevisionAssets(private val readRaw: (Int) -> ByteArray) {
     private data class Source(val resource: Int, val sha: String)
 
@@ -28,6 +28,10 @@ internal class CampaignRevisionAssets(private val readRaw: (Int) -> ByteArray) {
         CampaignProgressSlot.LONG to Transition(
             "1c5f0c21cd2a14c039e98063db8262bd838a81a4c637f90f00ccf7cc6bd296c9",
             listOf(Source(R.raw.balance_mci02_long20, "57ffdac13f38c4734964cc14a9bceb2f6e72a9ee380abf275d7cfb13b85da00a")),
+        ),
+        CampaignProgressSlot.TRIALS to Transition(
+            "656e439e0111da99538aa160ca0271cdc649d23990fad002e41606999161d027",
+            listOf(Source(R.raw.nc10_trials9, "377f5cf21cc20d7c06fa18dea13f677dc1da1e1d819bb38eee2d7eba2e44b596")),
         ),
     )
 

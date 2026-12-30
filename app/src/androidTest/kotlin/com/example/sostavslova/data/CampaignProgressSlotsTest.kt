@@ -2,6 +2,7 @@ package com.example.sostavslova.data
 
 import androidx.datastore.core.DataStore
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.sostavslova.R
 import com.example.sostavslova.core.AnswerResult
 import com.example.sostavslova.core.Campaign
 import com.example.sostavslova.core.CampaignIdentity
@@ -19,6 +20,7 @@ import com.example.sostavslova.core.WordIndex
 import com.example.sostavslova.data.CampaignProgressSlot.LONG
 import com.example.sostavslova.data.CampaignProgressSlot.NORMAL
 import com.example.sostavslova.data.CampaignProgressSlot.SHORT
+import com.example.sostavslova.data.CampaignProgressSlot.TRIALS
 import com.example.sostavslova.data.jsonstore.PreferenceDataStoreFactory
 import com.example.sostavslova.data.jsonstore.Preferences
 import com.example.sostavslova.data.jsonstore.PreferencesSerializer
@@ -34,7 +36,9 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.encodeToString
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -429,6 +433,66 @@ class CampaignProgressSlotsTest {
             assertNotNull(assets.migrationFor(slot, target))
             assertNull(assets.migrationFor(slot, baseline))
             assertNull(assets.migrationFor(slots.first { it != slot }, target))
+        }
+    }
+
+    @Test fun trialsRevisionRecountsTheStarFromSavedAnswersAndKeepsTheOldResult() = runTest {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val assets = CampaignRevisionAssets { id -> context.resources.openRawResource(id).use { it.readBytes() } }
+        val oldJson = context.resources.openRawResource(R.raw.nc10_trials9)
+            .bufferedReader().use { it.readText() }
+        val newJson = context.assets.open("campaign_trials9.json").bufferedReader().use { it.readText() }
+        val old = CampaignJson.decode(oldJson).copy(contentSha256 = sha256(oldJson.toByteArray()))
+        val revised = CampaignJson.decode(newJson).copy(contentSha256 = sha256(newJson.toByteArray()))
+        val level = revised.levels[5]
+        val task = level.tasks.single() as CampaignTask.T5
+        assertEquals(2, (old.levels[5].tasks.single() as CampaignTask.T5).n)
+        assertEquals(2, task.n)
+        assertEquals(listOf("положение"), task.excludedWords)
+        assertEquals(CampaignIdentity.of(old), CampaignIdentity.of(revised))
+        assertNull(assets.migrationFor(TRIALS, old))
+        assertNotNull(assets.migrationFor(TRIALS, revised))
+
+        val index = context.assets.open("words.txt").bufferedReader().use { WordIndex.fromText(it.readText()) }
+        val answers = listOf("положение", "сложение", "послание")
+        for (oldCount in listOf(2, 3)) {
+            withStore(progressFile("trials-$oldCount")) { store ->
+                val repository = ProgressRepository(store, campaignRevisionMigration = assets::migrationFor)
+                val initial = CampaignProgress(campaignId = CampaignIdentity.of(old), highestUnlockedLevel = 6)
+                store.edit { it[TRIALS.progressKey] = Json.encodeToString(CampaignProgressDto.fromCore(initial)) }
+                assertNotNull(repository.requestCampaignHint(old, 6, 0, index, slot = TRIALS))
+                for (word in answers.take(oldCount)) {
+                    repository.submitCampaignAnswer(old, 6, word, index, slot = TRIALS)
+                }
+                val before = repository.snapshot(TRIALS)
+                val oldRaw = store.data.first()[TRIALS.progressKey]
+                val savedLevel = before.levels.getValue(level.word)
+                assertEquals(1, savedLevel.hints.paidUnits)
+                assertEquals(setOf(task.id), savedLevel.completedTaskIds)
+
+                val migrated = repository.migrateCampaign(revised, index, TRIALS)
+                val restored = migrated.levels.getValue(level.word)
+                assertEquals(before.campaignId, migrated.campaignId)
+                assertEquals(answers.take(oldCount), restored.found)
+                assertEquals(savedLevel.hints, restored.hints)
+                assertTrue(restored.hasPaidHints)
+                assertEquals(before.hintedWords, migrated.hintedWords)
+                assertEquals(7, migrated.highestUnlockedLevel)
+                assertEquals(oldCount == 3, CampaignRules.isPassed(level, migrated))
+                val revision = repository.observeCampaignSnapshot(revised, TRIALS).first().revision
+                assertEquals(setOf(task.id), revision?.history?.levels?.get(level.word)?.taskIds)
+                assertEquals(oldRaw, store.data.first()[TRIALS.archiveKey])
+                assertEquals(migrated, repository.migrateCampaign(revised, index, TRIALS))
+
+                if (oldCount == 2) {
+                    val retry = repository.submitCampaignAnswerWithTransitions(revised, 6, answers[0], index, slot = TRIALS)
+                    assertEquals(1, retry.submission.evaluation.progress.single().current)
+                    assertFalse(retry.levelPassedNow)
+                    val second = repository.submitCampaignAnswerWithTransitions(revised, 6, answers[2], index, slot = TRIALS)
+                    assertTrue(second.levelPassedNow)
+                    assertEquals(setOf(task.id), second.levelProgress.completedTaskIds)
+                }
+            }
         }
     }
 

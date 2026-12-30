@@ -63,6 +63,16 @@ class NewCampaignPreviewTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'R=M'):
             preview.validate_structure(campaign, self.trials_profile)
 
+    def test_t5_rejects_repeated_exclusions(self):
+        level = next(level for level in self.trials['levels'] if level['tasks'][0]['type'] == 'T5')
+        task, = level['tasks']
+        excluded_word = level['word'][:-1]
+        task['excludedWords'] = [excluded_word]
+        self.assertEqual(9, preview.validate_structure(self.trials, self.trials_profile))
+        task['excludedWords'].append(excluded_word)
+        with self.assertRaisesRegex(ValueError, 'invalid excludedWords'):
+            preview.validate_structure(self.trials, self.trials_profile)
+
     def test_rejects_lost_task_type_and_an_extra_task_at_r_equals_m(self):
         campaign = copy.deepcopy(self.trials)
         campaign['levels'][1]['tasks'][0]['type'] = 'T1'

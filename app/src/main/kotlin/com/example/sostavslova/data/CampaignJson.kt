@@ -85,7 +85,8 @@ internal object CampaignJson {
                 task.optionalStrings("excludedWords"))
             TaskType.T4 -> CampaignTask.T4(id, task.strings("targets"))
             TaskType.T5 -> CampaignTask.T5(id, task.string("ending"), task.integer("minLength"),
-                if ("n" in task) task.integer("n") else CampaignTask.T5.DEFAULT_COUNT)
+                if ("n" in task) task.integer("n") else CampaignTask.T5.DEFAULT_COUNT,
+                task.optionalStrings("excludedWords"))
             TaskType.T6 -> CampaignTask.T6(id, task.string("category"), task.integer("n"), task.strings("words"))
             TaskType.T7 -> CampaignTask.T7(id, task.string("letter").single(), task.integer("n"))
             TaskType.T8 -> CampaignTask.T8(id, task.integer("n"),

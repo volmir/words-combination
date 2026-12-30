@@ -4,9 +4,56 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class InstalledCampaignDatasetTest {
+    @Test fun trialsLevelSixNeedsTwoDistinctLongWordsOtherThanPolozhenie() {
+        val campaign = TestData.installedCampaigns.single { it.id == "trials9" }.campaign
+        val level = campaign.levels[5]
+        assertEquals("расположение", level.word)
+        val task = level.tasks.single() as CampaignTask.T5
+        assertEquals(CampaignTask.T5("trials9-t5", ending = "ние", minLength = 8, n = 2,
+            excludedWords = listOf("положение")), task)
+        assertEquals(emptyList(), CampaignValidator.validate(campaign))
+        val index = TestData.index
+        val saved = CampaignProgress(highestUnlockedLevel = 6)
+        var current = assertNotNull(CampaignRules.openLevel(campaign, saved, 6, index))
+        assertEquals(setOf("опасение", "пожелание", "поражение", "послание", "сложение", "сожаление", "сражение"),
+            current.game.allWords.filter(task::accepts).toSet())
+        assertFalse(HintRules.canRestoreTarget(level, HintTarget("положение", task.id, task.type), task))
+        val onlyExcluded = current.copy(game = GameState.start(level.word, WordIndex(listOf("положение"))))
+        assertTrue(HintRules.taskOptions(onlyExcluded).isEmpty())
+        val excluded = TaskRules.submit(current, "положение", campaign.countMinLength, index)
+        assertEquals(AnswerResult.CORRECT, excluded.result)
+        assertTrue("положение" in excluded.evaluation.state.game.found)
+        assertEquals(TaskProgress(task.id, 0, 2, completed = false), excluded.evaluation.progress.single())
+        val first = TaskRules.submit(excluded.evaluation.state, "сложение", campaign.countMinLength, index)
+        assertEquals(AnswerResult.CORRECT, first.result)
+        assertEquals(TaskProgress(task.id, 1, 2, completed = false), first.evaluation.progress.single())
+        assertTrue(first.evaluation.newlyCompletedTaskIds.isEmpty())
+        current = first.evaluation.state
+
+        val duplicate = TaskRules.submit(current, "СЛОЖЕНИЕ", campaign.countMinLength, index)
+        assertEquals(AnswerResult.ALREADY_FOUND, duplicate.result)
+        assertEquals(current, duplicate.evaluation.state)
+        assertEquals(first.evaluation.progress, duplicate.evaluation.progress)
+        val short = TaskRules.submit(current, "желание", campaign.countMinLength, index)
+        assertEquals(AnswerResult.CORRECT, short.result)
+        assertEquals(first.evaluation.progress, short.evaluation.progress)
+        current = short.evaluation.state
+
+        val submission = TaskRules.submit(current, "послание", campaign.countMinLength, index)
+        assertEquals(AnswerResult.CORRECT, submission.result)
+        assertEquals(TaskProgress(task.id, 2, 2, completed = true), submission.evaluation.progress.single())
+        assertEquals(setOf(task.id), submission.evaluation.newlyCompletedTaskIds)
+        val recorded = CampaignRules.recordLevel(campaign, saved, submission.evaluation.state)
+        assertTrue(CampaignRules.isPassed(level, recorded))
+        assertTrue(CampaignRules.isUnlocked(campaign, recorded, 7))
+        assertFalse(recorded.finaleReached)
+    }
+
     @Test fun everyInstalledCampaignReachesFinaleWithItsOwnWitnesses() {
         val entries = TestData.installedCampaigns
         assertEquals(listOf("short10", "normal15", "long20", "themes10", "trials9"), entries.map { it.id })
