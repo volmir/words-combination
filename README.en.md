@@ -86,10 +86,8 @@ also covers dictionary licenses, riddles and runtime notices.
 
 ## Game history
 
-On January 30, 2018, volmir published [an article on Habr](https://habr.com/ru/articles/347852/)
-in Russian about an early web version of the game. It covers the PHP and Yii2
-architecture, the REST API, and how the author optimized the algorithms for
-finding letter combinations. The [engineering walkthrough](#engineering-walkthrough)
-describes the current Android app.
-
-Source code of the historical web version: [Words API](https://github.com/volmir/words-api).
+A Russian-language [article on Habr](https://habr.com/ru/articles/347852/),
+published on January 30, 2018, describes an early web version of the game. It
+covers the PHP and Yii2 architecture, the REST API, and how the author optimized
+the algorithms for finding letter combinations. The
+[engineering walkthrough](#engineering-walkthrough) describes the current Android app.

@@ -186,6 +186,7 @@
     <string name="game_task_t9">Найдите %1$d %2$s от %3$d %4$s с разными первыми буквами</string>
     <string name="game_task_t7">Найдите %1$d %2$s с буквой «%3$s» в любой позиции</string>
     <string name="game_riddle_number">Загадка %1$d</string>
+    <string name="game_riddle_number_with_status">%1$s. %2$s</string>
     <string name="game_riddle_solved">Разгадана</string>
     <string name="game_riddle_pending">Ещё не разгадана</string>
     <string name="game_found_group_accessibility">%1$d %2$s, найдено %3$d из %4$d, %5$s, %6$s</string>

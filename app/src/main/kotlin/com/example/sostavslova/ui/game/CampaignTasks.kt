@@ -1,23 +1,34 @@
 package com.example.sostavslova.ui.game
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.sostavslova.R
 import com.example.sostavslova.core.CampaignTask
 import com.example.sostavslova.core.RussianPlural
 import com.example.sostavslova.core.TaskType
+import com.example.sostavslova.ui.theme.LocalWordsPalette
 
 @Composable
 internal fun CampaignTasks(state: GameUiState) {
@@ -41,15 +52,7 @@ internal fun CampaignTasks(state: GameUiState) {
                         style = MaterialTheme.typography.bodyMedium)
                 }
                 if (task is CampaignTask.T4) {
-                    state.riddles[task.id].orEmpty().forEachIndexed { index, riddle ->
-                        Column(Modifier.fillMaxWidth().padding(start = 12.dp)
-                            .testTag("level_riddle_${index + 1}"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(stringResource(R.string.game_riddle_number, index + 1), style = MaterialTheme.typography.bodyLarge)
-                            Text(stringResource(if (riddle.solved) R.string.game_riddle_solved else R.string.game_riddle_pending),
-                                style = MaterialTheme.typography.bodyMedium)
-                            RiddleText(riddle)
-                        }
-                    }
+                    RiddleList(state.riddles[task.id].orEmpty())
                 }
             }
         }
@@ -58,8 +61,47 @@ internal fun CampaignTasks(state: GameUiState) {
 }
 
 @Composable
-private fun RiddleText(riddle: RiddleUiState) {
-    Text(riddle.text, style = MaterialTheme.typography.bodyLarge)
+private fun RiddleList(riddles: List<RiddleUiState>) {
+    val palette = LocalWordsPalette.current
+    Column(Modifier.fillMaxWidth().padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        riddles.forEachIndexed { index, riddle ->
+            val number = index + 1
+            if (index > 0) {
+                HorizontalDivider(Modifier.testTag("game_riddle_divider_$number"), color = palette.wellBorder)
+            }
+            val label = stringResource(R.string.game_riddle_number, number)
+            val status = stringResource(if (riddle.solved) R.string.game_riddle_solved else R.string.game_riddle_pending)
+            val spokenLabel = stringResource(R.string.game_riddle_number_with_status, label, status)
+            Column(
+                Modifier.fillMaxWidth().testTag("level_riddle_$number"),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    Modifier.testTag("game_riddle_label_$number").clearAndSetSemantics {
+                        contentDescription = spokenLabel
+                    },
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val tint = if (riddle.solved) palette.alertSuccessText else palette.text
+                    Canvas(Modifier.size(20.dp).testTag("game_riddle_icon_$number")) {
+                        val strokeWidth = 1.5.dp.toPx()
+                        drawCircle(tint, radius = (size.minDimension - strokeWidth) / 2, style = Stroke(strokeWidth))
+                        if (riddle.solved) {
+                            val check = Path().apply {
+                                moveTo(size.width * 0.26f, size.height * 0.51f)
+                                lineTo(size.width * 0.43f, size.height * 0.68f)
+                                lineTo(size.width * 0.74f, size.height * 0.36f)
+                            }
+                            drawPath(check, tint, style = Stroke(strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        }
+                    }
+                    Text(label, style = MaterialTheme.typography.bodyLarge)
+                }
+                Text(riddle.text, style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+    }
 }
 
 @Composable

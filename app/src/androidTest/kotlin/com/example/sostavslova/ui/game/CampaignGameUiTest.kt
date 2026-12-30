@@ -222,8 +222,8 @@ class CampaignGameUiTest {
         compose.onNodeWithText("Наберите 2 слова от 4 букв").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Найдите 1 слово на букву «к» (слова от 4 букв)").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Найдите 1 слово по теме «Животные»").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("level_riddle_1").onChildren().filter(hasText("Разгадана")).assertCountEquals(1)
-        compose.onNodeWithTag("level_riddle_2").onChildren().filter(hasText("Ещё не разгадана")).assertCountEquals(1)
+        assertRiddleStatus(1, solved = true)
+        assertRiddleStatus(2, solved = false)
         compose.onNodeWithText("Вторая безопасная загадка").performScrollTo().assertIsDisplayed()
         // Ни полные ответы загадок, ни адреса их статей не попадают в дерево доступности.
         val semantics = compose.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes()
@@ -577,27 +577,37 @@ class CampaignGameUiTest {
             .assert(hasAnyAncestor(hasTestTag("level_task_t4")))
         assertOwnHintProvenanceAndNoAnswer()
         compose.onNodeWithText("Первая безопасная загадка").assertExists()
-        compose.onAllNodesWithText("Ещё не разгадана").assertCountEquals(2)
+        assertRiddleStatus(1, solved = true)
+        assertRiddleStatus(2, solved = false)
+        assertRiddleStatus(3, solved = false)
         compose.runOnIdle {
             state.value = state.value.copy(riddles = mapOf("riddles" to riddles.mapIndexed { index, riddle ->
                 if (index == 1) riddle.copy(solved = true) else riddle
             }))
         }
-        compose.onAllNodesWithText("Разгадана").assertCountEquals(2)
-        compose.onAllNodesWithText("Ещё не разгадана").assertCountEquals(1)
-        compose.onNodeWithTag("level_riddle_2").onChildren().filter(hasText("Разгадана")).assertCountEquals(1)
+        assertRiddleStatus(1, solved = true)
+        assertRiddleStatus(2, solved = true)
+        assertRiddleStatus(3, solved = false)
         assertOwnHintProvenanceAndNoAnswer()
-        compose.onNodeWithText("Загадка 3").assertExists()
+        compose.onNodeWithText("Загадка 3", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Третья безопасная загадка").assertExists()
         compose.runOnIdle {
             state.value = state.value.copy(riddles = mapOf("riddles" to riddles.map { it.copy(solved = true) }))
         }
         compose.onNodeWithTag("game_riddle_preview").assertDoesNotExist()
-        compose.onAllNodesWithText("Разгадана").assertCountEquals(3)
-        compose.onAllNodesWithText("Ещё не разгадана").assertCountEquals(0)
+        (1..3).forEach { assertRiddleStatus(it, solved = true) }
+        compose.onNodeWithText("Разгадана", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("Ещё не разгадана", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithText(maskedOwnDefinition).assert(hasAnyAncestor(hasTestTag("level_task_t4")))
         assertOwnHintProvenanceAndNoAnswer()
         compose.onNodeWithTag("level_task_t4").assertExists()
+    }
+
+    private fun assertRiddleStatus(number: Int, solved: Boolean) {
+        val status = if (solved) "Разгадана" else "Ещё не разгадана"
+        compose.onNodeWithTag("game_riddle_label_$number")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Загадка $number. $status")))
+            .assert(hasAnyAncestor(hasTestTag("level_riddle_$number")))
     }
 
     private fun assertOwnHintProvenanceAndNoAnswer() {
