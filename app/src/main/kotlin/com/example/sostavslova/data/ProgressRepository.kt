@@ -370,8 +370,9 @@ class ProgressRepository(
                 if (raw != null) {
                     // Проверка также запрещает перезаписывать будущую версию или битый v2.
                     val existingCore = decodeCampaign(raw, slot)
-                    val migratedRevision = migration?.takeUnless { readCampaignRevision(preferences, slot)?.sha256 == revisionSha }
-                        ?.reconcile(existingCore, campaign, index)
+                    val previousRevision = migration?.let { readCampaignRevision(preferences, slot) }
+                    val migratedRevision = migration?.takeUnless { previousRevision?.sha256 == revisionSha }
+                        ?.reconcile(existingCore, campaign, index, previousRevision)
                     val reconciliation = migratedRevision?.reconciliation
                         ?: CampaignProgressReconciler.reconcile(existingCore, campaign, index)
                     if (migratedRevision != null) {

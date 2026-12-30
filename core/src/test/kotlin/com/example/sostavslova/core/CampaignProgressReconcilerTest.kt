@@ -60,6 +60,35 @@ class CampaignProgressReconcilerTest {
         assertNull(result.revision.finaleSummary(revised, shown.state))
     }
 
+    @Test fun successiveRevisionKeepsStarsFromBothPriorSnapshots() {
+        val first = "рекуперация"
+        val second = "хлопкопункт"
+        val oldest = campaign(first, second).copy(contentSha256 = "oldest")
+        val old = oldest.copy(levels = listOf(
+            oldest.levels[0].copy(tasks = listOf(CampaignTask.T1("l1-t1", 2))),
+            oldest.levels[1],
+        ), contentSha256 = "old")
+        val revised = old.copy(levels = listOf(
+            old.levels[0], old.levels[1].copy(tasks = listOf(CampaignTask.T1("l2-t1", 2))),
+        ), contentSha256 = "new")
+        val saved = CampaignProgress(campaignId = CampaignIdentity.of(old), levels = mapOf(
+            second to levelProgress(listOf("клоп"), setOf("l2-t1")),
+        ))
+        val previous = CampaignRevision("old", CampaignHistory(
+            sourceSha256 = "oldest",
+            levels = mapOf(first to HistoricalLevelResult(setOf("l1-t1"), 1, passed = true)),
+            isMaster = false,
+            finaleReached = false,
+        ))
+
+        val result = CampaignRevisionMigration(listOf(oldest, old)).reconcile(saved, revised, index, previous)
+        val history = requireNotNull(result.revision.history)
+        assertEquals(2, history.stars)
+        assertEquals(2, history.passedLevels)
+        assertFalse(history.isMaster)
+        assertEquals(0, CampaignRules.summary(revised, result.reconciliation.state).stars)
+    }
+
     @Test fun revisionDoesNotGuessPriorThresholdOrStarSemanticsForAnAmbiguousSnapshot() {
         val source = "рекуперация"
         val t1 = CampaignTask.T1("count", 1)

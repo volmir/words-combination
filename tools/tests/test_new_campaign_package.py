@@ -23,12 +23,20 @@ class NewCampaignPackageTest(unittest.TestCase):
             self.assertEqual((5, 64, 157), (len(manifest['campaigns']),
                              sum(row['levels'] for row in manifest['campaigns']),
                              sum(row['max_stars'] for row in manifest['campaigns'])))
-            candidate, decision = extension.trials_approval()
-            self.assertEqual(decision, manifest['new_campaigns'][extension.TRIALS_REVISION])
+            _, previous_decision = extension.trials_approval()
+            self.assertEqual(previous_decision, manifest['new_campaigns'][extension.TRIALS_REVISION])
+            candidate, approval, decision = extension.riddle_approval()
+            self.assertEqual(decision, manifest['new_campaigns'][extension.RIDDLE_REVISION])
             self.assertEqual(decision['approval_sha256'], manifest['package_decision_sha256'])
             item = package.campaign_input(context, 'trials9')
             self.assertEqual(candidate['campaign']['sha256'], package.sha(item.campaign_path))
             self.assertEqual(['положение'], item.campaign['levels'][5]['tasks'][0]['excludedWords'])
+            self.assertEqual(['роза', 'народ', 'вода', 'парад'], item.campaign['levels'][2]['tasks'][0]['targets'])
+            riddles = package.read_json(item.riddles)['riddles']
+            original = package.read_json(extension.REVIEW / 'final/riddles-cc0-draft.json')['riddles']
+            self.assertEqual(original, {word: riddles[word] for word in original})
+            self.assertEqual(approval['riddle_text_sha256'], extension.digest(riddles['парад'].encode()))
+            self.assertEqual(37, sum(row['riddles']['count'] for row in manifest['campaigns']))
             quality_path = copy / 'quality_trials9.json'
             quality = package.read_json(quality_path)
             self.assertEqual([7], quality['phases']['comparison']['findings']['too_easy'])
@@ -37,6 +45,13 @@ class NewCampaignPackageTest(unittest.TestCase):
             quality_path.write_bytes(package.encoded(quality))
             with self.assertRaisesRegex(ValueError, 'Quality evidence differs'):
                 package.derived_entry(context, 'trials9', item)
+
+            riddle_asset = package.read_json(item.riddles)
+            riddle_asset['riddles']['парад'] += '!'
+            item.riddles.write_bytes(package.encoded(riddle_asset))
+            with self.assertRaisesRegex(ValueError, 'Runtime input differs from approved content: owned_riddles_trials9'):
+                extension.owner_inputs(copy)
+            shutil.copyfile(data / item.riddles.name, item.riddles)
 
             campaign_path = item.campaign_path
             campaign = package.read_json(campaign_path)

@@ -30,8 +30,11 @@ internal class CampaignRevisionAssets(private val readRaw: (Int) -> ByteArray) {
             listOf(Source(R.raw.balance_mci02_long20, "57ffdac13f38c4734964cc14a9bceb2f6e72a9ee380abf275d7cfb13b85da00a")),
         ),
         CampaignProgressSlot.TRIALS to Transition(
-            "656e439e0111da99538aa160ca0271cdc649d23990fad002e41606999161d027",
-            listOf(Source(R.raw.nc10_trials9, "377f5cf21cc20d7c06fa18dea13f677dc1da1e1d819bb38eee2d7eba2e44b596")),
+            "51c6261ffa6db06bc6696e077a19baa828a5e6cd9b9e588723aa397e699f0316",
+            listOf(
+                Source(R.raw.nc10_trials9, "377f5cf21cc20d7c06fa18dea13f677dc1da1e1d819bb38eee2d7eba2e44b596"),
+                Source(R.raw.trials02_trials9, "656e439e0111da99538aa160ca0271cdc649d23990fad002e41606999161d027"),
+            ),
         ),
     )
 

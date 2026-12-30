@@ -303,13 +303,16 @@ def verify_production_baseline(directory):
 def verify_production_transition(directory, current, candidate):
     """Require the exact audited migration source before replacing a production package."""
     if 'new_campaigns' in candidate:
-        from tools.new_campaign_package import TRIALS_REVISION, is_trials_baseline
+        from tools.new_campaign_package import RIDDLE_REVISION, TRIALS_REVISION, is_trials_baseline
 
         verify(directory, production=True)
         if exact(current, candidate):
             return
-        if TRIALS_REVISION in candidate['new_campaigns']:
-            if not is_trials_baseline(directory):
+        if RIDDLE_REVISION in candidate['new_campaigns']:
+            if not is_trials_baseline(directory, RIDDLE_REVISION):
+                raise ValueError('TRIALS-03 requires the exact TRIALS-02 migration baseline')
+        elif TRIALS_REVISION in candidate['new_campaigns']:
+            if not is_trials_baseline(directory, TRIALS_REVISION):
                 raise ValueError('TRIALS-02 requires the exact NC-10 migration baseline')
         elif (current.get('payload', {}).get('sha256') != BAL_PAYLOAD_SHA256
               or sha(regular(directory, 'SHA256SUMS')) != BAL_CHECKSUMS_SHA256):

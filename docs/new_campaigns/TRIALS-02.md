@@ -46,7 +46,7 @@ SHA кампании `656e439e0111da99538aa160ca0271cdc649d23990fad002e416069991
 ```bash
 python3 tools/new_campaign_package.py \
   --frequency-list .local/frequency/frequencywords-2018-ru/ru_full.txt \
-  --staging .local/trials-02-reproduction
+  --staging .local/trials-02-reproduction --trials-02
 ```
 
 Для транзакционной установки поверх точного NC-10 укажите

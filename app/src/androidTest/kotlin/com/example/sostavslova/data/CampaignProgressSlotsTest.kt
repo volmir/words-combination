@@ -12,9 +12,11 @@ import com.example.sostavslova.core.CampaignRevisionMigration
 import com.example.sostavslova.core.CampaignRules
 import com.example.sostavslova.core.CampaignStatisticsAssembler
 import com.example.sostavslova.core.CampaignTask
+import com.example.sostavslova.core.HintStatus
 import com.example.sostavslova.core.InstallEvidence
 import com.example.sostavslova.core.LevelAchievement
 import com.example.sostavslova.core.TaskType
+import com.example.sostavslova.core.TaskRules
 import com.example.sostavslova.core.WelcomeState
 import com.example.sostavslova.core.WordIndex
 import com.example.sostavslova.data.CampaignProgressSlot.LONG
@@ -26,6 +28,7 @@ import com.example.sostavslova.data.jsonstore.Preferences
 import com.example.sostavslova.data.jsonstore.PreferencesSerializer
 import com.example.sostavslova.data.jsonstore.edit
 import com.example.sostavslova.data.jsonstore.stringPreferencesKey
+import com.example.sostavslova.di.AppContainer
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
@@ -493,6 +496,88 @@ class CampaignProgressSlotsTest {
                     assertEquals(setOf(task.id), second.levelProgress.completedTaskIds)
                 }
             }
+        }
+    }
+
+    @Test fun fourthTrialsRiddleLoadsAndRecountsTransferredProgress() = runTest {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val game = AppContainer(context).campaignRegistry.context(TRIALS.campaignKey)
+        val revised = game.campaign
+        val level = revised.levels[2]
+        val task = level.tasks.single() as CampaignTask.T4
+        val previousAnswers = listOf("роза", "народ", "вода")
+        val answer = "парад"
+        assertEquals(4, game.descriptor.riddles.count)
+        assertEquals(previousAnswers + answer, task.targets)
+        for (word in task.targets) assertTrue(game.riddlesRepository.textFor(word).isNotBlank())
+        val text = game.riddlesRepository.textFor(answer)
+        assertEquals("196ec997c6100454aba69759ae16b1ebc1af469624bcafd43de472856ea0ce56", sha256(text.toByteArray()))
+
+        val assets = CampaignRevisionAssets { id -> context.resources.openRawResource(id).use { it.readBytes() } }
+        val sources = listOf(R.raw.nc10_trials9, R.raw.trials02_trials9).map { resource ->
+            val bytes = context.resources.openRawResource(resource).use { it.readBytes() }
+            CampaignJson.decode(bytes.decodeToString(), game.descriptor.profile).copy(contentSha256 = sha256(bytes))
+        }
+        val (original, old) = sources
+        val words = game.wordRepository.requireIndex()
+        val firstSave = progressFile("trials02")
+        val transferred = progressFile("trials03")
+        val previous = withStore(firstSave) { store ->
+            val repository = ProgressRepository(store, campaignRevisionMigration = { _, _ ->
+                CampaignRevisionMigration(listOf(original))
+            })
+            val initial = CampaignProgress(campaignId = CampaignIdentity.of(original), highestUnlockedLevel = 6)
+            store.edit { it[TRIALS.progressKey] = Json.encodeToString(CampaignProgressDto.fromCore(initial)) }
+            assertNotNull(repository.requestCampaignHint(original, 3, 0, words, slot = TRIALS))
+            assertNotNull(repository.requestCampaignHint(original, 3, 1, words, slot = TRIALS))
+            for (word in previousAnswers) {
+                assertEquals(AnswerResult.CORRECT, repository.submitCampaignAnswer(original, 3, word, words, slot = TRIALS).result)
+            }
+            for (word in listOf("положение", "сложение")) {
+                repository.submitCampaignAnswer(original, 6, word, words, slot = TRIALS)
+            }
+            val before = repository.migrateCampaign(old, words, TRIALS)
+            assertEquals(7, before.highestUnlockedLevel)
+            assertEquals(setOf(task.id), before.levels.getValue(level.word).completedTaskIds)
+            assertFalse(CampaignRules.isPassed(old.levels[5], before))
+            before
+        }
+        firstSave.copyTo(transferred)
+        val saved = previous.levels.getValue(level.word)
+        assertEquals(1, saved.hints.paidUnits)
+
+        withStore(transferred) { store ->
+            val repository = ProgressRepository(store, campaignRevisionMigration = assets::migrationFor)
+            val oldRaw = store.data.first()[TRIALS.progressKey]
+            val oldArchive = store.data.first()[TRIALS.archiveKey]
+            assertNotNull(oldArchive)
+            val migrated = repository.migrateCampaign(revised, words, TRIALS)
+            val restored = migrated.levels.getValue(level.word)
+            assertEquals(previousAnswers, restored.found)
+            assertEquals(saved.hints, restored.hints)
+            assertEquals(previous.highestUnlockedLevel, migrated.highestUnlockedLevel)
+            assertFalse(CampaignRules.isPassed(level, migrated))
+            val current = requireNotNull(CampaignRules.openLevel(revised, migrated, 3, words))
+            assertEquals(3, TaskRules.evaluate(current, revised.countMinLength).progress.single().current)
+            val history = repository.observeCampaignSnapshot(revised, TRIALS).first().revision?.history
+            assertEquals(setOf(task.id), history?.levels?.get(level.word)?.taskIds)
+            assertEquals(setOf("trials9-t5"), history?.levels?.get(revised.levels[5].word)?.taskIds)
+            assertEquals(oldArchive, store.data.first()[TRIALS.archiveKey])
+            assertEquals(oldRaw, store.data.first()[stringPreferencesKey("${TRIALS.archiveKey.name}.2")])
+            assertEquals(migrated, repository.migrateCampaign(revised, words, TRIALS))
+
+            val free = requireNotNull(repository.requestCampaignHint(revised, 3, restored.hints.shownSteps, words, slot = TRIALS))
+            assertEquals(HintStatus.SHOWN, free.status)
+            assertEquals(answer, free.state.hints.ladder.target?.word)
+            assertEquals(setOf(0), free.step?.revealedPositions)
+            assertEquals(restored.hints.paidUnits, free.state.hints.paidUnits)
+            val paid = requireNotNull(repository.requestCampaignHint(revised, 3, free.state.hints.shownSteps, words, slot = TRIALS))
+            assertEquals(HintStatus.SHOWN, paid.status)
+            assertEquals(restored.hints.paidUnits + 1, paid.state.hints.paidUnits)
+            val solved = repository.submitCampaignAnswerWithTransitions(revised, 3, answer, words, slot = TRIALS)
+            assertTrue(solved.levelPassedNow)
+            assertEquals(4, solved.submission.evaluation.progress.single().current)
+            assertEquals(setOf(task.id), solved.levelProgress.completedTaskIds)
         }
     }
 

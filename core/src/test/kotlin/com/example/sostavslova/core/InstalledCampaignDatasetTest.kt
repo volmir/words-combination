@@ -59,7 +59,7 @@ class InstalledCampaignDatasetTest {
         assertEquals(listOf("short10", "normal15", "long20", "themes10", "trials9"), entries.map { it.id })
         assertEquals(entries.map { "${it.id}-all-stars-v1" }, entries.map { it.profile })
         assertEquals(listOf(Triple(10, 28, 4), Triple(15, 49, 16), Triple(20, 61, 13),
-            Triple(10, 10, 0), Triple(9, 9, 3)),
+            Triple(10, 10, 0), Triple(9, 9, 4)),
             entries.map { Triple(it.levels, it.maxStars, it.riddles.getInt("count")) })
         val dictionary = JSONArray(TestData.wordsText.lineSequence().filter { it.isNotEmpty() }.toList())
         for (entry in entries) {

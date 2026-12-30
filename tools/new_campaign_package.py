@@ -30,6 +30,9 @@ EXTENSION = 'new_campaigns'
 TRIALS_REVISION = 'trials_02'
 TRIALS_REVIEW = REVIEW / 'trials-02'
 TRIALS_CANDIDATE_SHA256 = 'f7a88d49418c3d435afdf519603e45e862676580fee56a5f8ea786c2a8fedf5e'
+RIDDLE_REVISION = 'trials_03'
+RIDDLE_REVIEW = REVIEW / 'trials-03'
+RIDDLE_CANDIDATE_SHA256 = 'cc223f2ab98687e76d19eca1f6ae73d5f5ff1c160238b47deca48b8f970dbdbb'
 NC10_PAYLOAD_SHA256 = 'a56216cfc2708a3bc19d9f6c3c6dde080405617e5e2951f1c5180f90f27b15e5'
 SHARED_INDEXES = {package.PAYLOAD, 'manifest.json', 'SHA256SUMS'}
 BAL_REPORTS = {
@@ -144,21 +147,34 @@ def approved_inputs(directory, baseline):
     return inputs, rights, dict(baseline, new_campaigns=bindings, campaigns=[entries[key] for key in order])
 
 
-def trials_approval():
-    path = TRIALS_REVIEW / 'candidate_manifest.json'
+def revision_approval(review, task, expected_sha):
+    path = review / 'candidate_manifest.json'
     raw = path.read_bytes()
-    approval_path = TRIALS_REVIEW / 'approval.json'
+    approval_path = review / 'approval.json'
     approval_raw = approval_path.read_bytes()
     candidate = package.decode_json(raw, path.name)
     approval = package.decode_json(approval_raw, approval_path.name)
-    if (digest(raw) != TRIALS_CANDIDATE_SHA256 or candidate['task'] != 'TRIALS-02'
+    if (digest(raw) != expected_sha or candidate['task'] != task
             or approval['schema'] != 'campaign-revision-decision-v1' or approval['task'] != candidate['task']
             or approval['decision'] != 'approved' or approval['candidate_manifest_sha256'] != digest(raw)
             or any(not isinstance(approval.get(key), str) or not approval[key].strip()
                    for key in ('compatibility', 'riddle_rights', 'quality_diagnostics'))):
-        raise ValueError('TRIALS-02 requires the owner decision for the exact candidate')
+        raise ValueError(f'{task} requires the owner decision for the exact candidate')
     package.calendar_date(approval['approved_on'])
-    return candidate, dict(manifest_sha256=digest(raw), approval_sha256=digest(approval_raw))
+    return candidate, approval, dict(manifest_sha256=expected_sha, approval_sha256=digest(approval_raw))
+
+
+def trials_approval():
+    candidate, _, binding = revision_approval(TRIALS_REVIEW, 'TRIALS-02', TRIALS_CANDIDATE_SHA256)
+    return candidate, binding
+
+
+def riddle_approval():
+    candidate, approval, binding = revision_approval(RIDDLE_REVIEW, 'TRIALS-03', RIDDLE_CANDIDATE_SHA256)
+    if (approval['riddle_license'] != 'CC0-1.0'
+            or approval['riddle_text_sha256'] != candidate['change']['text_sha256']):
+        raise ValueError('TRIALS-03 requires CC0-1.0 approval for the exact new riddle')
+    return candidate, approval, binding
 
 
 def revise_trials(inputs, rights, payload):
@@ -186,10 +202,56 @@ def revise_trials(inputs, rights, payload):
     payload[EXTENSION][TRIALS_REVISION] = binding
 
 
-def is_trials_baseline(directory):
-    candidate, _ = trials_approval()
+def is_trials_baseline(directory, revision):
+    candidate = (riddle_approval() if revision == RIDDLE_REVISION else trials_approval())[0]
     return all(package.sha(package.regular(directory, name)) == expected
                for name, expected in candidate['baseline'].items())
+
+
+def revise_trials_riddle(inputs, rights, payload):
+    candidate, approval, binding = riddle_approval()
+    if digest(package.encoded(payload)) != candidate['baseline'][package.PAYLOAD]:
+        raise ValueError('TRIALS-03 must revise the exact TRIALS-02 payload')
+    change, reference, riddle = (candidate[field] for field in ('change', 'campaign', 'riddles'))
+    key, name, riddle_name = reference['id'], reference['path'], riddle['path']
+    campaign = package.decode_json(inputs[name], name)
+    level = campaign['levels'][change['level'] - 1]
+    task, = level['tasks']
+    answer = change['added_target']
+    if (level['number'] != change['level'] or level['word'] != change['word']
+            or task['id'] != change['task_id'] or task['type'] != 'T4'
+            or [*task['targets'], answer] != change['targets'] or answer in task['targets']):
+        raise ValueError('TRIALS-03 does not match the TRIALS-02 task')
+    task['targets'] = change['targets']
+    revised_campaign = package.encoded(campaign)
+    if digest(revised_campaign) != reference['sha256']:
+        raise ValueError('TRIALS-03 runtime campaign differs from the approved SHA-256')
+
+    source_path = RIDDLE_REVIEW / riddle['source']
+    source_raw = source_path.read_bytes()
+    source = package.decode_json(source_raw, source_path.name)
+    texts = source['riddles']
+    previous_texts = package.decode_json(inputs[riddle_name], riddle_name)['riddles']
+    if (digest(source_raw) != riddle['source_sha256']
+            or source['proposedLicense'] != approval['riddle_license']
+            or {word: text for word, text in texts.items() if word != answer} != previous_texts
+            or digest(texts[answer].encode('utf-8')) != approval['riddle_text_sha256']):
+        raise ValueError('TRIALS-03 riddle source differs from the approved texts')
+    roles = targets(campaign)
+    entries = {'entries': [dict(word=word, roles=items, hint=texts.get(word)) for word, items in roles.items()]}
+    revised_riddles = package.encoded(riddle_payload(entries, campaign, sorted(texts)))
+    if len(texts) != riddle['count'] or digest(revised_riddles) != riddle['sha256']:
+        raise ValueError('TRIALS-03 runtime riddles differ from the approved SHA-256')
+
+    inputs.update({name: revised_campaign, riddle_name: revised_riddles})
+    entry = next(row for row in payload['campaigns'] if row['id'] == key)
+    entry['campaign']['sha256'] = reference['sha256']
+    rights[key].update(sha256=riddle['sha256'], count=riddle['count'], coverage=coverage(entries, campaign),
+                       campaign_sha256=reference['sha256'],
+                       rights_review=dict(binding, approved_on=approval['approved_on'],
+                                          source_sha256=riddle['source_sha256'],
+                                          text_sha256=approval['riddle_text_sha256'], prior=rights[key]['rights_review']))
+    payload[EXTENSION][RIDDLE_REVISION] = binding
 
 
 def owner_inputs(directory, contract_path=None):
@@ -205,19 +267,22 @@ def owner_inputs(directory, contract_path=None):
     inputs, rights, expected = approved_inputs(directory, inherited)
     bindings = payload[EXTENSION]
     revised = isinstance(bindings, dict) and TRIALS_REVISION in bindings
+    new_riddle = isinstance(bindings, dict) and RIDDLE_REVISION in bindings
     if revised:
         revise_trials(inputs, rights, expected)
+    if new_riddle:
+        revise_trials_riddle(inputs, rights, expected)
     if raw != package.encoded(expected):
         raise ValueError('The payload differs from the approved campaigns or order')
     for name, value in inputs.items():
         if package.regular(directory, name).read_bytes() != value:
             raise ValueError(f'Runtime input differs from approved content: {name}')
     approval_sha = expected[EXTENSION]['final']['approval_sha256']
+    latest = RIDDLE_REVISION if new_riddle else TRIALS_REVISION if revised else 'final'
     return SimpleNamespace(directory=directory, baseline=baseline, words=baseline.words, payload=expected,
                            approved=dict(campaigns=rights, source_contract_sha256=approval_sha),
                            decision=dict(payload_sha256=digest(raw), quality_diagnostics={}),
-                           decision_sha256=(expected[EXTENSION][TRIALS_REVISION]['approval_sha256']
-                                            if revised else approval_sha),
+                           decision_sha256=expected[EXTENSION][latest]['approval_sha256'],
                            prior_payloads={'themes10': NC10_PAYLOAD_SHA256} if revised else {})
 
 
@@ -229,7 +294,12 @@ def quality_report(context, key, item, audit, replay_frequency=None):
     source = review / f'{key}.json'
     category_source = review / f'categories_{key}.json'
     riddle_source = review / 'riddles-cc0-draft.json' if key == 'trials9' else None
+    ratings = review / 'riddle-ratings.json' if riddle_source is not None else None
     revised = key == 'trials9' and TRIALS_REVISION in context.payload[EXTENSION]
+    new_riddle = key == 'trials9' and RIDDLE_REVISION in context.payload[EXTENSION]
+    if new_riddle:
+        riddle_source = RIDDLE_REVIEW / 'riddles-source.json'
+        ratings = RIDDLE_REVIEW / 'riddle-ratings.json'
     expected_inputs = dict(
         campaign=package.sha(source), category_words=package.sha(category_source),
         words=item.inputs['words'], familiarity=item.inputs['familiarity'],
@@ -237,21 +307,22 @@ def quality_report(context, key, item, audit, replay_frequency=None):
         frequency=context.payload['dictionary']['selection']['frequency_source']['sha256'],
     )
     if riddle_source is not None:
-        expected_inputs.update(riddles=package.sha(riddle_source), riddle_ratings=package.sha(review / 'riddle-ratings.json'))
+        expected_inputs.update(riddles=package.sha(riddle_source), riddle_ratings=package.sha(ratings))
     report_paths = {phase: review / f'{name}.json.gz' for phase, name in BAL_REPORTS[key].items()}
+    accepted_preview_sha = None
     if revised:
         expected_inputs.update(campaign=item.inputs['candidate'], category_words=item.inputs['category_words'],
                                preview_registry=package.sha(profiles.PREVIEW_CONFIG))
-        report_paths = {'all': TRIALS_REVIEW / 'preview.json.gz'}
+        candidate = (riddle_approval() if new_riddle else trials_approval())[0]
+        hashes = {row['path']: row['sha256'] for row in candidate['files']}
+        accepted_preview_sha = hashes['preview.json']
+        report_paths = {'all': (RIDDLE_REVIEW if new_riddle else TRIALS_REVIEW) / 'preview.json.gz'}
     phases, references = {}, {}
     for phase, path in report_paths.items():
         archived = path.read_bytes()
         raw = gzip.decompress(archived)
-        if revised:
-            candidate, _ = trials_approval()
-            hashes = {row['path']: row['sha256'] for row in candidate['files']}
-            if digest(raw) != hashes['preview.json']:
-                raise ValueError('TRIALS-02 preview differs from the approved SHA-256')
+        if accepted_preview_sha is not None and digest(raw) != accepted_preview_sha:
+            raise ValueError('Trials preview differs from the approved SHA-256')
         report = package.decode_json(raw, path.name)
         simulation = report['simulation']
         approved_audit = report['validation']
@@ -270,8 +341,7 @@ def quality_report(context, key, item, audit, replay_frequency=None):
             familiar = {word for word, score in zip(context.words, familiarity.splitlines(), strict=True)
                         if score in {'2', '3'}}
             texts = package.read_json(item.riddles)['riddles']
-            args = SimpleNamespace(phase=phase, frequency_list=replay_frequency,
-                                   riddle_ratings=review / 'riddle-ratings.json' if texts else None)
+            args = SimpleNamespace(phase=phase, frequency_list=replay_frequency, riddle_ratings=ratings)
             replay = preview.simulate(args, item.profile, item.campaign, audit,
                                       context.words, familiarity, familiar, texts)
             if not package.exact(replay, simulation):
@@ -328,13 +398,15 @@ def derived_manifest(context):
                 owned_hints=dict(owned_hints, campaigns=owned_hints['campaigns'] | context.approved['campaigns']))
 
 
-def build(baseline_dir, staging, frequency, *, replay_quality=False, revised=True):
+def build(baseline_dir, staging, frequency, *, replay_quality=False, revision=RIDDLE_REVISION):
     # Also supports reproducible regeneration from the installed extension.
     package.verify(baseline_dir, production=True)
     baseline = base_payload(package.read_json(baseline_dir / package.PAYLOAD))
     inputs, rights, payload = approved_inputs(baseline_dir, baseline)
-    if revised:
+    if revision:
         revise_trials(inputs, rights, payload)
+    if revision == RIDDLE_REVISION:
+        revise_trials_riddle(inputs, rights, payload)
     original = dict(campaigns=baseline['campaigns'])
     for name in package.package_files(original) - SHARED_INDEXES:
         shutil.copyfile(baseline_dir / name, staging / name)
@@ -372,7 +444,12 @@ def main():
     parser.add_argument('--staging', type=Path, required=True)
     parser.add_argument('--install-backup', type=Path)
     parser.add_argument('--replay-quality', action='store_true', help='Repeat the approved BAL simulations on JVM')
-    parser.add_argument('--nc10', action='store_true', help='Reproduce the original NC-10 snapshot')
+    revisions = parser.add_mutually_exclusive_group()
+    revisions.add_argument('--nc10', dest='revision', action='store_const', const=None,
+                           help='Reproduce the original NC-10 snapshot')
+    revisions.add_argument('--trials-02', dest='revision', action='store_const', const=TRIALS_REVISION,
+                           help='Reproduce the TRIALS-02 snapshot')
+    parser.set_defaults(revision=RIDDLE_REVISION)
     args = parser.parse_args()
     data = ROOT / 'data'
     try:
@@ -380,7 +457,7 @@ def main():
         if staging.is_relative_to(data):
             raise ValueError('Staging must be outside the installed package')
         staging.mkdir(parents=True)
-        manifest = build(data, staging, args.frequency_list, replay_quality=args.replay_quality, revised=not args.nc10)
+        manifest = build(data, staging, args.frequency_list, replay_quality=args.replay_quality, revision=args.revision)
         if args.install_backup is not None:
             install(staging, data, args.install_backup)
         print(json.dumps({'campaigns': [row['id'] for row in manifest['campaigns']],

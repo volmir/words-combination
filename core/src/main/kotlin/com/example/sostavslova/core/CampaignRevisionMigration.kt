@@ -41,10 +41,16 @@ class CampaignRevisionMigration(private val sources: List<Campaign>) {
         require(sources.isNotEmpty() && sources.all { it.contentSha256 != null })
     }
 
-    fun reconcile(saved: CampaignProgress, target: Campaign, index: WordIndex): CampaignRevisionResult {
+    fun reconcile(
+        saved: CampaignProgress,
+        target: Campaign,
+        index: WordIndex,
+        previousRevision: CampaignRevision? = null,
+    ): CampaignRevisionResult {
         val targetSha = requireNotNull(target.contentSha256)
-        val previous = possibleSources(saved)
-        val history = historicalResult(saved, previous)
+        val knownRevision = previousRevision?.takeIf { revision -> sources.any { it.contentSha256 == revision.sha256 } }
+        val previous = possibleSources(saved, knownRevision)
+        val history = historicalResult(saved, previous).withEarlier(knownRevision?.history)
         val filtered = saved.levels.mapValues { (word, progress) ->
             val level = target.levels.firstOrNull { it.word == word } ?: return@mapValues progress
             val stableIds = level.tasks.filter { task ->
@@ -78,8 +84,8 @@ class CampaignRevisionMigration(private val sources: List<Campaign>) {
         )
     }
 
-    private fun possibleSources(saved: CampaignProgress): List<Campaign> {
-        val knownSha = saved.campaignId
+    private fun possibleSources(saved: CampaignProgress, revision: CampaignRevision?): List<Campaign> {
+        val knownSha = revision?.sha256 ?: saved.campaignId
         sources.firstOrNull { it.contentSha256 == knownSha }?.let { return listOf(it) }
         // Старые снимки записывали идентичность слов. Уникальные сохранённые ID
         // позволяют узнать редакцию, только если все остальные ID с ней совместимы.
@@ -88,6 +94,19 @@ class CampaignRevisionMigration(private val sources: List<Campaign>) {
                 progress.completedTaskIds.all { id -> source.task(word, id) != null }
             }
         }.ifEmpty { sources }
+    }
+
+    private fun CampaignHistory.withEarlier(earlier: CampaignHistory?): CampaignHistory {
+        if (earlier == null) return this
+        val merged = levels.mapValues { (word, current) ->
+            val old = earlier.levels[word] ?: return@mapValues current
+            val taskIds = old.taskIds + current.taskIds
+            HistoricalLevelResult(taskIds, current.maxStars?.takeIf { it == old.maxStars && it >= taskIds.size },
+                current.passed || old.passed)
+        }
+        return copy(sourceSha256 = sourceSha256.takeIf { it == earlier.sourceSha256 },
+            levels = earlier.levels + merged, isMaster = isMaster || earlier.isMaster,
+            finaleReached = finaleReached || earlier.finaleReached)
     }
 
     private fun historicalResult(saved: CampaignProgress, sources: List<Campaign>): CampaignHistory {
