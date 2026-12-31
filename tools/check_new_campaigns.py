@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Read-only integrity checks for the new-campaign review and BAL-P02 baseline."""
 import argparse
+from contextlib import nullcontext
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
@@ -43,11 +44,9 @@ def verify_hash(root, name, expected):
 
 
 def check_baseline(root):
+    from tools.dictionary_additions import DICTIONARY_FILES, baseline_dictionary
+
     snapshot = root / REVIEW_DIR / 'NC-01-data.sha256'
-    for line in snapshot.read_text(encoding='utf-8').splitlines():
-        expected, name = line.split('  ', 1)
-        if name not in PACKAGE_INDEXES:
-            verify_hash(root, name, expected)
     expected_sources = read_json(root / REVIEW_DIR / 'NC-02-sources.json')
     manifest = read_json(root / 'data/manifest.json')
     actual_sources = {
@@ -56,6 +55,15 @@ def check_baseline(root):
     }
     if actual_sources != expected_sources:
         raise ValueError('Изменились SHA-256 первичных словарных источников')
+    with baseline_dictionary(root / 'data', manifest) as original:
+        for line in snapshot.read_text(encoding='utf-8').splitlines():
+            expected, name = line.split('  ', 1)
+            if name in PACKAGE_INDEXES:
+                continue
+            if name.startswith('data/') and name.removeprefix('data/') in DICTIONARY_FILES:
+                verify_hash(original, name.removeprefix('data/'), expected)
+            else:
+                verify_hash(root, name, expected)
 
 
 def check_inventory(phase, paths):
@@ -78,7 +86,7 @@ def build_manifest(root, phase, paths):
     }
 
 
-def check_approval(root, phase):
+def check_approval(root, phase, *, data=None):
     manifest_path = repository_file(root, str(REVIEW_DIR / f'{phase}_manifest.json'))
     manifest_bytes = manifest_path.read_bytes()
     manifest = json.loads(manifest_bytes, object_pairs_hook=unique)
@@ -89,8 +97,20 @@ def check_approval(root, phase):
                                               for row in files):
         raise ValueError('Ожидался массив файлов с полями path и sha256')
     check_inventory(phase, [row['path'] for row in files])
-    for row in files:
-        verify_hash(root, row['path'], row['sha256'])
+    data_manifest = root / 'data/manifest.json'
+    if data is None and data_manifest.is_file() and any(row['path'].startswith('data/') for row in files):
+        from tools.dictionary_additions import approved_baseline
+
+        review_data = approved_baseline(data_manifest.parent, read_json(data_manifest))
+    else:
+        review_data = nullcontext(data.resolve() if data is not None else None)
+    with review_data as original:
+        for row in files:
+            path = row['path']
+            if original is not None and path.startswith('data/'):
+                verify_hash(original, path.removeprefix('data/'), row['sha256'])
+            else:
+                verify_hash(root, path, row['sha256'])
     approval = read_json(repository_file(root, str(REVIEW_DIR / f'approval_{phase}.json')))
     manifest_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
     if (not isinstance(approval, dict) or approval.get('decision') != 'approved'

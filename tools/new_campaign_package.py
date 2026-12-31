@@ -60,7 +60,7 @@ def base_payload(payload):
 def approved_inputs(directory, baseline):
     """Project approved editorial inputs to canonical runtime bytes and their payload."""
     for phase, expected in APPROVED_MANIFESTS.items():
-        if check_approval(ROOT, phase) != expected:
+        if check_approval(ROOT, phase, data=directory) != expected:
             raise ValueError(f'Unexpected approved NC manifest: {phase}')
     approval = package.read_json(FINAL_APPROVAL)
     package.calendar_date(approval['date'])
@@ -399,8 +399,15 @@ def derived_manifest(context):
 
 
 def build(baseline_dir, staging, frequency, *, replay_quality=False, revision=RIDDLE_REVISION):
-    # Also supports reproducible regeneration from the installed extension.
+    # Also supports reproducible regeneration from the installed dictionary revision.
+    from tools.dictionary_additions import approved_baseline
+
     package.verify(baseline_dir, production=True)
+    with approved_baseline(baseline_dir, package.read_json(baseline_dir / 'manifest.json')) as original:
+        return build_approved(original, staging, frequency, replay_quality=replay_quality, revision=revision)
+
+
+def build_approved(baseline_dir, staging, frequency, *, replay_quality, revision):
     baseline = base_payload(package.read_json(baseline_dir / package.PAYLOAD))
     inputs, rights, payload = approved_inputs(baseline_dir, baseline)
     if revision:

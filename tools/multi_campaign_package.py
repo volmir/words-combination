@@ -250,9 +250,19 @@ def strict_runtime(directory, contract_path, profile):
         raise ValueError('Expected an explicit production profile')
     key = profile.removesuffix('-all-stars-v1')
     if 'new_campaigns' in read_json(regular(directory, PAYLOAD)):
+        from tools.dictionary_additions import FIELD, approved_baseline
         from tools.new_campaign_package import owner_inputs as extension_inputs
-        context = extension_inputs(directory, contract_path)
-        return campaign_input(context.baseline if key in IDS else context, key)
+        manifest_path = directory / 'manifest.json'
+        manifest = read_json(manifest_path) if manifest_path.exists() else {}
+        with approved_baseline(directory, manifest) as original:
+            context = extension_inputs(original, contract_path)
+            context = context.baseline if key in IDS else context
+            context.directory = directory
+            item = campaign_input(context, key)
+        if FIELD in manifest:
+            item.inputs.update(words=manifest['sha256_words_txt'],
+                               familiarity=manifest['word_familiarity']['sha256'])
+        return item
     context = owner_inputs(directory, contract_path, production=directory.resolve() == rights.ROOT / 'data')
     if key not in IDS:
         raise ValueError('Campaign is absent from the approved payload: ' + key)
@@ -303,12 +313,16 @@ def verify_production_baseline(directory):
 def verify_production_transition(directory, current, candidate):
     """Require the exact audited migration source before replacing a production package."""
     if 'new_campaigns' in candidate:
+        from tools.dictionary_additions import BASE_MANIFEST, FIELD
         from tools.new_campaign_package import RIDDLE_REVISION, TRIALS_REVISION, is_trials_baseline
 
         verify(directory, production=True)
         if exact(current, candidate):
             return
-        if RIDDLE_REVISION in candidate['new_campaigns']:
+        if FIELD in candidate:
+            if sha(regular(directory, 'manifest.json')) != BASE_MANIFEST:
+                raise ValueError('Dictionary additions require the exact TRIALS-03 baseline')
+        elif RIDDLE_REVISION in candidate['new_campaigns']:
             if not is_trials_baseline(directory, RIDDLE_REVISION):
                 raise ValueError('TRIALS-03 requires the exact TRIALS-02 migration baseline')
         elif TRIALS_REVISION in candidate['new_campaigns']:
@@ -535,8 +549,22 @@ def verify(directory, contract_path=None, *, production=False):
         verify_reference(directory, dict(path=name, sha256=digest), name)
     manifest = read_json(directory / 'manifest.json')
     if extended:
-        if not exact(manifest, extension.derived_manifest(extension.owner_inputs(directory, contract_path))):
-            raise ValueError('Final five-campaign manifest differs from its canonical projection')
+        from tools.dictionary_additions import FIELD, approved_baseline
+
+        with approved_baseline(directory, manifest) as original:
+            context = extension.owner_inputs(original, contract_path)
+            original_manifest = read_json(original / 'manifest.json')
+            if not exact(original_manifest, extension.derived_manifest(context)):
+                raise ValueError('Final five-campaign manifest differs from its canonical projection')
+            if FIELD in manifest:
+                words = (directory / 'words.txt').read_text(encoding='utf-8').splitlines()
+                scores = (directory / 'word_familiarity.txt').read_text(encoding='utf-8').splitlines()
+                familiar = {word for word, score in zip(words, scores, strict=True) if score in {'2', '3'}}
+                for entry in manifest['campaigns']:
+                    campaign = read_json(directory / entry['campaign']['path'])
+                    name = evidence_name(entry['id'], 'categories')
+                    validation.validate_editorial_campaign(campaign, campaign_profiles.get(entry['profile']),
+                                                           words, read_json(directory / name), familiar)
         return manifest
     context = owner_inputs(directory, contract_path, production=production)
     if not exact(manifest, derived_manifest(context)):

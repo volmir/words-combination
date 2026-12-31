@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from tools import multi_campaign_package as package
 from tools import new_campaign_package as extension
+from tools import dictionary_additions
 
 
 class NewCampaignPackageTest(unittest.TestCase):
@@ -16,7 +17,8 @@ class NewCampaignPackageTest(unittest.TestCase):
         data = extension.ROOT / 'data'
         with tempfile.TemporaryDirectory() as temporary:
             copy = Path(temporary) / 'data'
-            shutil.copytree(data, copy)
+            with dictionary_additions.approved_baseline(data, package.read_json(data / 'manifest.json')) as original:
+                shutil.copytree(original, copy)
             context = extension.owner_inputs(copy)
             manifest = extension.derived_manifest(context)
             self.assertEqual(package.read_json(copy / 'manifest.json'), manifest)
@@ -59,3 +61,19 @@ class NewCampaignPackageTest(unittest.TestCase):
             campaign_path.write_bytes(package.encoded(campaign))
             with self.assertRaisesRegex(ValueError, 'Runtime input differs from approved content'):
                 extension.owner_inputs(copy)
+
+    def test_dictionary_revision_rejects_rehashed_familiarity_changes(self):
+        data = extension.ROOT / 'data'
+        with tempfile.TemporaryDirectory() as temporary:
+            copy = Path(temporary) / 'data'
+            shutil.copytree(data, copy)
+            manifest = package.verify(copy, production=True)
+            words = (copy / 'words.txt').read_text(encoding='utf-8').splitlines()
+            scores_path = copy / 'word_familiarity.txt'
+            scores = scores_path.read_text(encoding='utf-8').splitlines()
+            scores[words.index('хлеб')] = '0'
+            scores_path.write_text('\n'.join(scores) + '\n', encoding='utf-8')
+            manifest['word_familiarity']['sha256'] = package.sha(scores_path)
+            dictionary_additions.write_indexes(copy, manifest)
+            with self.assertRaisesRegex(ValueError, 'reviewed entry: хлеб'):
+                package.verify(copy, production=True)

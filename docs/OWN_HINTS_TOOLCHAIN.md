@@ -227,3 +227,20 @@ python3 tools/build_game_data.py --check-release --out "$target" \
 кампании и соответствующие JSON загадок из проверенного каталога, сам каталог и предусмотренные
 релизной проверкой служебные файлы и notices. Эта проверка пакета не
 является разрешением на публикацию.
+
+### Обновление общего словаря после TRIALS-03
+
+`tools/dictionary_additions.py` добавляет «вертолёт» и «хлеб» к точному
+снимку TRIALS-03. Скрипту нужны локальные Kaikki и FrequencyWords с SHA
+из манифеста. Для исходного пакета извлеките каталог `data/`
+из коммита `6f27720`.
+
+```bash
+python3 tools/dictionary_additions.py --baseline "$baseline" --staging "$stage" \
+  --dump "$dump" --frequency-list "$frequency"
+python3 tools/install_short15_package.py --package "$stage" --out data --backup "$backup"
+```
+
+Проверка пакета восстанавливает исходный словарь и сверяет
+доказательства кампаний с теми входами, на которых они были получены.
+Проверка достижимости заданий также выполняется на обновлённом словаре.

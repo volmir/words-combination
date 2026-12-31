@@ -106,7 +106,7 @@ class ComponentInteractionTest {
         compose.onNodeWithText("Кампаний — 5, уровней — 64, заданий — 157.", substring = true)
             .assertIsDisplayed()
         compose.onNodeWithText("с русским интерфейсом и словарём", substring = true).assertIsDisplayed()
-        val wordCount = hasTestTag("about_word_count") and hasText("Всего в базе игры: 19856 слов")
+        val wordCount = hasTestTag("about_word_count") and hasText("Всего в базе игры: 19858 слов")
         compose.waitUntil(5_000) { compose.onAllNodes(wordCount).fetchSemanticsNodes().size == 1 }
         compose.onNode(wordCount).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("about_version").performScrollTo()
