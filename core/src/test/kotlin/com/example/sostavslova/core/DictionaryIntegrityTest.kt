@@ -14,7 +14,7 @@ class DictionaryIntegrityTest {
 
     @Test
     fun countMatchesManifest() {
-        assertEquals(19858, words.size)
+        assertEquals(19869, words.size)
         assertEquals(TestData.manifest.getInt("words"), words.size)
     }
 
@@ -34,7 +34,11 @@ class DictionaryIntegrityTest {
 
     @Test
     fun containsModernWordsReportedMissingByPlayers() {
-        for (w in listOf("оттиск", "насест", "тост", "кастет", "нить", "темнота", "табор")) {
+        for (w in listOf(
+            "оттиск", "насест", "тост", "кастет", "нить", "темнота", "табор",
+            "прокурор", "переговоры", "озеро", "файл", "ноутбук", "шампанское",
+            "волшебник", "советник", "воспаление", "риф", "пиар"
+        )) {
             assertTrue(TestData.index.contains(w), "нет слова $w")
         }
     }
@@ -44,7 +48,12 @@ class DictionaryIntegrityTest {
         for ((source, answer) in listOf(
             "хлебопечка" to "хлеб",
             "предательство" to "вертолет",
-            "предательство" to "вертолёт"
+            "предательство" to "вертолёт",
+            "кинофестиваль" to "советник",
+            "преследование" to "воспаление",
+            "профессионал" to "риф",
+            "поздравление" to "пиар",
+            "профессионал" to "пиар"
         )) {
             val game = GameState(source, TestData.index.findBuildable(source))
             assertEquals(AnswerResult.CORRECT, game.submit(answer, TestData.index).result, answer)

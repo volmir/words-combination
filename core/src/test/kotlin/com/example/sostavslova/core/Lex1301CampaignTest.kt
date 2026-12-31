@@ -13,7 +13,7 @@ class Lex1301CampaignTest {
 
     @Test
     fun rovesnikIsTheT3TargetAndVeronikaStaysAnOrdinaryAnswer() {
-        assertEquals(19858, TestData.index.size)
+        assertEquals(19869, TestData.index.size)
         assertTrue(TestData.index.contains("вероника"))
         assertTrue(TestData.index.contains("ровесник"))
         assertEquals("складирование", level.word)

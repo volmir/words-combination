@@ -230,8 +230,10 @@ python3 tools/build_game_data.py --check-release --out "$target" \
 
 ### Обновление общего словаря после TRIALS-03
 
-`tools/dictionary_additions.py` добавляет «вертолёт» и «хлеб» к точному
-снимку TRIALS-03. Скрипту нужны локальные Kaikki и FrequencyWords с SHA
+`tools/dictionary_additions.py` добавляет 13 проверенных слов к точному
+снимку TRIALS-03. Установщик поддерживает обновление со снимка TRIALS-03
+и с первой редакции словаря, в которую добавили «вертолёт» и «хлеб».
+Скрипту нужны локальные Kaikki и FrequencyWords с SHA
 из манифеста. Для исходного пакета извлеките каталог `data/`
 из коммита `6f27720`.
 

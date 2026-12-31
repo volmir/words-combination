@@ -3,7 +3,7 @@
 [Русская документация](README.md)
 
 An offline Android word game built with Kotlin and Jetpack Compose. The interface
-and the 19,858-word dictionary are in Russian. Players tap letter tiles or use
+and the 19,869-word dictionary are in Russian. Players tap letter tiles or use
 the keyboard to form new words from a level's source word.
 
 ## What counts as a solution?

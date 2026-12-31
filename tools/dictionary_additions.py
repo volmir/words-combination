@@ -20,7 +20,29 @@ FIELD = 'dictionary_additions'
 BASE_MANIFEST = '48402748609e47403e142ac93fbed502125621c5805afc254e24eb68ffa175ef'
 DICTIONARY_FILES = {'words.txt', 'word_familiarity.txt', 'word_sources.jsonl.gz', 'golden_search.json'}
 # Verified noun headwords, Kaikki line numbers and FrequencyWords scores.
-REVIEWED = {'вертолет': ('вертолёт', 198107, '2'), 'хлеб': ('хлеб', 12001, '3')}
+FIRST_ADDITIONS = {'вертолет': ('вертолёт', 198107, '2'), 'хлеб': ('хлеб', 12001, '3')}
+REVIEWED = {
+    **FIRST_ADDITIONS,
+    'волшебник': ('волшебник', 260181, '2'),
+    'воспаление': ('воспаление', 19748, '2'),
+    'ноутбук': ('ноутбук', 249773, '2'),
+    'озеро': ('озеро', 11102, '2'),
+    'переговоры': ('переговоры', 196453, '3'),
+    'пиар': ('пиар', 31289, '1'),
+    'прокурор': ('прокурор', 176867, '3'),
+    'риф': ('риф', 253549, '1'),
+    'советник': ('советник', 158926, '2'),
+    'файл': ('файл', 218291, '2'),
+    'шампанское': ('шампанское', 23109, '3'),
+}
+
+
+def reviewed_entries(manifest):
+    words = manifest[FIELD]['words']
+    for entries in (FIRST_ADDITIONS, REVIEWED):
+        if words == sorted(entries):
+            return entries
+    raise ValueError('Dictionary additions differ from a reviewed word list')
 
 
 def sources_for(title, line):
@@ -46,15 +68,15 @@ def write_dictionary(directory, scores, sources):
     package.dictionary.write_golden_search(directory / 'golden_search.json', words)
 
 
-def manifest_with_additions(directory, baseline):
-    manifest = dict(baseline, words=baseline['words'] + len(REVIEWED))
+def manifest_with_additions(directory, baseline, reviewed):
+    manifest = dict(baseline, words=baseline['words'] + len(reviewed))
     for name in ('words.txt', 'word_sources.jsonl.gz', 'golden_search.json'):
         manifest[package.CHECKS[name]] = package.sha(package.regular(directory, name))
     manifest['word_familiarity'] = dict(
         baseline['word_familiarity'], sha256=package.sha(package.regular(directory, 'word_familiarity.txt')),
         words_sha256=manifest['sha256_words_txt'], word_count=manifest['words'],
     )
-    manifest[FIELD] = dict(baseline_manifest_sha256=BASE_MANIFEST, words=sorted(REVIEWED))
+    manifest[FIELD] = dict(baseline_manifest_sha256=BASE_MANIFEST, words=sorted(reviewed))
     return manifest
 
 
@@ -73,7 +95,7 @@ def baseline_dictionary(directory, manifest):
     package.verify_dictionary(directory, {key: value for key, value in manifest.items()
                                           if key not in package.RESERVED and key != FIELD})
     scores, sources = read_dictionary(directory)
-    for word, (title, line, score) in REVIEWED.items():
+    for word, (title, line, score) in reviewed_entries(manifest).items():
         if scores.pop(word, None) != score or not package.exact(sources.pop(word, None), sources_for(title, line)):
             raise ValueError(f'Dictionary addition differs from reviewed entry: {word}')
     with tempfile.TemporaryDirectory(prefix='approved-dictionary-') as temporary:
@@ -94,7 +116,7 @@ def approved_baseline(directory, manifest):
     if digest(package.encoded(baseline)) != BASE_MANIFEST:
         raise ValueError('Dictionary additions require the exact TRIALS-03 baseline manifest')
     with baseline_dictionary(directory, manifest) as original:
-        if not package.exact(manifest, manifest_with_additions(directory, baseline)):
+        if not package.exact(manifest, manifest_with_additions(directory, baseline, reviewed_entries(manifest))):
             raise ValueError('Dictionary additions differ from the canonical manifest')
         regenerated = DICTIONARY_FILES | {'manifest.json', 'SHA256SUMS'}
         for name in package.package_files(baseline) - regenerated:
@@ -133,7 +155,7 @@ def build(baseline_dir, staging, dump, frequency):
         sources[word] = sources_for(title, line)
     shutil.copytree(baseline_dir, staging)
     write_dictionary(staging, scores, sources)
-    write_indexes(staging, manifest_with_additions(staging, baseline))
+    write_indexes(staging, manifest_with_additions(staging, baseline, REVIEWED))
     return package.verify(staging, production=True)
 
 

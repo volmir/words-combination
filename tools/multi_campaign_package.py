@@ -320,7 +320,10 @@ def verify_production_transition(directory, current, candidate):
         if exact(current, candidate):
             return
         if FIELD in candidate:
-            if sha(regular(directory, 'manifest.json')) != BASE_MANIFEST:
+            if FIELD in current:
+                if not set(current[FIELD]['words']) < set(candidate[FIELD]['words']):
+                    raise ValueError('A dictionary update must preserve previously reviewed additions')
+            elif sha(regular(directory, 'manifest.json')) != BASE_MANIFEST:
                 raise ValueError('Dictionary additions require the exact TRIALS-03 baseline')
         elif RIDDLE_REVISION in candidate['new_campaigns']:
             if not is_trials_baseline(directory, RIDDLE_REVISION):
